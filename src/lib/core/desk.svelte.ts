@@ -1,0 +1,222 @@
+import type { Backend, WidgetRec } from './types';
+import { getDef } from './registry.svelte';
+import { clone, snap, uid } from './util';
+
+/**
+ * Estado da mesa e gravação. Os componentes alteram os registros diretamente
+ * (são reativos) e chamam touch(id); a gravação é agrupada e feita um widget por vez.
+ */
+export type SaveStatus = 'loading' | 'saving' | 'local' | 'server' | 'error';
+
+export const desk = $state({
+  widgets: {} as Record<string, WidgetRec>,
+  status: 'loading' as SaveStatus,
+  loaded: false
+});
+
+let backend: Backend | null = null;
+const dirty = new Set<string>();
+const inflight = new Set<string>();
+let failed = false;
+let timer: ReturnType<typeof setTimeout>;
+
+export const openWidgets = () => Object.values(desk.widgets).filter((w) => !w.closed);
+export const savedOf = (type: string) =>
+  Object.values(desk.widgets).filter((w) => w.closed && w.type === type);
+const topZ = () => Math.max(0, ...Object.values(desk.widgets).map((w) => w.z || 0));
+
+export async function initDesk(b: Backend, initial?: WidgetRec[]) {
+  clearTimeout(timer);
+  dirty.clear();
+  backend = b;
+  desk.loaded = false;
+  desk.status = 'loading';
+  const list = initial ?? (await b.load());
+  desk.widgets = Object.fromEntries(list.map((w) => [w.id, w]));
+  desk.loaded = true;
+  desk.status = b.kind;
+}
+
+/** Marca tudo como pendente (ex.: mesa local adotada pela conta, importação de backup). */
+export function touchAll() {
+  for (const id of Object.keys(desk.widgets)) dirty.add(id);
+  schedule();
+}
+
+export function touch(id: string) {
+  const w = desk.widgets[id];
+  if (w) w.updatedAt = Date.now();
+  dirty.add(id);
+  schedule();
+}
+
+function schedule(ms = 700) {
+  if (!backend) return;
+  desk.status = 'saving';
+  clearTimeout(timer);
+  timer = setTimeout(flush, ms);
+}
+
+async function flush() {
+  if (!backend) return;
+  failed = false;
+  await Promise.all([...dirty].map(push));
+  if (failed) {
+    desk.status = 'error';
+    clearTimeout(timer);
+    timer = setTimeout(flush, 5000);
+  } else if (!dirty.size && !inflight.size) {
+    desk.status = backend.kind;
+  }
+}
+
+async function push(id: string) {
+  if (!backend || inflight.has(id)) return;
+  dirty.delete(id);
+  inflight.add(id);
+  try {
+    const w = desk.widgets[id];
+    if (w) await backend.save($state.snapshot(w) as WidgetRec);
+    else await backend.remove(id);
+  } catch {
+    failed = true;
+    dirty.add(id);
+  }
+  inflight.delete(id);
+  if (dirty.has(id) && !failed) schedule();
+}
+
+/** Grava o que estiver pendente agora (ao sair da página). */
+export function flushNow() {
+  clearTimeout(timer);
+  void flush();
+}
+
+/* --------------------------------- ações --------------------------------- */
+
+export function addWidget(type: string, at = { x: 0, y: 0 }, preset: Partial<WidgetRec> = {}) {
+  const def = getDef(type);
+  if (!def) return null;
+  const n = openWidgets().length;
+  const w: WidgetRec = {
+    id: uid(),
+    type,
+    title: def.name,
+    x: snap(at.x + 36 + (n % 6) * 24),
+    y: snap(at.y + 36 + (n % 6) * 24),
+    w: def.size.w,
+    h: def.size.h,
+    z: topZ() + 1,
+    closed: false,
+    data: def.create(),
+    updatedAt: Date.now(),
+    ...preset
+  };
+  desk.widgets[w.id] = w;
+  touch(w.id);
+  return w;
+}
+
+export function duplicateWidget(id: string) {
+  const w = desk.widgets[id];
+  if (!w) return;
+  addWidget(w.type, { x: 0, y: 0 }, {
+    title: w.title,
+    x: w.x + 24,
+    y: w.y + 24,
+    w: w.w,
+    h: w.h,
+    data: clone($state.snapshot(w.data))
+  });
+}
+
+/** Fecha guardando: o widget sai da mesa e fica no menu do seu tipo. */
+export function closeAndSave(id: string) {
+  const w = desk.widgets[id];
+  if (!w) return;
+  w.closed = true;
+  touch(id);
+}
+
+export function reopen(id: string) {
+  const w = desk.widgets[id];
+  if (!w) return;
+  w.closed = false;
+  w.z = topZ() + 1;
+  touch(id);
+}
+
+/** Remove de vez. Devolve o registro para permitir desfazer. */
+export function removeWidget(id: string): WidgetRec | null {
+  const w = desk.widgets[id];
+  if (!w) return null;
+  const copy = clone($state.snapshot(w)) as WidgetRec;
+  delete desk.widgets[id];
+  dirty.add(id);
+  schedule();
+  return copy;
+}
+
+export function restoreWidget(w: WidgetRec) {
+  desk.widgets[w.id] = w;
+  touch(w.id);
+}
+
+export function bringToFront(id: string) {
+  const w = desk.widgets[id];
+  if (!w) return;
+  const top = topZ();
+  const alone = Object.values(desk.widgets).filter((o) => (o.z || 0) === top).length === 1;
+  if ((w.z || 0) >= top && alone) return;
+  w.z = top + 1;
+  touch(id);
+}
+
+export function sendToBack(id: string) {
+  const w = desk.widgets[id];
+  if (!w) return;
+  const rest = Object.values(desk.widgets)
+    .filter((o) => o.id !== id)
+    .sort((a, b) => (a.z || 0) - (b.z || 0));
+  [w, ...rest].forEach((o, i) => {
+    if (o.z !== i + 1) {
+      o.z = i + 1;
+      touch(o.id);
+    }
+  });
+}
+
+/** Arruma os widgets abertos em fileiras, na ordem em que estão. */
+export function tidy(width: number) {
+  const gap = 24;
+  const maxW = Math.max(360, width - gap);
+  let x = gap;
+  let y = gap;
+  let rowH = 0;
+  for (const w of openWidgets().sort((a, b) => a.y - b.y || a.x - b.x)) {
+    if (x > gap && x + w.w > maxW) {
+      x = gap;
+      y += rowH + gap;
+      rowH = 0;
+    }
+    if (w.x !== x || w.y !== y) {
+      w.x = x;
+      w.y = y;
+      touch(w.id);
+    }
+    x += w.w + gap;
+    rowH = Math.max(rowH, w.h);
+  }
+}
+
+/** Troca a mesa inteira (importação de backup). */
+export function replaceAll(list: WidgetRec[]) {
+  const next = Object.fromEntries(list.map((w) => [w.id, w]));
+  for (const id of Object.keys(desk.widgets)) if (!next[id]) dirty.add(id);
+  desk.widgets = next;
+  touchAll();
+}
+
+export function exportAll(): WidgetRec[] {
+  return Object.values($state.snapshot(desk.widgets)) as WidgetRec[];
+}
