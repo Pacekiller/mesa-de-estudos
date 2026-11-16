@@ -54,5 +54,70 @@ expect "leitora ainda lê o que já tinha" "$(code "$R/${W}1" -H "Authorization:
 expect "admin devolve o papel" "$(code -X PATCH "$U/$BI" -H "Authorization: $TA" -d '{"role":"user"}')" 200
 expect "dona apaga o próprio widget" "$(code -X DELETE "$R/${W}1" -H "Authorization: $TB")" 204
 
+
+# ------------------------------- extensões --------------------------------
+expect "terceira conta é criada" "$(signup caio@ex.org Caio)" 200
+login caio@ex.org; TC="$(field 'd["token"]')"
+E="$B/collections/extensions/records"; X="$B/mesa/ext"
+payload() { python3 -c 'import json,sys;print(json.dumps({"code":"/* @mesa {\"name\":\"Teste\",\"version\":\"1.0.0\"} */ Mesa.widget({mount:function(){}});"+sys.argv[1],"share":sys.argv[2]=="1","licenseName":"LICENSE.txt","licenseText":sys.argv[3]}))' "$@"; }
+big() { python3 -c 'import json,sys;print(json.dumps({"id":sys.argv[1],"owner":sys.argv[2],"type":"ext:"+sys.argv[3],"title":"e","x":0,"y":0,"w":300,"h":200,"z":1,"closed":False,"data":{"t":"x"*int(sys.argv[4])},"clientUpdated":1}))' "$@"; }
+
+expect "arquivo sem cabeçalho é recusado" "$(code -X POST "$X" -H "Authorization: $TB" -d '{"code":"alert(1)"}')" 400
+expect "sem login não envia extensão" "$(code -X POST "$X" -d "$(payload '' 0 '')")" 401
+expect "envio sem licença pedindo compartilhar é aceito" "$(code -X POST "$X" -H "Authorization: $TB" -d "$(payload '' 1 '')")" 200
+EX="$(field 'd["id"]')"
+expect "sem licença o compartilhamento fica bloqueado" "$(field 'd["share"]')" False
+expect "todo envio entra como pendente" "$(field 'd["status"]')" pending
+expect "mesmo arquivo de novo é recusado" "$(code -X POST "$X" -H "Authorization: $TB" -d "$(payload '' 0 '')")" 400
+expect "arquivo com laço infinito recebe aviso" "$(code -X POST "$X" -H "Authorization: $TB" -d "$(payload 'while(true){}' 0 '')")" 200
+expect "aviso da verificação fica registrado" "$(field 'len(d["warnings"])')" 1
+expect "outra conta não vê extensão pendente" "$(code "$E/$EX" -H "Authorization: $TC")" 404
+expect "avaliador/admin vê extensão pendente" "$(code "$E/$EX" -H "Authorization: $TA")" 200
+expect "dono não altera a situação pela API" "$(code -X PATCH "$E/$EX" -H "Authorization: $TB" -d '{"status":"approved","public":true}')" 403
+expect "em avaliação: 16 KB por widget, acima é recusado" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(big bbbbbbbbbbbbbb1 "$BI" "$EX" 20000)")" 400
+expect "em avaliação: widget pequeno é aceito" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(big bbbbbbbbbbbbbb1 "$BI" "$EX" 100)")" 200
+expect "em avaliação: segundo widget aberto é aceito" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(big bbbbbbbbbbbbbb2 "$BI" "$EX" 100)")" 200
+expect "em avaliação: terceiro widget aberto é recusado" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(big bbbbbbbbbbbbbb3 "$BI" "$EX" 100)")" 400
+expect "compartilhar depois sem licença é recusado" "$(code -X POST "$X/$EX/share" -H "Authorization: $TB" -d '{}')" 400
+expect "compartilhar depois com licença é aceito" "$(code -X POST "$X/$EX/share" -H "Authorization: $TB" -d '{"licenseName":"LICENSE.txt","licenseText":"MIT"}')" 200
+expect "outra conta não compartilha a extensão alheia" "$(code -X POST "$X/$EX/share" -H "Authorization: $TC" -d '{"licenseText":"x"}')" 404
+expect "usuário comum não aprova" "$(code -X POST "$X/$EX/decide" -H "Authorization: $TC" -d '{"approve":true}')" 403
+expect "dono não aprova a própria extensão" "$(code -X POST "$X/$EX/decide" -H "Authorization: $TB" -d '{"approve":true}')" 403
+expect "ainda não aprovada não instala" "$(code -X POST "$X/$EX/install" -H "Authorization: $TC")" 404
+expect "admin aprova" "$(code -X POST "$X/$EX/decide" -H "Authorization: $TA" -d '{"approve":true}')" 200
+expect "aprovada com licença e permissão vai ao catálogo" "$(field 'd["public"]')" True
+expect "aprovada: 100 KB por widget é aceito" "$(code -X PATCH "$R/bbbbbbbbbbbbbb1" -H "Authorization: $TB" -d "$(big bbbbbbbbbbbbbb1 "$BI" "$EX" 100000)")" 200
+code "$E?filter=(public=true)" -H "Authorization: $TC" >/dev/null
+expect "outra conta vê a extensão no catálogo" "$(field 'd["totalItems"]')" 1
+expect "outra conta instala do catálogo" "$(code -X POST "$X/$EX/install" -H "Authorization: $TC")" 200
+expect "dono retira do catálogo sem depender do avaliador" "$(code -X POST "$X/$EX/unshare" -H "Authorization: $TB")" 200
+code "$E?filter=(public=true)" -H "Authorization: $TC" >/dev/null
+expect "retirada some do catálogo" "$(field 'd["totalItems"]')" 0
+code "$B/collections/installs/records" -H "Authorization: $TC" >/dev/null
+expect "quem instalou antes continua com a cópia" "$(field 'd["totalItems"]')" 1
+expect "depois da retirada ninguém novo instala" "$(code -X POST "$X/$EX/install" -H "Authorization: $TA")" 404
+expect "quem instalou grava 100 KB mesmo após a retirada" "$(code -X POST "$R" -H "Authorization: $TC" -d "$(big cccccccccccccc1 "$(python3 -c "import json,base64,sys;t=sys.argv[1].split('.')[1];t+='='*(-len(t)%4);print(json.loads(base64.urlsafe_b64decode(t))['id'])" "$TC")" "$EX" 100000)")" 200
+expect "dono volta a compartilhar" "$(code -X POST "$X/$EX/share" -H "Authorization: $TB" -d '{}')" 200
+code "$E?filter=(public=true)" -H "Authorization: $TC" >/dev/null
+expect "extensão volta ao catálogo" "$(field 'd["totalItems"]')" 1
+expect "fechamento à força é registrado" "$(code -X POST "$X/$EX/strike" -H "Authorization: $TC")" 200
+AU="$B/collections/ext_audit/records?perPage=100"
+code "$AU&filter=(ext='$EX')" -H "Authorization: $TB" >/dev/null
+expect "dono vê o histórico da própria extensão" "$(field '",".join(sorted(set(i["event"] for i in d["items"])))')" "approved_public,forced_close,reshare,share_later,upload,withdraw"
+code "$AU" -H "Authorization: $TC" >/dev/null
+expect "outra conta não vê histórico alheio" "$(field 'd["totalItems"]')" 0
+code "$AU" -H "Authorization: $TA" >/dev/null
+expect "admin vê o histórico de todas" "$(field 'd["totalItems"] >= 7')" True
+expect "ninguém escreve na auditoria pela API" "$(code -X POST "$B/collections/ext_audit/records" -H "Authorization: $TA" -d "{\"ext\":\"$EX\",\"event\":\"approved\"}")" 403
+expect "avaliador retira do catálogo" "$(code -X POST "$X/$EX/unshare" -H "Authorization: $TA")" 200
+expect "admin recusa outra extensão" "$(code -X POST "$X" -H "Authorization: $TB" -d "$(payload '//v2' 0 '')" >/dev/null; code -X POST "$X/$(field 'd["id"]')/decide" -H "Authorization: $TA" -d '{"approve":false}')" 200
+EJ="$(field 'd["id"]')"
+expect "recusada: widget é bloqueado" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(big bbbbbbbbbbbbbb9 "$BI" "$EJ" 10)")" 403
+expect "dono remove a extensão" "$(code -X POST "$X/$EX/remove" -H "Authorization: $TB")" 200
+code "$E/$EX" -H "Authorization: $TB" >/dev/null
+expect "removida: o código sai do servidor" "$(field 'd["code"]')" ""
+code "$AU&filter=(ext='$EX')" -H "Authorization: $TB" >/dev/null
+expect "removida: o histórico permanece" "$(field 'd["totalItems"] >= 8')" True
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

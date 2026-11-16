@@ -10,3 +10,7 @@ export function registerWidget(def: WidgetDef) {
 }
 
 export const getDef = (type: string) => registry.defs.find((d) => d.type === type);
+
+export function unregisterWhere(test: (d: WidgetDef) => boolean) {
+  registry.defs = registry.defs.filter((d) => !test(d));
+}

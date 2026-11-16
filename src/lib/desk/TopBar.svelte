@@ -7,11 +7,12 @@
   import { ask } from '../ui/dialogs.svelte';
   import Icon from '../ui/Icon.svelte';
 
-  let { scroller, onbackup, onusers, onserver }: {
+  let { scroller, onbackup, onusers, onserver, onexts }: {
     scroller?: HTMLElement;
     onbackup: () => void;
     onusers: () => void;
     onserver: () => void;
+    onexts: () => void;
   } = $props();
 
   let menuType = $state<string | null>(null);
@@ -79,6 +80,7 @@
   <div class="bar-right">
     <span class="save" data-s={statusKind}>{STATUS[desk.status]}</span>
     <button class="btn" type="button" onclick={() => tidy(scroller?.clientWidth ?? 1200)}>Organizar</button>
+    <button class="btn" type="button" onclick={onexts}>Extensões</button>
     <button class="btn" type="button" onclick={onbackup}>Backup</button>
     <div class="acct">
       <button class="btn" type="button" aria-haspopup="menu" aria-label="Conta" onclick={() => (acctOpen = !acctOpen)}>

@@ -1,6 +1,7 @@
 import type { Backend, WidgetRec } from './types';
 import { getDef } from './registry.svelte';
 import { clone, snap, uid } from './util';
+import { toast } from '../ui/dialogs.svelte';
 
 /**
  * Estado da mesa e gravação. Os componentes alteram os registros diretamente
@@ -94,9 +95,27 @@ export function flushNow() {
 
 /* --------------------------------- ações --------------------------------- */
 
+/** Extensões em avaliação têm limite de widgets abertos. */
+function overLimit(type: string): boolean {
+  const max = getDef(type)?.maxOpen;
+  if (!max || openWidgets().filter((w) => w.type === type).length < max) return false;
+  toast(`Extensão em avaliação: no máximo ${max} widgets abertos até a aprovação.`);
+  return true;
+}
+
+/** Fecha um widget que travou; o conteúdo fica salvo e reabre pelo menu do tipo. */
+export function forceClose(id: string, why: string) {
+  const w = desk.widgets[id];
+  if (!w || w.closed) return;
+  w.closed = true;
+  touch(id);
+  toast(`“${w.title}” foi fechado à força: ${why} O conteúdo ficou salvo.`);
+}
+
 export function addWidget(type: string, at = { x: 0, y: 0 }, preset: Partial<WidgetRec> = {}) {
   const def = getDef(type);
   if (!def) return null;
+  if (overLimit(type)) return null;
   const n = openWidgets().length;
   const w: WidgetRec = {
     id: uid(),
@@ -141,6 +160,7 @@ export function closeAndSave(id: string) {
 export function reopen(id: string) {
   const w = desk.widgets[id];
   if (!w) return;
+  if (overLimit(w.type)) return;
   w.closed = false;
   w.z = topZ() + 1;
   touch(id);

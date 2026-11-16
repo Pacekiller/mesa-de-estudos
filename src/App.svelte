@@ -11,13 +11,21 @@
   import AskHost from './lib/ui/AskHost.svelte';
   import { toast } from './lib/ui/dialogs.svelte';
   import { uid } from './lib/core/util';
+  import ExtManager from './lib/ext/ExtManager.svelte';
+  import { loadExts, recoverFromCrash } from './lib/ext/exts.svelte';
+  import { Probe } from './lib/ext/sandbox';
+  import { ask } from './lib/ui/dialogs.svelte';
 
   let scroller = $state<HTMLElement>();
   let dialog = $state<'' | 'backup' | 'users' | 'server'>('');
+  let extsOpen = $state(false);
 
   onMount(() => {
     void boot();
-    const leave = () => flushNow();
+    const leave = () => {
+      Probe.live(false);
+      flushNow();
+    };
     window.addEventListener('pagehide', leave);
     return () => window.removeEventListener('pagehide', leave);
   });
@@ -30,7 +38,12 @@
     const key = mode === 'server' && user ? `server:${user.id}:${user.role}` : mode;
     if (key === opened || (mode !== 'local' && mode !== 'server')) return;
     opened = key;
-    void openDesk(mode, user);
+    void loadExts()
+      .then(() => openDesk(mode, user))
+      .then(() => {
+        const note = recoverFromCrash();
+        if (note) void ask('Widgets fechados por segurança', note, [['', 'Entendi', 'pri']]);
+      });
   });
 
   async function openDesk(mode: 'local' | 'server', user: typeof session.user) {
@@ -64,7 +77,7 @@
 {:else if session.mode === 'login'}
   <Login onserver={() => (dialog = 'server')} />
 {:else}
-  <TopBar {scroller} onbackup={() => (dialog = 'backup')} onusers={() => (dialog = 'users')} onserver={() => (dialog = 'server')} />
+  <TopBar {scroller} onbackup={() => (dialog = 'backup')} onusers={() => (dialog = 'users')} onserver={() => (dialog = 'server')} onexts={() => (extsOpen = true)} />
   {#if desk.loaded}
     <Desk bind:scroller />
   {:else}
@@ -72,4 +85,5 @@
   {/if}
 {/if}
 <Dialogs bind:which={dialog} />
+<ExtManager bind:open={extsOpen} />
 <AskHost />

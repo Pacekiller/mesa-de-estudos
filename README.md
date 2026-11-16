@@ -20,8 +20,27 @@ com servidor para vários usuários, cada um com a sua mesa, sem leitura cruzada
   app instalado apontando ou não para um servidor.
 - Papéis no servidor: Leitor, Usuário, Avaliador e Administrador.
 
-A etapa 2 traz as extensões (envio, isolamento, avaliação, catálogo, auditoria). O protótipo
-e a documentação do formato de extensão servem de especificação.
+## Etapa 2: extensões
+
+Um widget novo pode ser instalado como extensão: um arquivo `.js` (em geral um componente
+Svelte compilado com o kit em `kit-extensao/`) enviado pelo botão **Extensões**.
+
+- **Isolamento, sempre:** a extensão roda num iframe com `sandbox`, sem rede e sem acesso à
+  página, aos outros widgets ou ao armazenamento do navegador.
+- **No envio:** verificação estática do código e teste de carga; o que trava é recusado.
+- **Em uso:** sinal de vida a cada segundo; 5 segundos sem resposta fecham o widget à força
+  (o conteúdo fica salvo) e, na reincidência, a extensão vai para quarentena.
+- **Uso limitado até a aprovação:** 2 widgets abertos e 16 KB de dados por widget. O servidor
+  confere esses limites a cada gravação.
+- **Avaliação:** todo envio entra na fila do Avaliador, que lê o código e aprova ou recusa.
+- **Compartilhamento:** só com permissão do dono e arquivo de licença, no envio ou depois.
+- **Retirada:** o dono retira do catálogo quando quiser; quem instalou antes continua com a
+  própria cópia.
+- **Auditoria:** quem enviou, quando, compartilhamento, retirada e decisões. Só o servidor
+  escreve nesse histórico.
+
+As extensões valem a partir do próximo carregamento da página. Sem conta, ficam só no
+dispositivo, sempre em uso limitado.
 
 ## Requisitos
 
@@ -50,7 +69,7 @@ O painel do PocketBase fica em `http://127.0.0.1:8090/_/` (crie o superusuário 
 
 ```bash
 npm run check          # tipos (svelte-check + tsc)
-npm run test:server    # 23 conferências das regras de acesso, num banco temporário
+npm run test:server    # 68 conferências das regras de acesso, num banco temporário
 ```
 
 ## Publicar na web
@@ -92,9 +111,19 @@ src/
   lib/desk/                barra, superfície e moldura dos widgets
   lib/widgets/             um componente por tipo + index.ts com os registros
   lib/auth/                login e diálogos (backup, usuários, servidor)
+  lib/ext/
+    sandbox.ts             documento do iframe isolado, verificação e teste de carga
+    watch.ts               vigia de travamento das extensões em execução
+    exts.svelte.ts         extensões instaladas e chamadas ao servidor
+    ExtWidget.svelte       widget que hospeda uma extensão
+    ExtManager.svelte      tela Extensões (minhas, catálogo, avaliação, auditoria)
 server/
-  pb_migrations/           papéis e coleção de widgets, com as regras de acesso
-  pb_hooks/                primeira conta vira Administrador
+  pb_migrations/           papéis, widgets, extensões, instalações e auditoria
+  pb_hooks/
+    papeis.pb.js           primeira conta vira Administrador
+    extensoes.pb.js        rotas /api/mesa/ext e limites dos widgets de extensão
+    mesa.js                funções compartilhadas pelos hooks
+kit-extensao/              projeto modelo para escrever uma extensão em Svelte
 src-tauri/                 casca do app instalável
 scripts/                   baixar o PocketBase; testar as regras do servidor
 ```
@@ -120,18 +149,28 @@ registerWidget({
 | --- | --- |
 | Leitor | Usar a mesa só no próprio dispositivo; o servidor recusa gravações |
 | Usuário | Guardar a própria mesa no servidor |
-| Avaliador | Como Usuário; na etapa 2, avalia extensões |
-| Administrador | Definir o papel das outras contas (Conta > Usuários e papéis) |
+| Avaliador | Como Usuário, e ainda ler a fila, aprovar, recusar e retirar extensões do catálogo |
+| Administrador | Como Avaliador, e ainda definir papéis (Conta > Usuários e papéis) e ver a auditoria |
 
 As regras ficam no servidor (`server/pb_migrations`): ninguém muda o próprio papel, e cada
 conta só lê e altera os próprios widgets.
 
-## Limites conhecidos da etapa 1
+## Limites conhecidos
 
 - Com conta, a mesa precisa de conexão: não há fila de alterações feitas sem rede.
 - A mesma conta aberta em dois dispositivos ao mesmo tempo não se atualiza ao vivo;
   vale a última gravação de cada widget.
 - O cadastro é aberto e não exige confirmação de e-mail. Para restringir, ajuste a regra
   de criação de `users` ou configure o envio de e-mails no painel do PocketBase.
-- O identificador do app (`io.github.pacekiller.mesa-de-estudos`) e a ausência de licença
-  no repositório são escolhas provisórias.
+- O identificador do app (`io.github.pacekiller.mesa-de-estudos`) é provisório.
+- Extensões no app instalado: a política de segurança do Tauri foi ajustada para permitir o
+  iframe isolado (`script-src 'unsafe-inline'`), mas isso ainda não foi validado num build
+  real. Confira no primeiro `npm run tauri dev`.
+- O vigia de travamento depende de o navegador isolar o iframe em outro processo. Onde isso
+  não acontece, um laço infinito congela a aba; ao recarregar, a mesa fecha e salva os
+  widgets de extensão que estavam abertos.
+- A verificação estática do código gera avisos; não prova que uma extensão termina.
+
+## Licença
+
+GPL v3. Veja `LICENSE`.

@@ -27,6 +27,10 @@ export interface WidgetDef<T = any> {
   component: Component<{ data: T; widget: WidgetRec<T> }>;
   /** Estilo extra aplicado à moldura (ex.: cor da nota adesiva). */
   frameStyle?(data: T): string;
+  /** Extensão: código e metadados usados pelo ambiente isolado. */
+  ext?: { id: string; name: string; code: string };
+  /** Extensão ainda não aprovada: limite de widgets abertos (0 = sem limite). */
+  maxOpen?: number;
 }
 
 export type Role = 'reader' | 'user' | 'reviewer' | 'admin';
@@ -41,8 +45,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const ROLE_HELP: Record<Role, string> = {
   reader: 'Usa a mesa só neste dispositivo; o servidor não aceita gravações.',
   user: 'Guarda a mesa na conta e a acessa de qualquer dispositivo.',
-  reviewer: 'Como o usuário; na 2ª etapa, avalia as extensões enviadas.',
-  admin: 'Define o papel de cada conta; na 2ª etapa, vê a auditoria.'
+  reviewer: 'Como o usuário, e ainda avalia as extensões enviadas.',
+  admin: 'Como o avaliador, e ainda define papéis e vê a auditoria.'
 };
 
 /** Onde a mesa é guardada. */
