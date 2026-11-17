@@ -6,7 +6,7 @@ import { FILLS, uid } from './util';
 export function seedWidgets(): WidgetRec[] {
   let z = 0;
   const mk = (type: string, title: string, x: number, y: number, w: number, h: number, data: any): WidgetRec => ({
-    id: uid(), type, title, x, y, w, h, z: ++z, closed: false, data, updatedAt: Date.now()
+    id: uid(), type, title, x, y, w, h, z: ++z, closed: false, kept: false, data, updatedAt: Date.now()
   });
   return [
     mk('sticky', 'Nota (exemplo)', 24, 24, 216, 204, {

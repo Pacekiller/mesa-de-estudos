@@ -1,0 +1,178 @@
+import Dexie, { type Table } from 'dexie';
+import type { WidgetRec } from './types';
+
+/**
+ * Armazenamento local da aplicação (navegador e app instalado).
+ *
+ * Toda leitura e gravação de dados no dispositivo passa por esta interface. Hoje ela usa o
+ * IndexedDB (via Dexie), que não tem o limite de cerca de 5 MB do localStorage e guarda
+ * arquivos binários. Trocar o banco local no futuro é trocar só este módulo.
+ *
+ * Escopos de widgets:
+ *   local          mesa usada sem conta
+ *   cache:<conta>  cópia da mesa da conta, para abrir sem rede
+ *
+ * Preferências pequenas e marcadores que precisam ser lidos de forma síncrona (endereço do
+ * servidor, detecção de travamento das extensões) continuam no localStorage.
+ */
+export interface LocalStore {
+  get<T>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown): Promise<void>;
+  del(key: string): Promise<void>;
+  widgets(scope: string): Promise<WidgetRec[]>;
+  putWidget(scope: string, w: WidgetRec): Promise<void>;
+  delWidget(scope: string, id: string): Promise<void>;
+  /** Substitui todos os widgets do escopo pela lista dada. */
+  replaceWidgets(scope: string, list: WidgetRec[]): Promise<void>;
+}
+
+interface KV {
+  key: string;
+  value: unknown;
+}
+interface Row {
+  scope: string;
+  id: string;
+  rec: WidgetRec;
+}
+
+class MesaDB extends Dexie {
+  kv!: Table<KV, string>;
+  widgets!: Table<Row, [string, string]>;
+  constructor() {
+    super('mesa-de-estudos');
+    this.version(1).stores({ kv: 'key', widgets: '[scope+id], scope' });
+  }
+}
+
+class DexieStore implements LocalStore {
+  constructor(private db: MesaDB) {}
+  async get<T>(key: string) {
+    return (await this.db.kv.get(key))?.value as T | undefined;
+  }
+  async set(key: string, value: unknown) {
+    await this.db.kv.put({ key, value });
+  }
+  async del(key: string) {
+    await this.db.kv.delete(key);
+  }
+  async widgets(scope: string) {
+    return (await this.db.widgets.where('scope').equals(scope).toArray()).map((r) => r.rec);
+  }
+  async putWidget(scope: string, w: WidgetRec) {
+    await this.db.widgets.put({ scope, id: w.id, rec: w });
+  }
+  async delWidget(scope: string, id: string) {
+    await this.db.widgets.delete([scope, id]);
+  }
+  async replaceWidgets(scope: string, list: WidgetRec[]) {
+    await this.db.transaction('rw', this.db.widgets, async () => {
+      await this.db.widgets.where('scope').equals(scope).delete();
+      await this.db.widgets.bulkPut(list.map((rec) => ({ scope, id: rec.id, rec })));
+    });
+  }
+}
+
+/** Reserva para ambientes sem IndexedDB: guarda só enquanto a página estiver aberta. */
+class MemoryStore implements LocalStore {
+  private kv = new Map<string, unknown>();
+  private rows = new Map<string, Map<string, WidgetRec>>();
+  private scope(s: string) {
+    if (!this.rows.has(s)) this.rows.set(s, new Map());
+    return this.rows.get(s)!;
+  }
+  async get<T>(key: string) {
+    return this.kv.get(key) as T | undefined;
+  }
+  async set(key: string, value: unknown) {
+    this.kv.set(key, value);
+  }
+  async del(key: string) {
+    this.kv.delete(key);
+  }
+  async widgets(scope: string) {
+    return [...this.scope(scope).values()];
+  }
+  async putWidget(scope: string, w: WidgetRec) {
+    this.scope(scope).set(w.id, w);
+  }
+  async delWidget(scope: string, id: string) {
+    this.scope(scope).delete(id);
+  }
+  async replaceWidgets(scope: string, list: WidgetRec[]) {
+    this.rows.set(scope, new Map(list.map((w) => [w.id, w])));
+  }
+}
+
+const LEGACY = { widgets: 'mesa:v1:widgets', outbox: 'mesa:v1:outbox:', cache: 'mesa:v1:cache:', exts: 'mesa:v1:exts' };
+
+/** Leva os dados guardados no localStorage pelas versões anteriores para o novo armazenamento. */
+async function migrateLegacy(store: LocalStore) {
+  if (await store.get('migrated:v1')) return;
+  let ls: Storage;
+  try {
+    ls = localStorage;
+  } catch {
+    await store.set('migrated:v1', true);
+    return;
+  }
+  const parse = (k: string) => {
+    try {
+      return JSON.parse(ls.getItem(k) || 'null');
+    } catch {
+      return null;
+    }
+  };
+  const done: string[] = [];
+  const local = parse(LEGACY.widgets);
+  if (local && typeof local === 'object') {
+    await store.replaceWidgets('local', Object.values(local) as WidgetRec[]);
+    await store.set('local:started', true);
+    done.push(LEGACY.widgets);
+  }
+  const exts = parse(LEGACY.exts);
+  if (Array.isArray(exts)) {
+    await store.set('exts:local', exts);
+    done.push(LEGACY.exts);
+  }
+  for (let i = 0; i < ls.length; i++) {
+    const k = ls.key(i);
+    if (!k) continue;
+    if (k.startsWith(LEGACY.outbox)) {
+      await store.set('outbox:' + k.slice(LEGACY.outbox.length), parse(k));
+      done.push(k);
+    } else if (k.startsWith(LEGACY.cache)) {
+      const list = parse(k);
+      if (Array.isArray(list)) await store.replaceWidgets('cache:' + k.slice(LEGACY.cache.length), list);
+      done.push(k);
+    }
+  }
+  await store.set('migrated:v1', true);
+  // Só apaga o formato antigo depois de tudo gravado no novo.
+  done.forEach((k) => {
+    try {
+      ls.removeItem(k);
+    } catch {}
+  });
+}
+
+let ready: Promise<LocalStore> | null = null;
+
+/** O armazenamento local, aberto e com os dados antigos já migrados. */
+export function localStore(): Promise<LocalStore> {
+  ready ??= (async () => {
+    let store: LocalStore;
+    try {
+      const db = new MesaDB();
+      await db.open();
+      store = new DexieStore(db);
+    } catch {
+      store = new MemoryStore();
+    }
+    try {
+      await migrateLegacy(store);
+    } catch {}
+    return store;
+  })();
+  return ready;
+}

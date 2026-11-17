@@ -107,7 +107,7 @@
     for (const w of raw as any[]) {
       if (!w || typeof w.type !== 'string' || typeof w.data !== 'object' || !w.data) continue;
       list.push({
-        id: /^[a-z0-9]{15}$/.test(w.id) ? w.id : uid(),
+        id: typeof w.id === 'string' && /^[a-z0-9]{6,40}$/.test(w.id) ? w.id : uid(),
         type: w.type,
         title: String(w.title || w.type).slice(0, 200),
         x: Math.max(0, +w.x || 0),
@@ -116,6 +116,7 @@
         h: Math.max(100, +w.h || 240),
         z: +w.z || ++z,
         closed: !!w.closed,
+        kept: w.kept ?? !!w.closed,
         data: w.data,
         updatedAt: Date.now()
       });

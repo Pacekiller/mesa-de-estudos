@@ -17,20 +17,20 @@ import Kanban from './Kanban.svelte';
  * Para criar um tipo novo: um componente Svelte que recebe `data` e uma chamada a registerWidget().
  */
 registerWidget({
-  type: 'sticky', name: 'Nota adesiva', icon: 'sticky',
+  type: 'sticky', group: 'escrita', name: 'Nota adesiva', icon: 'sticky',
   size: { w: 216, h: 204 }, min: { w: 144, h: 120 },
   create: () => ({ text: '', color: FILLS[0] }),
   component: Sticky,
   frameStyle: (d) => `--sticky:${okColor(d.color, FILLS[0])}`
 });
 registerWidget({
-  type: 'cards', name: 'Cards', icon: 'cards',
+  type: 'cards', group: 'memoria', name: 'Cards', icon: 'cards',
   size: { w: 336, h: 312 }, min: { w: 264, h: 240 },
   create: () => ({ cards: [], idx: 0 }),
   component: Cards
 });
 registerWidget({
-  type: 'mindmap', name: 'Mapa mental', icon: 'map',
+  type: 'mindmap', group: 'memoria', name: 'Mapa mental', icon: 'map',
   size: { w: 624, h: 420 }, min: { w: 360, h: 288 },
   create: () => ({
     nodes: [{ id: 'n1', x: 0, y: 0, text: 'Ideia central', shape: 'round', color: FILLS[0] }],
@@ -39,52 +39,57 @@ registerWidget({
   component: MindMap
 });
 registerWidget({
-  type: 'notebook', name: 'Caderno', icon: 'note',
+  type: 'notebook', group: 'escrita', name: 'Caderno', icon: 'note',
   size: { w: 552, h: 396 }, min: { w: 300, h: 216 },
   create: () => ({ html: '' }),
   component: Notebook
 });
 registerWidget({
-  type: 'timer', name: 'Cronômetro', icon: 'timer',
+  type: 'timer', group: 'organizacao', name: 'Cronômetro', icon: 'timer',
   size: { w: 264, h: 384 }, min: { w: 228, h: 300 },
   create: () => ({
     mode: 'foco', focusMin: 25, breakMin: 5, phase: 'foco', running: false, endAt: 0, remain: null,
     cycles: 0, day: '', swOn: false, swStart: 0, swAcc: 0, alarmTime: '', alarmOn: false, alarmAt: 0
   }),
-  component: Timer
+  component: Timer,
+  volatile: ['day']
 });
 registerWidget({
-  type: 'tasks', name: 'Tarefas', icon: 'check',
+  type: 'tasks', group: 'organizacao', name: 'Tarefas', icon: 'check',
   size: { w: 276, h: 300 }, min: { w: 204, h: 180 },
   create: () => ({ items: [] }),
-  component: Tasks
+  component: Tasks,
+  badge: (d) => d.items.filter((i: { done: boolean }) => !i.done).length,
+  badgeLabel: 'tarefas abertas'
 });
 registerWidget({
-  type: 'reading', name: 'Leitura', icon: 'book',
+  type: 'reading', group: 'organizacao', name: 'Leitura', icon: 'book',
   size: { w: 276, h: 204 }, min: { w: 216, h: 180 },
   create: () => ({ book: '', total: 200, page: 0 }),
   component: Reading
 });
 registerWidget({
-  type: 'srs', name: 'Repetição espaçada', icon: 'repeat',
+  type: 'srs', group: 'memoria', name: 'Repetição espaçada', icon: 'repeat',
   size: { w: 324, h: 300 }, min: { w: 264, h: 228 },
   create: () => ({ cards: [] }),
-  component: Srs
+  component: Srs,
+  badge: (d) => d.cards.filter((c: { due: number }) => c.due <= Date.now()).length,
+  badgeLabel: 'cards para revisar agora'
 });
 registerWidget({
-  type: 'cornell', name: 'Notas Cornell', icon: 'cornell',
+  type: 'cornell', group: 'escrita', name: 'Notas Cornell', icon: 'cornell',
   size: { w: 528, h: 420 }, min: { w: 336, h: 300 },
   create: () => ({ topic: '', cues: '', notes: '', summary: '' }),
   component: Cornell
 });
 registerWidget({
-  type: 'calendar', name: 'Calendário', icon: 'calendar',
+  type: 'calendar', group: 'organizacao', name: 'Calendário', icon: 'calendar',
   size: { w: 324, h: 468 }, min: { w: 276, h: 396 },
   create: () => ({ events: [] }),
   component: Calendar
 });
 registerWidget({
-  type: 'kanban', name: 'Kanban', icon: 'kanban',
+  type: 'kanban', group: 'organizacao', name: 'Kanban', icon: 'kanban',
   size: { w: 600, h: 336 }, min: { w: 384, h: 228 },
   create: () => ({
     cols: [

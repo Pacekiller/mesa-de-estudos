@@ -14,6 +14,8 @@ export interface Account {
   name: string;
   role: Role;
   verified: boolean;
+  /** Preferências da conta (aparência da mesa e, nas próximas fases, atalhos). */
+  prefs: Record<string, any>;
 }
 
 /** O que o servidor informa antes do login. */
@@ -75,7 +77,8 @@ function resolveUrl(): string {
 
 function toAccount(r: any): Account {
   const role = (['reader', 'user', 'reviewer', 'admin'] as Role[]).includes(r.role) ? r.role : 'user';
-  return { id: r.id, email: r.email ?? '', name: r.name ?? '', role, verified: !!r.verified };
+  const prefs = r.prefs && typeof r.prefs === 'object' && !Array.isArray(r.prefs) ? r.prefs : {};
+  return { id: r.id, email: r.email ?? '', name: r.name ?? '', role, verified: !!r.verified, prefs };
 }
 
 export async function boot() {
@@ -199,6 +202,14 @@ export async function setServerUrl(url: string) {
   } catch {}
   session.mode = 'boot';
   await boot();
+}
+
+/** Grava preferências na conta (mescla com as que já existem). */
+export async function savePrefs(patch: Record<string, unknown>) {
+  if (!pb || !session.user || session.offline) return;
+  const prefs = { ...session.user.prefs, ...patch };
+  await pb.collection('users').update(session.user.id, { prefs });
+  session.user.prefs = prefs;
 }
 
 /** Reenvia o e-mail de confirmação da conta atual. */

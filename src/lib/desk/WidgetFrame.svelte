@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import type { WidgetRec } from '../core/types';
   import { getDef } from '../core/registry.svelte';
-  import { bringToFront, closeAndSave, duplicateWidget, isRemoteEcho, removeWidget, restoreWidget, sendToBack, touch } from '../core/desk.svelte';
+  import { bringToFront, closeAndSave, duplicateWidget, isRemoteEcho, isUntouched, removeWidget, restoreWidget, sendToBack, touch } from '../core/desk.svelte';
   import { snap } from '../core/util';
   import { ask, toast } from '../ui/dialogs.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -91,33 +91,80 @@
     if (t !== widget.title) widget.title = t;
   }
 
+  /**
+   * Fechar:
+   * - já tem versão salva: guarda e fecha, sem perguntar (excluir só pela lixeira do menu "+");
+   * - nunca foi alterado: fecha e descarta, sem perguntar;
+   * - alterado e nunca salvo: pergunta se salva.
+   */
   async function close() {
     const kind = def?.name ?? widget.type;
+    if (widget.kept) {
+      closeAndSave(widget.id);
+      toast(`“${widget.title}” guardado. Reabra pelo menu “+”, em ${kind}.`);
+      return;
+    }
+    if (isUntouched(widget)) {
+      const copy = removeWidget(widget.id);
+      if (copy) toast(`“${copy.title}” fechado: não tinha alterações.`, () => restoreWidget(copy));
+      return;
+    }
     const r = await ask(
       `Fechar “${widget.title}”`,
-      `Quer salvar este widget para reabrir depois? Ele fica guardado no botão “${kind}” da barra.`,
+      `Este widget tem alterações. Quer salvá-lo para reabrir depois? Ele fica guardado no menu “+”, em ${kind}.`,
       [['save', 'Salvar e fechar', 'pri'], ['drop', 'Fechar sem salvar', 'danger'], ['', 'Cancelar']]
     );
     if (r === 'save') {
       closeAndSave(widget.id);
-      toast(`“${widget.title}” salvo. Reabra pelo botão “${kind}”.`);
+      toast(`“${widget.title}” salvo. Reabra pelo menu “+”, em ${kind}.`);
     } else if (r === 'drop') {
       const copy = removeWidget(widget.id);
       if (copy) toast(`“${copy.title}” removido.`, () => restoreWidget(copy));
     }
   }
+
+  const badge = $derived(def?.badge?.(widget.data) ?? null);
+
+  /**
+   * PgUp e PgDown com o foco dentro do widget rolam só o widget (a área rolável mais
+   * próxima de onde está o foco), nunca a mesa.
+   */
+  function pageKeys(ev: KeyboardEvent) {
+    if (ev.key !== 'PageUp' && ev.key !== 'PageDown') return;
+    ev.preventDefault();
+    const dir = ev.key === 'PageDown' ? 1 : -1;
+    const root = ev.currentTarget as HTMLElement;
+    let el = ev.target instanceof HTMLElement ? ev.target : null;
+    while (el && el !== root) {
+      const st = getComputedStyle(el);
+      const scrolls = el.scrollHeight > el.clientHeight + 1 && (el.tagName === 'TEXTAREA' || /(auto|scroll)/.test(st.overflowY));
+      const room = dir > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0;
+      if (scrolls && room) {
+        el.scrollBy({ top: dir * el.clientHeight * 0.9 });
+        return;
+      }
+      el = el.parentElement;
+    }
+  }
 </script>
 
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section
   class="w w-{widget.type}"
   class:dragging
   data-id={widget.id}
   style="left:{widget.x}px;top:{widget.y}px;width:{widget.w}px;height:{widget.h}px;z-index:{widget.z || 1};{def?.frameStyle?.(widget.data) ?? ''}"
   onpointerdowncapture={() => bringToFront(widget.id)}
+  onkeydown={pageKeys}
+  role="group"
+  aria-label={widget.title}
 >
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header class="w-head" onpointerdown={(e) => drag(e, moveBy, true)} ondblclick={startRename}>
     <span class="w-ico"><Icon name={def?.icon ?? 'x'} /></span>
+    {#if badge !== null}
+      <span class="w-badge" title={def?.badgeLabel ?? ''} aria-label="{badge} {def?.badgeLabel ?? ''}">{badge}</span>
+    {/if}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <span
       class="w-title"

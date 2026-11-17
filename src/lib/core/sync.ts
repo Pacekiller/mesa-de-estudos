@@ -2,6 +2,7 @@ import type PocketBase from 'pocketbase';
 import { PocketBackend, toRec } from './backend';
 import { applyRemote, applyRemoteDelete, desk, isPending, setPersist, type Pending } from './desk.svelte';
 import type { WidgetRec } from './types';
+import { localStore } from './localstore';
 
 /**
  * Sincronização da mesa com a conta.
@@ -20,7 +21,9 @@ interface Outbox {
 
 export class ServerSync {
   private outKey: string;
-  private cacheKey: string;
+  private cacheScope: string;
+  /** Gravações locais em fila, uma de cada vez, na ordem em que foram pedidas. */
+  private writes: Promise<void> = Promise.resolve();
   private unsubscribe: (() => void)[] = [];
   private retry: ReturnType<typeof setInterval> | undefined;
   private connects = 0;
@@ -32,36 +35,26 @@ export class ServerSync {
     private remote: PocketBackend,
     private onOnline: (online: boolean) => void
   ) {
-    this.outKey = `mesa:v1:outbox:${userId}`;
-    this.cacheKey = `mesa:v1:cache:${userId}`;
+    this.outKey = `outbox:${userId}`;
+    this.cacheScope = `cache:${userId}`;
   }
 
-  private read<T>(key: string): T | null {
-    try {
-      return JSON.parse(localStorage.getItem(key) || 'null');
-    } catch {
-      return null;
-    }
-  }
-
-  /** Guarda as pendências (sempre) e a cópia da mesa (quando cabe). */
+  /** Guarda as pendências (sempre) e a cópia da mesa (quando não há pendências). */
   persist = (p: Pending) => {
-    try {
-      if (p.dirty.length || p.deleted.length) {
-        const out: Outbox = { widgets: Object.fromEntries(p.dirty.map((w) => [w.id, w])), deleted: p.deleted };
-        localStorage.setItem(this.outKey, JSON.stringify(out));
-      } else localStorage.removeItem(this.outKey);
-    } catch {}
-    if (p.all) {
+    const out: Outbox | null =
+      p.dirty.length || p.deleted.length
+        ? { widgets: Object.fromEntries(p.dirty.map((w) => [w.id, w])), deleted: p.deleted }
+        : null;
+    this.writes = this.writes.then(async () => {
       try {
-        localStorage.setItem(this.cacheKey, JSON.stringify(p.all));
+        const store = await localStore();
+        if (out) await store.set(this.outKey, out);
+        else await store.del(this.outKey);
+        if (p.all) await store.replaceWidgets(this.cacheScope, p.all);
       } catch {
-        // Mesa grande demais para a cópia local: sem ela, abrir sem rede não é possível.
-        try {
-          localStorage.removeItem(this.cacheKey);
-        } catch {}
+        // Sem espaço ou sem acesso ao armazenamento: a mesa segue, só não abre sem rede.
       }
-    }
+    });
   };
 
   /**
@@ -69,16 +62,17 @@ export class ServerSync {
    * Devolve null quando não há rede nem cópia local.
    */
   async open(): Promise<{ rows: WidgetRec[]; dirty: string[]; offline: boolean } | null> {
-    const out = this.read<Outbox>(this.outKey) ?? { widgets: {}, deleted: [] };
+    const store = await localStore();
+    const out = (await store.get<Outbox>(this.outKey)) ?? { widgets: {}, deleted: [] };
     let rows: WidgetRec[];
     let offline = false;
     try {
       rows = await this.remote.load();
     } catch {
       offline = true;
-      const cache = this.read<WidgetRec[]>(this.cacheKey);
-      if (!cache && !Object.keys(out.widgets).length) return null;
-      rows = cache ?? [];
+      const cache = await store.widgets(this.cacheScope);
+      if (!cache.length && !Object.keys(out.widgets).length) return null;
+      rows = cache;
     }
     const map = new Map(rows.map((w) => [w.id, w]));
     const dirty: string[] = [];
@@ -125,13 +119,15 @@ export class ServerSync {
       });
       const offWidgets = await this.pb.collection('widgets').subscribe('*', (e) => {
         if (this.closed) return;
-        const id = e.record.id;
+        const w = toRec(e.record);
+        const id = w.id;
+        if (e.action === 'delete') this.remote.forget(id);
+        else this.remote.remember(e.record);
         if (isPending(id)) return; // a alteração local ainda vai subir e é mais nova
         if (e.action === 'delete') {
           if (desk.widgets[id]) applyRemoteDelete(id);
           return;
         }
-        const w = toRec(e.record);
         const cur = desk.widgets[id];
         if (!cur || w.updatedAt > cur.updatedAt) applyRemote(w);
       });

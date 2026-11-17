@@ -21,7 +21,7 @@ expect() { # descrição, obtido, esperado
 }
 signup() { code -X POST "$B/collections/users/records" -d "{\"email\":\"$1\",\"password\":\"senha12345\",\"passwordConfirm\":\"senha12345\",\"name\":\"$2\",\"role\":\"${3:-user}\"}"; }
 login() { code -X POST "$B/collections/users/auth-with-password" -d "{\"identity\":\"$1\",\"password\":\"senha12345\"}" >/dev/null; }
-widget() { echo "{\"id\":\"$1\",\"owner\":\"$2\",\"type\":\"sticky\",\"title\":\"n\",\"x\":1,\"y\":2,\"w\":3,\"h\":4,\"z\":1,\"closed\":false,\"data\":{\"text\":\"oi\"},\"clientUpdated\":5}"; }
+widget() { echo "{\"id\":\"$1\",\"key\":\"${3:-$1}\",\"owner\":\"$2\",\"type\":\"sticky\",\"title\":\"n\",\"x\":1,\"y\":2,\"w\":3,\"h\":4,\"z\":1,\"closed\":false,\"data\":{\"text\":\"oi\"},\"clientUpdated\":5}"; }
 
 expect "primeira conta é criada" "$(signup ana@ex.org Ana)" 200
 expect "primeira conta vira admin" "$(field 'd["role"]')" admin
@@ -60,7 +60,7 @@ expect "terceira conta é criada" "$(signup caio@ex.org Caio)" 200
 login caio@ex.org; TC="$(field 'd["token"]')"
 E="$B/collections/extensions/records"; X="$B/mesa/ext"
 payload() { python3 -c 'import json,sys;print(json.dumps({"code":"/* @mesa {\"name\":\"Teste\",\"version\":\"1.0.0\"} */ Mesa.widget({mount:function(){}});"+sys.argv[1],"share":sys.argv[2]=="1","licenseName":"LICENSE.txt","licenseText":sys.argv[3]}))' "$@"; }
-big() { python3 -c 'import json,sys;print(json.dumps({"id":sys.argv[1],"owner":sys.argv[2],"type":"ext:"+sys.argv[3],"title":"e","x":0,"y":0,"w":300,"h":200,"z":1,"closed":False,"data":{"t":"x"*int(sys.argv[4])},"clientUpdated":1}))' "$@"; }
+big() { python3 -c 'import json,sys;print(json.dumps({"id":sys.argv[1],"key":sys.argv[1],"owner":sys.argv[2],"type":"ext:"+sys.argv[3],"title":"e","x":0,"y":0,"w":300,"h":200,"z":1,"closed":False,"data":{"t":"x"*int(sys.argv[4])},"clientUpdated":1}))' "$@"; }
 
 expect "arquivo sem cabeçalho é recusado" "$(code -X POST "$X" -H "Authorization: $TB" -d '{"code":"alert(1)"}')" 400
 expect "sem login não envia extensão" "$(code -X POST "$X" -d "$(payload '' 0 '')")" 401
@@ -144,6 +144,22 @@ expect "admin grava mesmo sem confirmar" "$(code -X POST "$R" -H "Authorization:
 expect "admin reduz a cota para 1 widget" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"requireVerified":false,"maxWidgets":1}')" 200
 expect "acima da cota de widgets é recusado" "$(code -X POST "$R" -H "Authorization: $TA" -d "$(widget ${W}7 "$A")")" 400
 expect "dentro da cota, atualizar continua valendo" "$(code -X PATCH "$R/${W}6" -H "Authorization: $TA" -d '{"title":"ok"}')" 200
+
+
+# --------------------- etapa 4, fase 1: chave na conta e preferências ---------------------
+expect "admin devolve a cota de widgets" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"maxWidgets":300}')" 200
+expect "widget novo com chave própria é aceito" "$(code -X POST "$R" -H "Authorization: $TC" -d "$(widget dddddddddddddd1 "$(python3 -c "import json,base64,sys;t=sys.argv[1].split('.')[1];t+='='*(-len(t)%4);print(json.loads(base64.urlsafe_b64decode(t))['id'])" "$TC")" chavecaio001)")" 200
+CI="$(field 'd["owner"]')"
+expect "a chave volta no registro" "$(field 'd["key"]')" chavecaio001
+expect "mesma chave na mesma conta é recusada" "$(code -X POST "$R" -H "Authorization: $TC" -d "$(widget dddddddddddddd2 "$CI" chavecaio001)")" 400
+expect "mesma chave em outra conta é aceita" "$(code -X POST "$R" -H "Authorization: $TA" -d "$(widget dddddddddddddd3 "$A" chavecaio001)")" 200
+expect "chave fora do formato é recusada" "$(code -X POST "$R" -H "Authorization: $TC" -d "$(widget dddddddddddddd4 "$CI" 'Chave Ruim')")" 400
+expect "a chave não pode mudar depois de criada" "$(code -X PATCH "$R/dddddddddddddd1" -H "Authorization: $TC" -d '{"key":"outrachave01"}')" 404
+expect "o campo guardado é gravado" "$(code -X PATCH "$R/dddddddddddddd1" -H "Authorization: $TC" -d '{"kept":true}')" 200
+expect "guardado volta como verdadeiro" "$(field 'd["kept"]')" True
+expect "cada um grava as próprias preferências" "$(code -X PATCH "$U/$CI" -H "Authorization: $TC" -d '{"prefs":{"appearance":{"bg":"#223344","grid":false}}}')" 200
+expect "preferências voltam gravadas" "$(field 'd["prefs"]["appearance"]["bg"]')" "#223344"
+expect "ninguém grava as preferências de outra conta" "$(code -X PATCH "$U/$CI" -H "Authorization: $TB" -d '{"prefs":{}}')" 404
 
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

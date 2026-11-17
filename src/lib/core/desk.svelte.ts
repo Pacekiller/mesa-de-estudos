@@ -2,6 +2,7 @@ import type { Backend, WidgetRec } from './types';
 import { getDef } from './registry.svelte';
 import { clone, snap, uid } from './util';
 import { toast } from '../ui/dialogs.svelte';
+import { normalize } from './backend';
 
 /**
  * Estado da mesa e gravação. Os componentes alteram os registros diretamente
@@ -88,7 +89,7 @@ export async function initDesk(b: Backend, initial?: WidgetRec[]) {
   backend = b;
   desk.loaded = false;
   desk.status = 'loading';
-  const list = initial ?? (await b.load());
+  const list = (initial ?? (await b.load())).map(normalize);
   desk.widgets = Object.fromEntries(list.map((w) => [w.id, w]));
   desk.loaded = true;
   desk.status = b.kind;
@@ -173,6 +174,7 @@ export function forceClose(id: string, why: string) {
   const w = desk.widgets[id];
   if (!w || w.closed) return;
   w.closed = true;
+  w.kept = true;
   touch(id);
   toast(`“${w.title}” foi fechado à força: ${why} O conteúdo ficou salvo.`);
 }
@@ -192,6 +194,7 @@ export function addWidget(type: string, at = { x: 0, y: 0 }, preset: Partial<Wid
     h: def.size.h,
     z: topZ() + 1,
     closed: false,
+    kept: false,
     data: def.create(),
     updatedAt: Date.now(),
     ...preset
@@ -210,6 +213,7 @@ export function duplicateWidget(id: string) {
     y: w.y + 24,
     w: w.w,
     h: w.h,
+    kept: false,
     data: clone($state.snapshot(w.data))
   });
 }
@@ -219,7 +223,23 @@ export function closeAndSave(id: string) {
   const w = desk.widgets[id];
   if (!w) return;
   w.closed = true;
+  w.kept = true;
   touch(id);
+}
+
+/**
+ * O widget continua como foi criado: nenhum conteúdo nem título alterados.
+ * Posição e tamanho não contam; campos marcados como voláteis no tipo também não.
+ */
+export function isUntouched(w: WidgetRec): boolean {
+  const def = getDef(w.type);
+  if (!def || w.title !== def.name) return false;
+  const strip = (d: unknown) => {
+    const o = clone(d) as Record<string, unknown>;
+    if (o && typeof o === 'object') for (const k of def.volatile ?? []) delete o[k];
+    return JSON.stringify(o);
+  };
+  return strip($state.snapshot(w.data)) === strip(def.create());
 }
 
 export function reopen(id: string) {

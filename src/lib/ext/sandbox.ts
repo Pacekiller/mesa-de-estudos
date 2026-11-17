@@ -78,6 +78,9 @@ const BOOT =
   "say({t:'save',data:JSON.parse(JSON.stringify(data))});}});say({t:'ready'});" +
   "setInterval(function(){say({t:'beat'});},1000);}catch(e){say({t:'error',m:String(e&&e.message||e)});}}" +
   "window.Mesa={widget:function(d){def=d;go();}};" +
+  // PgUp e PgDown rolam só dentro da extensão, nunca a mesa.
+  "addEventListener('keydown',function(e){if(e.key!=='PageUp'&&e.key!=='PageDown')return;e.preventDefault();" +
+  "var d=e.key==='PageDown'?1:-1,el=e.target;while(el&&el.nodeType===1){if(el.scrollHeight>el.clientHeight+1&&(d>0?el.scrollTop+el.clientHeight<el.scrollHeight-1:el.scrollTop>0)){el.scrollBy(0,d*el.clientHeight*0.9);return;}el=el.parentElement;}},true);" +
   "addEventListener('message',function(ev){if(ev.source!==P||!ev.data||ev.data.mesa!==1)return;" +
   "if(ev.data.t==='init'){init=ev.data;go();}});" +
   "addEventListener('error',function(ev){say({t:'error',m:String(ev.message)});});say({t:'hello'});})();";

@@ -2,8 +2,9 @@
   import { registry } from '../core/registry.svelte';
   import { addWidget, desk, removeWidget, reopen, savedOf, tidy } from '../core/desk.svelte';
   import { goToLogin, logout, session } from '../core/session.svelte';
-  import { ROLE_LABEL } from '../core/types';
+  import { GROUP_LABEL, ROLE_LABEL, type WidgetDef, type WidgetGroup } from '../core/types';
   import { isTauri } from '../core/util';
+  import { SUGGESTED, isHex, look, setLook } from '../core/appearance.svelte';
   import { ask } from '../ui/dialogs.svelte';
   import Icon from '../ui/Icon.svelte';
 
@@ -15,10 +16,15 @@
     onexts: () => void;
   } = $props();
 
-  let menuType = $state<string | null>(null);
-  let menuPos = $state({ top: 0, left: 0 });
+  let plusOpen = $state(false);
+  let plusPos = $state({ top: 0, left: 0 });
+  let expanded = $state<string | null>(null);
   let acctOpen = $state(false);
-  let openedAt = 0;
+  let lookOpen = $state(false);
+  let lookPos = $state({ top: 0, right: 0 });
+  let hex = $state(look.bg ?? '');
+  let plusBtn = $state<HTMLButtonElement>();
+  let lookBtn = $state<HTMLButtonElement>();
 
   const STATUS: Record<string, string> = {
     loading: 'Abrindo…',
@@ -31,24 +37,32 @@
   const statusKind = $derived(desk.status === 'error' || desk.status === 'offline' ? 'none' : desk.status === 'server' ? 'cloud' : desk.status);
   const at = () => ({ x: scroller?.scrollLeft ?? 0, y: scroller?.scrollTop ?? 0 });
 
-  function pick(ev: MouseEvent, type: string) {
-    if (!savedOf(type).length) {
-      addWidget(type, at());
+  const ORDER: WidgetGroup[] = ['escrita', 'memoria', 'organizacao', 'ext'];
+  const groups = $derived(
+    ORDER.map((g) => ({ g, defs: registry.defs.filter((d) => (d.group ?? 'organizacao') === g) })).filter((x) => x.defs.length)
+  );
+  const totalSaved = $derived(Object.values(desk.widgets).filter((w) => w.closed).length);
+
+  function togglePlus() {
+    if (plusOpen) {
+      plusOpen = false;
       return;
     }
-    if (menuType === type) {
-      menuType = null;
-      return;
-    }
-    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-    menuPos = { top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 308)) };
-    menuType = type;
-    openedAt = Date.now();
+    const r = plusBtn!.getBoundingClientRect();
+    plusPos = { top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 328)) };
+    expanded = null;
+    plusOpen = true;
+    lookOpen = acctOpen = false;
+    queueMicrotask(() => document.querySelector<HTMLElement>('.plus-menu .pm-add')?.focus());
+  }
+
+  function create(d: WidgetDef) {
+    addWidget(d.type, at());
+    plusOpen = false;
   }
 
   async function trash(id: string) {
     const w = desk.widgets[id];
-    menuType = null;
     if (!w) return;
     const r = await ask(
       `Excluir “${w.title}”?`,
@@ -58,52 +72,107 @@
     if (r === 'y') removeWidget(id);
   }
 
+  function toggleLook() {
+    if (lookOpen) {
+      lookOpen = false;
+      return;
+    }
+    const r = lookBtn!.getBoundingClientRect();
+    lookPos = { top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) };
+    hex = look.bg ?? '';
+    lookOpen = true;
+    plusOpen = acctOpen = false;
+  }
+
   function outside(ev: PointerEvent) {
     const t = ev.target as HTMLElement;
-    if (menuType && !t.closest('.menu') && !t.closest('.add')) menuType = null;
-    if (acctOpen && !t.closest('.acct') && !t.closest('.menu')) acctOpen = false;
+    if (plusOpen && !t.closest('.plus-menu') && !t.closest('.plus') && !t.closest('dialog')) plusOpen = false;
+    if (lookOpen && !t.closest('.look') && !t.closest('.look-btn')) lookOpen = false;
+    if (acctOpen && !t.closest('.acct') && !t.closest('.menu.right')) acctOpen = false;
+  }
+
+  function keys(ev: KeyboardEvent) {
+    if (ev.key === 'Escape') {
+      plusOpen = lookOpen = acctOpen = false;
+      return;
+    }
+    // Ctrl+Alt+N abre o menu "+" de qualquer lugar.
+    if (ev.ctrlKey && ev.altKey && ev.key.toLowerCase() === 'n') {
+      ev.preventDefault();
+      togglePlus();
+    }
   }
 </script>
 
-<svelte:document onpointerdown={outside} onkeydown={(e) => { if (e.key === 'Escape') { menuType = null; acctOpen = false; } }} />
+<svelte:document onpointerdown={outside} onkeydown={keys} />
 
 <header class="bar">
   <div class="brand">Mesa de Estudos<small>Arraste pelo título, redimensione pelo canto</small></div>
-  <nav class="palette" aria-label="Acrescentar widget" onscroll={() => { if (Date.now() - openedAt > 300) menuType = null; }}>
-    {#each registry.defs as d (d.type)}
-      {@const n = savedOf(d.type).length}
-      <button class="add" type="button" data-type={d.type} aria-haspopup={n ? 'menu' : undefined} title={n ? 'Novo ou reabrir salvo' : `Novo: ${d.name}`} onclick={(e) => pick(e, d.type)}>
-        <Icon name={d.icon} /><b>{d.name}</b>
-        {#if n}<span class="cnt" aria-label="{n} salvos">{n}</span><i>▾</i>{:else}<i>+</i>{/if}
-      </button>
-    {/each}
-  </nav>
+  <button class="btn pri plus" type="button" bind:this={plusBtn} aria-haspopup="menu" aria-expanded={plusOpen} title="Acrescentar widget (Ctrl+Alt+N)" onclick={togglePlus}>
+    <span aria-hidden="true">+</span> Widget
+    {#if totalSaved}<span class="cnt" aria-label="{totalSaved} salvos">{totalSaved}</span>{/if}
+  </button>
+  <span class="sp"></span>
   <div class="bar-right">
     <span class="save" data-s={statusKind}>{STATUS[desk.status]}</span>
     <button class="btn" type="button" onclick={() => tidy(scroller?.clientWidth ?? 1200)}>Organizar</button>
     <button class="btn" type="button" onclick={onexts}>Extensões</button>
+    <button class="btn look-btn" type="button" bind:this={lookBtn} aria-haspopup="dialog" aria-expanded={lookOpen} onclick={toggleLook}>Aparência</button>
     <button class="btn" type="button" onclick={onbackup}>Backup</button>
     <div class="acct">
-      <button class="btn" type="button" aria-haspopup="menu" aria-label="Conta" onclick={() => (acctOpen = !acctOpen)}>
+      <button class="btn" type="button" aria-haspopup="menu" aria-label="Conta" onclick={() => { acctOpen = !acctOpen; plusOpen = lookOpen = false; }}>
         <Icon name="user" />
       </button>
     </div>
   </div>
 </header>
 
-{#if menuType}
-  {@const def = registry.defs.find((d) => d.type === menuType)}
-  <div class="menu" role="menu" style="top:{menuPos.top}px;left:{menuPos.left}px">
-    <div class="mi">
-      <button class="mi-b" type="button" role="menuitem" onclick={() => { addWidget(menuType!, at()); menuType = null; }}>+ Novo: {def?.name}</button>
-    </div>
-    <div class="menu-h">Salvos</div>
-    {#each savedOf(menuType) as w (w.id)}
-      <div class="mi">
-        <button class="mi-b" type="button" role="menuitem" title="Reabrir" onclick={() => { reopen(w.id); menuType = null; }}>{w.title}</button>
-        <button class="hb" type="button" aria-label="Excluir {w.title}" title="Excluir" onclick={() => trash(w.id)}><Icon name="trash" /></button>
-      </div>
+{#if plusOpen}
+  <div class="plus-menu" role="menu" aria-label="Acrescentar widget" style="top:{plusPos.top}px;left:{plusPos.left}px">
+    {#each groups as { g, defs } (g)}
+      <div class="menu-h">{GROUP_LABEL[g]}</div>
+      {#each defs as d (d.type)}
+        {@const saved = savedOf(d.type)}
+        <div class="pm-row">
+          <button class="pm-add" type="button" role="menuitem" data-type={d.type} title="Novo: {d.name}" onclick={() => create(d)}>
+            <Icon name={d.icon} /><b>{d.name}</b>
+          </button>
+          {#if saved.length}
+            <button class="pm-saved" type="button" aria-expanded={expanded === d.type} aria-label="{saved.length} {d.name} salvos" title="Reabrir ou excluir salvos" onclick={() => (expanded = expanded === d.type ? null : d.type)}>{saved.length} salvo{saved.length > 1 ? 's' : ''} ▾</button>
+          {/if}
+        </div>
+        {#if expanded === d.type}
+          <div class="pm-list">
+            {#each saved as w (w.id)}
+              <div class="mi">
+                <button class="mi-b" type="button" role="menuitem" title="Reabrir" onclick={() => { reopen(w.id); plusOpen = false; }}>{w.title}</button>
+                <button class="hb" type="button" aria-label="Excluir {w.title}" title="Excluir de vez" onclick={() => trash(w.id)}><Icon name="trash" /></button>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      {/each}
     {/each}
+    <div class="pm-hint">Ctrl+Alt+N abre este menu de qualquer lugar.</div>
+  </div>
+{/if}
+
+{#if lookOpen}
+  <div class="look" role="dialog" aria-label="Aparência da mesa" style="top:{lookPos.top}px;right:{lookPos.right}px">
+    <h3>Fundo da mesa</h3>
+    <div class="swatches">
+      <button type="button" class="bgsw theme" class:on={!look.bg} title="Seguir o tema claro ou escuro" aria-label="Seguir o tema" aria-pressed={!look.bg} onclick={() => { setLook({ bg: null }); hex = ''; }}></button>
+      {#each SUGGESTED as c}
+        <button type="button" class="bgsw" class:on={look.bg?.toLowerCase() === c.toLowerCase()} style="background:{c}" aria-label="Fundo {c}" aria-pressed={look.bg?.toLowerCase() === c.toLowerCase()} onclick={() => { setLook({ bg: c }); hex = c; }}></button>
+      {/each}
+    </div>
+    <div class="row">
+      <label for="look-hex">HEX</label>
+      <input id="look-hex" class="inp hex" type="text" maxlength="7" placeholder="#DCE5E3" bind:value={hex} oninput={() => { if (isHex(hex)) setLook({ bg: hex.trim() }); }} />
+      <input type="color" aria-label="Escolher na paleta" value={look.bg && look.bg.length === 7 ? look.bg : '#dce5e3'} oninput={(e) => { hex = e.currentTarget.value; setLook({ bg: hex }); }} />
+    </div>
+    <div class="err" role="status">{hex && !isHex(hex) ? 'Use o formato #RRGGBB ou #RGB.' : ''}</div>
+    <label class="row" for="look-grid"><input id="look-grid" type="checkbox" checked={look.grid} onchange={(e) => setLook({ grid: e.currentTarget.checked })} /> Mostrar a grade</label>
   </div>
 {/if}
 

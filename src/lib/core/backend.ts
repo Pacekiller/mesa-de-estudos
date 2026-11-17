@@ -1,50 +1,47 @@
 import type PocketBase from 'pocketbase';
+import type { RecordModel } from 'pocketbase';
 import type { Backend, WidgetRec } from './types';
+import { localStore } from './localstore';
 
-const LS_KEY = 'mesa:v1:widgets';
+/** Completa campos que registros antigos não têm. */
+export function normalize(w: WidgetRec): WidgetRec {
+  return { ...w, closed: !!w.closed, kept: w.kept ?? !!w.closed };
+}
 
 /** Guarda a mesa no próprio dispositivo (navegador ou app instalado). */
 export class LocalBackend implements Backend {
   kind = 'local' as const;
-  private cache: Record<string, WidgetRec> = {};
 
   /** true quando nunca houve mesa neste dispositivo. */
-  static isFirstRun(): boolean {
-    try {
-      return localStorage.getItem(LS_KEY) === null;
-    } catch {
-      return true;
-    }
+  static async isFirstRun(): Promise<boolean> {
+    return !(await (await localStore()).get('local:started'));
+  }
+
+  static async markStarted() {
+    await (await localStore()).set('local:started', true);
   }
 
   async load(): Promise<WidgetRec[]> {
-    try {
-      this.cache = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {};
-    } catch {
-      this.cache = {};
-    }
-    return Object.values(this.cache);
-  }
-
-  private write() {
-    localStorage.setItem(LS_KEY, JSON.stringify(this.cache));
+    return (await (await localStore()).widgets('local')).map(normalize);
   }
 
   async save(w: WidgetRec) {
-    this.cache[w.id] = w;
-    this.write();
+    await (await localStore()).putWidget('local', w);
   }
 
   async remove(id: string) {
-    delete this.cache[id];
-    this.write();
+    await (await localStore()).delWidget('local', id);
   }
 }
 
-/** Converte um registro da coleção `widgets` no formato usado pela mesa. */
+/**
+ * Converte um registro da coleção `widgets` no formato usado pela mesa.
+ * O identificador do widget na mesa é a chave dele dentro da conta (`key`), não o id do
+ * registro no servidor: assim um backup de outra conta nunca colide com registros alheios.
+ */
 export function toRec(r: any): WidgetRec {
-  return {
-    id: r.id,
+  return normalize({
+    id: r.key || r.id,
     type: r.type,
     title: r.title,
     x: r.x,
@@ -53,30 +50,55 @@ export function toRec(r: any): WidgetRec {
     h: r.h,
     z: r.z,
     closed: !!r.closed,
+    kept: r.kept,
     data: r.data ?? {},
     updatedAt: r.clientUpdated || 0
-  };
+  });
 }
 
 /** Guarda a mesa na conta do usuário, no servidor PocketBase. */
 export class PocketBackend implements Backend {
   kind = 'server' as const;
-  private known = new Set<string>();
+  /** chave do widget na conta → id do registro no servidor */
+  private ids = new Map<string, string>();
 
   constructor(
     private pb: PocketBase,
     private owner: string
   ) {}
 
+  /** Anota o id de servidor de um registro recebido (carga ou tempo real). */
+  remember(r: RecordModel) {
+    this.ids.set(r.key || r.id, r.id);
+  }
+  forget(key: string) {
+    this.ids.delete(key);
+  }
+
   async load(): Promise<WidgetRec[]> {
     const rows = await this.pb.collection('widgets').getFullList({ requestKey: null });
-    this.known = new Set(rows.map((r) => r.id));
+    this.ids = new Map(rows.map((r) => [r.key || r.id, r.id]));
     return rows.map(toRec);
+  }
+
+  /** Procura no servidor o registro de uma chave (quando ele não foi visto nesta sessão). */
+  private async lookup(key: string): Promise<string | null> {
+    try {
+      const r = await this.pb
+        .collection('widgets')
+        .getFirstListItem(this.pb.filter('key = {:k}', { k: key }), { requestKey: null });
+      this.remember(r);
+      return r.id;
+    } catch (e: any) {
+      if (e?.status === 404) return null;
+      throw e;
+    }
   }
 
   async save(w: WidgetRec) {
     const body = {
       owner: this.owner,
+      key: w.id,
       type: w.type,
       title: w.title,
       x: w.x,
@@ -85,34 +107,42 @@ export class PocketBackend implements Backend {
       h: w.h,
       z: w.z,
       closed: w.closed,
+      kept: w.kept,
       data: w.data,
       clientUpdated: w.updatedAt
     };
     const col = this.pb.collection('widgets');
-    // `known` pode estar incompleto quando a mesa abriu sem rede: tenta o outro caminho.
-    if (this.known.has(w.id)) {
+    const { key: _key, owner: _owner, ...changes } = body;
+    let rid = this.ids.get(w.id);
+    if (rid) {
       try {
-        await col.update(w.id, body, { requestKey: null });
+        await col.update(rid, changes, { requestKey: null });
         return;
       } catch (e: any) {
         if (e?.status !== 404) throw e;
+        this.ids.delete(w.id);
       }
     }
     try {
-      await col.create({ id: w.id, ...body }, { requestKey: null });
+      const r = await col.create(body, { requestKey: null });
+      this.remember(r);
     } catch (e: any) {
-      if (e?.status !== 400 || this.known.has(w.id)) throw e;
-      await col.update(w.id, body, { requestKey: null });
+      // A chave já existe (a mesa abriu sem rede, ou o envio anterior chegou sem resposta).
+      if (e?.status !== 400) throw e;
+      rid = (await this.lookup(w.id)) ?? undefined;
+      if (!rid) throw e;
+      await col.update(rid, changes, { requestKey: null });
     }
-    this.known.add(w.id);
   }
 
-  async remove(id: string) {
+  async remove(key: string) {
+    const rid = this.ids.get(key) ?? (await this.lookup(key));
+    if (!rid) return;
     try {
-      await this.pb.collection('widgets').delete(id, { requestKey: null });
+      await this.pb.collection('widgets').delete(rid, { requestKey: null });
     } catch (e: any) {
       if (e?.status !== 404) throw e;
     }
-    this.known.delete(id);
+    this.ids.delete(key);
   }
 }

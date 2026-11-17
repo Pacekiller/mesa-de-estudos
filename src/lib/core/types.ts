@@ -12,6 +12,11 @@ export interface WidgetRec<T = any> {
   z: number;
   /** Fechado e salvo: fica fora da mesa, reabre pelo menu do tipo. */
   closed: boolean;
+  /**
+   * Já tem uma versão salva: fechar só guarda (sem perguntar), e a exclusão definitiva
+   * acontece apenas pela lixeira do menu de salvos.
+   */
+  kept: boolean;
   data: T;
   updatedAt: number;
 }
@@ -31,7 +36,27 @@ export interface WidgetDef<T = any> {
   ext?: { id: string; name: string; code: string };
   /** Extensão ainda não aprovada: limite de widgets abertos (0 = sem limite). */
   maxOpen?: number;
+  /** Grupo no menu "+". */
+  group?: WidgetGroup;
+  /** Número mostrado num selo antes do título (ex.: tarefas abertas). null esconde o selo. */
+  badge?(data: T): number | null;
+  /** Descrição do selo, para leitores de tela e dica ao passar o mouse. */
+  badgeLabel?: string;
+  /**
+   * Campos de `data` que o próprio widget altera sozinho ao abrir e que não contam como
+   * alteração do usuário (ex.: a data do dia no cronômetro).
+   */
+  volatile?: string[];
 }
+
+export type WidgetGroup = 'escrita' | 'memoria' | 'organizacao' | 'ext';
+
+export const GROUP_LABEL: Record<WidgetGroup, string> = {
+  escrita: 'Escrita',
+  memoria: 'Memorização',
+  organizacao: 'Organização e foco',
+  ext: 'Extensões'
+};
 
 export type Role = 'reader' | 'user' | 'reviewer' | 'admin';
 

@@ -16,7 +16,7 @@ com servidor para vários usuários, cada um com a sua mesa, sem leitura cruzada
 - Onze widgets: nota adesiva, cards de leitura rápida, mapa mental, caderno pautado,
   cronômetro/alarme, tarefas, progresso de leitura, repetição espaçada, notas Cornell,
   calendário de revisões e kanban.
-- Fechar perguntando se salva; widgets salvos reabrem pelo menu do seu tipo.
+- Fechar com detecção de alterações; widgets salvos reabrem pelo menu "+".
 - Três modos de uso: sem conta (dados no dispositivo), com conta (dados no servidor) e
   app instalado apontando ou não para um servidor.
 - Papéis no servidor: Leitor, Usuário, Avaliador e Administrador.
@@ -70,8 +70,28 @@ O painel do PocketBase fica em `http://127.0.0.1:8090/_/` (crie o superusuário 
 
 ```bash
 npm run check          # tipos (svelte-check + tsc)
-npm run test:server    # 87 conferências das regras de acesso, num banco temporário
+npm run test:server    # 99 conferências das regras de acesso, num banco temporário
 ```
+
+## Etapa 4, fase 1: fundações
+
+- **Armazenamento local em IndexedDB.** A mesa sem conta, a cópia para abrir sem rede, as
+  pendências e as extensões locais saem do `localStorage` e vão para o IndexedDB
+  (`src/lib/core/localstore.ts`), sem o limite de cerca de 5 MB. Os dados das versões
+  anteriores são migrados sozinhos na primeira abertura.
+- **Identificador do widget por conta.** Cada widget tem uma chave (`key`) única dentro da
+  conta; a chave completa é conta + chave. O id do registro fica só no servidor, então um
+  backup de outra conta nunca colide. Widgets existentes recebem `key = id` na migração.
+- **Menu "+".** Um só botão (ou Ctrl+Alt+N) abre todos os tipos de widget, em grupos; os
+  salvos de cada tipo aparecem ali, para reabrir ou excluir de vez.
+- **Fechar com detecção de alterações.** Widget intocado fecha sem perguntar; alterado e
+  nunca salvo pergunta se salva; com versão salva, fecha guardando, e a exclusão definitiva
+  só acontece pela lixeira do menu "+".
+- **Selo de contagem na moldura.** Tarefas mostra as abertas; Repetição espaçada, os cards
+  para revisar agora. Qualquer tipo pode informar um selo (`badge` em `registerWidget`).
+- **Aparência.** Cor de fundo da mesa (sugestões, HEX ou paleta) e grade ligada ou não; com
+  conta, fica nas preferências da conta (`users.prefs`).
+- **PgUp e PgDown** com o foco num widget rolam só o widget, inclusive nas extensões.
 
 ## Etapa 3: sincronização, administração e distribuição
 
@@ -195,11 +215,10 @@ conta só lê e altera os próprios widgets.
 
 - Na web, abrir a aplicação sem rede não é possível (ela é servida pelo servidor); a fila de
   pendências cobre a queda de rede com a página aberta. No app instalado, abre sem rede.
-- A cópia local da mesa usa o armazenamento do navegador (cerca de 5 MB). Mesas maiores
-  que isso não abrem sem rede, mas as pendências continuam guardadas.
+- A cópia local da mesa fica no IndexedDB, cujo limite depende do navegador e do espaço livre
+  em disco; se ele acabar, a mesa segue funcionando, só não abre sem rede.
 - Widgets de extensão e o caderno em edição não se atualizam ao vivo enquanto abertos em
   dois dispositivos; atualizam ao reabrir.
-- Os fluxos do GitHub Actions ainda não rodaram: confira o primeiro resultado na aba Actions.
 - O identificador do app (`io.github.pacekiller.mesa-de-estudos`) é provisório.
 - Extensões no app instalado: a política de segurança do Tauri foi ajustada para permitir o
   iframe isolado (`script-src 'unsafe-inline'`), mas isso ainda não foi validado num build

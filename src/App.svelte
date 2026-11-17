@@ -16,12 +16,14 @@
   import { loadExts, recoverFromCrash } from './lib/ext/exts.svelte';
   import { Probe } from './lib/ext/sandbox';
   import { ask } from './lib/ui/dialogs.svelte';
+  import { adoptAccountLook, applyLook } from './lib/core/appearance.svelte';
 
   let scroller = $state<HTMLElement>();
   let dialog = $state<'' | 'backup' | 'users' | 'server'>('');
   let extsOpen = $state(false);
 
   onMount(() => {
+    applyLook();
     void boot();
     const leave = () => {
       Probe.live(false);
@@ -39,6 +41,7 @@
     const key = mode === 'server' && user ? `server:${user.id}:${user.role}:${canStore()}` : mode;
     if (key === opened || (mode !== 'local' && mode !== 'server')) return;
     opened = key;
+    if (mode === 'server' && user) adoptAccountLook();
     void loadExts()
       .then(() => openDesk(mode, user))
       .then(() => {
@@ -55,9 +58,13 @@
     const local = new LocalBackend();
     const pb = client();
     const openLocal = async () => {
-      const first = LocalBackend.isFirstRun();
+      const first = await LocalBackend.isFirstRun();
       await initDesk(local);
-      if (first) { await initDesk(local, seedWidgets()); touchAll(); }
+      if (first) {
+        await initDesk(local, seedWidgets());
+        touchAll();
+        await LocalBackend.markStarted();
+      }
     };
     // Leitor, ou e-mail ainda não confirmado: o servidor não aceita gravações.
     if (mode === 'local' || !user || !pb || !canStore()) return openLocal();
@@ -73,7 +80,7 @@
     sync = s;
     if (!got.offline && !got.rows.length && !got.dirty.length) {
       // Conta nova: adota a mesa que já existe neste dispositivo, ou começa pelos exemplos.
-      const mine = LocalBackend.isFirstRun() ? [] : (await local.load()).map((w) => ({ ...w, id: uid() }));
+      const mine = (await LocalBackend.isFirstRun()) ? [] : (await local.load()).map((w) => ({ ...w, id: uid() }));
       await initDesk(remote, mine.length ? mine : seedWidgets());
       touchAll();
       if (mine.length) toast('A mesa deste dispositivo foi levada para a sua conta.');

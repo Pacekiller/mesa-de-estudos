@@ -2,6 +2,7 @@ import { desk, closeAndSave, forceClose, openWidgets } from '../core/desk.svelte
 import { registerWidget, unregisterWhere } from '../core/registry.svelte';
 import { client, session } from '../core/session.svelte';
 import { uid } from '../core/util';
+import { localStore } from '../core/localstore';
 import ExtWidget from './ExtWidget.svelte';
 import { LIMITS, Probe, fingerprint, lint, loadTest, parseHeader } from './sandbox';
 import { noteKill, setKillHandler } from './watch';
@@ -46,7 +47,9 @@ export interface AuditRow {
 
 export const exts = $state({ list: [] as ExtInfo[], quarantine: {} as Record<string, number> });
 
-const LOCAL_KEY = 'mesa:v1:exts';
+const LOCAL_KEY = 'exts:local'; // no armazenamento local (IndexedDB)
+const localList = async () => ((await (await localStore()).get<ExtInfo[]>(LOCAL_KEY)) ?? []);
+const saveLocalList = async (list: ExtInfo[]) => (await localStore()).set(LOCAL_KEY, $state.snapshot(list));
 const Q_KEY = 'mesa:v1:ext-quarantine';
 const BAD_KEY = 'mesa:v1:ext-bad';
 
@@ -106,7 +109,7 @@ export async function loadExts() {
       list = [];
     }
   } else {
-    list = read<ExtInfo[]>(LOCAL_KEY, []);
+    list = await localList();
   }
   exts.list = list;
   unregisterWhere((d) => d.type.startsWith('ext:'));
@@ -116,6 +119,7 @@ export async function loadExts() {
       type: 'ext:' + e.id,
       name: e.name,
       icon: 'plug',
+      group: 'ext',
       size: e.size,
       min: { w: 180, h: 120 },
       create: () => ({}),
@@ -162,7 +166,7 @@ export async function installFile(code: string, license: License | null, share: 
       id: uid(), origin: 'local', ...meta, code, licenseName: license?.name ?? '', licenseText: license?.text ?? '',
       status: 'local', share: false, listed: false, withdrawn: '', warnings
     };
-    write(LOCAL_KEY, [...read<ExtInfo[]>(LOCAL_KEY, []), info]);
+    await saveLocalList([...(await localList()), info]);
   }
   exts.list.push(info);
   return { info, tested: test.tested };
@@ -179,7 +183,7 @@ export async function removeExt(e: ExtInfo) {
   const pb = client();
   if (e.origin === 'own') await api(`/${e.id}/remove`);
   else if (e.origin === 'catalog' && e.installId && pb) await pb.collection('installs').delete(e.installId);
-  else write(LOCAL_KEY, read<ExtInfo[]>(LOCAL_KEY, []).filter((x) => x.id !== e.id));
+  else await saveLocalList((await localList()).filter((x) => x.id !== e.id));
   exts.list = exts.list.filter((x) => x.id !== e.id);
   unregisterWhere((d) => d.type === 'ext:' + e.id);
 }
