@@ -73,6 +73,31 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:server    # 99 conferências das regras de acesso, num banco temporário
 ```
 
+## Etapa 4, fase 2: editor rico
+
+- **Editor novo (TipTap).** Caderno, notas adesivas e cards (frente e verso, inclusive na
+  Repetição espaçada) usam o mesmo editor (`src/lib/rich/`), carregado só quando um widget
+  de texto aparece pela primeira vez.
+- **Caderno.** Tab recua o parágrafo e, numa lista, desce um nível (Shift+Tab volta; Esc
+  sai do editor). Listas com "•", "-", "1.", "a)" e checkbox; digitar `- `, `* `, `1. `,
+  `a) ` ou `[ ] ` no início da linha cria a lista. Fonte, tamanho e marca-texto continuam.
+- **Migração.** O HTML do editor antigo (fontes, tamanhos, marca-texto, uma `<div>` por
+  linha) é convertido na primeira abertura e gravado de volta; a versão anterior fica no
+  widget por 30 dias, com "Ver a anterior", "Restaurar" e "Dispensar". Notas e cards eram
+  texto puro: a conversão não perde nada, então não guarda cópia.
+- **WhatsApp e Markdown.** Colar texto com `*negrito*`, `_itálico_`, `~tachado~`, listas e
+  ``` monoespaçado ``` (WhatsApp) ou Markdown (títulos, `**`, `~~`, `==`, `- [ ]`) vira
+  formatação; o dialeto é detectado sozinho e Ctrl+Shift+V cola sem converter. O botão de
+  copiar na moldura copia o widget como WhatsApp, Markdown ou com formatação (Caderno,
+  notas, cards, Repetição espaçada, Tarefas, Kanban, Notas Cornell e Mapa mental).
+- **Atalhos personalizáveis.** A tecla `?` (ou o botão `?` da barra) abre a tela de atalhos:
+  cada ação pode receber outra combinação, a tela avisa quando ela já pertence a outra ação
+  (e oferece trocar) ou costuma ser do sistema, e recusa teclas sozinhas que atrapalhariam a
+  escrita. Letras e números valem pela posição da tecla, então Ctrl+Shift+7 funciona igual no
+  ABNT2. Os atalhos ficam no dispositivo e, com conta, em `users.prefs.shortcuts`.
+- **Tipos de widget** ganharam dois ganchos opcionais: `migrate(data)` converte dados de
+  versões anteriores (a mesa grava o resultado) e `toHtml(data)` alimenta o "Copiar como".
+
 ## Etapa 4, fase 1: fundações
 
 - **Armazenamento local em IndexedDB.** A mesa sem conta, a cópia para abrir sem rede, as
@@ -161,9 +186,14 @@ src/
     desk.svelte.ts         estado da mesa, ações e gravação agrupada
     backend.ts             LocalBackend (dispositivo) e PocketBackend (servidor)
     session.svelte.ts      servidor, login, papel da conta, opções e convites
+    shortcuts.svelte.ts    atalhos de teclado personalizáveis
     sync.ts                pendências sem rede, cópia local e atualização ao vivo
     seed.ts                widgets de exemplo da primeira abertura
-  lib/desk/                barra, superfície e moldura dos widgets
+  lib/desk/                barra, superfície, moldura dos widgets e tela de atalhos
+  lib/rich/
+    editor.ts              editor TipTap (carregado sob demanda), listas, recuo e atalhos
+    RichText.svelte        campo de texto rico usado pelos widgets
+    convert.ts             limpeza de HTML, WhatsApp/Markdown nos dois sentidos, editor antigo
   lib/widgets/             um componente por tipo + index.ts com os registros
   lib/auth/                login e diálogos (backup, usuários, servidor)
   lib/ext/
@@ -195,9 +225,15 @@ registerWidget({
   type: 'meu-tipo', name: 'Meu widget', icon: 'note',
   size: { w: 300, h: 240 }, min: { w: 200, h: 140 },
   create: () => ({ texto: '' }),
-  component: MeuWidget
+  component: MeuWidget,
+  // opcionais:
+  migrate: (d) => null,          // converte dados antigos; null = nada a mudar
+  toHtml: (d) => `<p>${d.texto}</p>` // conteúdo para "Copiar como WhatsApp/Markdown"
 });
 ```
+
+Para texto rico, use `RichText` (`src/lib/rich/RichText.svelte`) e guarde o HTML que ele
+devolve; para mostrar sem editar, passe o HTML por `sanitize()` de `convert.ts`.
 
 ## Papéis
 
@@ -217,8 +253,13 @@ conta só lê e altera os próprios widgets.
   pendências cobre a queda de rede com a página aberta. No app instalado, abre sem rede.
 - A cópia local da mesa fica no IndexedDB, cujo limite depende do navegador e do espaço livre
   em disco; se ele acabar, a mesa segue funcionando, só não abre sem rede.
-- Widgets de extensão e o caderno em edição não se atualizam ao vivo enquanto abertos em
-  dois dispositivos; atualizam ao reabrir.
+- Widgets de extensão não se atualizam ao vivo enquanto abertos em dois dispositivos;
+  atualizam ao reabrir. Um texto rico com o cursor dentro recebe a alteração do outro
+  dispositivo quando perde o foco (se não houver nada local por gravar).
+- Um app da fase 1 ainda aberto em outro computador não entende as notas e os cards
+  convertidos para texto rico: atualize todos os dispositivos juntos.
+- Colar converte só para os editores ricos; campos de texto simples (Tarefas, Kanban,
+  Cornell, Mapa mental) recebem o texto como veio.
 - O identificador do app (`io.github.pacekiller.mesa-de-estudos`) é provisório.
 - Extensões no app instalado: a política de segurança do Tauri foi ajustada para permitir o
   iframe isolado (`script-src 'unsafe-inline'`), mas isso ainda não foi validado num build

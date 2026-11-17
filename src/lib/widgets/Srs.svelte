@@ -1,10 +1,13 @@
 <script lang="ts">
   import { uid } from '../core/util';
   import Icon from '../ui/Icon.svelte';
+  import RichText from '../rich/RichText.svelte';
+  import { htmlToText, sanitize } from '../rich/convert';
 
   // Repetição espaçada: cada resposta define em quantos dias o card volta (SM-2 simplificado).
   type Card = { id: string; front: string; back: string; due: number; interval: number; ease: number; reps: number };
-  let { data }: { data: { cards: Card[] } } = $props();
+  let { data }: { data: { cards: Card[]; v?: number } } = $props();
+  let formKey = $state(0);
 
   const DAY = 86_400_000;
   let now = $state(Date.now());
@@ -37,10 +40,11 @@
   }
   function add(ev: SubmitEvent) {
     ev.preventDefault();
-    const front = form.front.trim();
-    if (!front) return;
-    data.cards.push({ id: uid(), front, back: form.back.trim(), due: Date.now(), interval: 0, ease: 2.5, reps: 0 });
+    if (!htmlToText(form.front).trim()) return;
+    const back = htmlToText(form.back).trim() ? form.back : '';
+    data.cards.push({ id: uid(), front: form.front, back, due: Date.now(), interval: 0, ease: 2.5, reps: 0 });
     form = { front: '', back: '' };
+    formKey++; // recria os editores vazios
     now = Date.now();
   }
   const whenText = (t: number) => {
@@ -58,15 +62,16 @@
 
   {#if mode === 'add'}
     <form class="form" style="padding:0" onsubmit={add}>
-      <!-- svelte-ignore a11y_autofocus -->
-      <label>Pergunta<textarea bind:value={form.front} required autofocus></textarea></label>
-      <label>Resposta<textarea bind:value={form.back}></textarea></label>
+      {#key formKey}
+        <div class="lbl">Pergunta<RichText html={form.front} onchange={(h) => (form.front = h)} toolbar="mini" label="Pergunta" autofocus cls="field" /></div>
+        <div class="lbl">Resposta<RichText html={form.back} onchange={(h) => (form.back = h)} toolbar="mini" label="Resposta" cls="field" /></div>
+      {/key}
       <div class="row"><button class="btn pri" type="submit">Adicionar</button><button class="btn" type="button" onclick={() => (mode = 'review')}>Concluir</button></div>
     </form>
   {:else if mode === 'list'}
     <ul class="ck-list">
       {#each data.cards as c (c.id)}
-        <li><span style="flex:1;min-width:0;overflow-wrap:anywhere">{c.front} <small style="color:var(--muted)">· {whenText(c.due)}</small></span>
+        <li><span style="flex:1;min-width:0;overflow-wrap:anywhere">{htmlToText(c.front)} <small style="color:var(--muted)">· {whenText(c.due)}</small></span>
           <button class="hb" type="button" aria-label="Excluir card" onclick={() => (data.cards = data.cards.filter((x) => x.id !== c.id))}><Icon name="x" /></button></li>
       {:else}
         <li class="empty" style="padding:0">Nenhum card.</li>
@@ -74,8 +79,8 @@
     </ul>
   {:else if card}
     <div class="srs-card">
-      <div class="srs-q">{card.front}</div>
-      {#if shown}<div class="srs-a">{card.back || '(sem resposta escrita)'}</div>{/if}
+      <div class="srs-q rich">{@html sanitize(card.front)}</div>
+      {#if shown}<div class="srs-a rich">{#if card.back}{@html sanitize(card.back)}{:else}<span class="muted">(sem resposta escrita)</span>{/if}</div>{/if}
     </div>
     {#if shown}
       <div class="row srs-grade">

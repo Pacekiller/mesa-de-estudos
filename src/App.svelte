@@ -17,6 +17,7 @@
   import { Probe } from './lib/ext/sandbox';
   import { ask } from './lib/ui/dialogs.svelte';
   import { adoptAccountLook, applyLook } from './lib/core/appearance.svelte';
+  import { adoptAccountKeys } from './lib/core/shortcuts.svelte';
 
   let scroller = $state<HTMLElement>();
   let dialog = $state<'' | 'backup' | 'users' | 'server'>('');
@@ -41,7 +42,10 @@
     const key = mode === 'server' && user ? `server:${user.id}:${user.role}:${canStore()}` : mode;
     if (key === opened || (mode !== 'local' && mode !== 'server')) return;
     opened = key;
-    if (mode === 'server' && user) adoptAccountLook();
+    if (mode === 'server' && user) {
+      adoptAccountLook();
+      adoptAccountKeys();
+    }
     void loadExts()
       .then(() => openDesk(mode, user))
       .then(() => {

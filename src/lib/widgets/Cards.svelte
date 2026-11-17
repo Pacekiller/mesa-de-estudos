@@ -1,8 +1,10 @@
 <script lang="ts">
   import { uid } from '../core/util';
+  import RichText from '../rich/RichText.svelte';
+  import { htmlToText, sanitize } from '../rich/convert';
 
   type Card = { id: string; kind: 'conceito' | 'citacao'; front: string; back: string; status: '' | 'sei' | 'rev' };
-  let { data }: { data: { cards: Card[]; idx: number } } = $props();
+  let { data }: { data: { cards: Card[]; idx: number; v?: number } } = $props();
 
   let flipped = $state(false);
   let editing = $state<null | 'new' | string>(null);
@@ -38,8 +40,8 @@
   }
   function submit(ev: SubmitEvent) {
     ev.preventDefault();
-    const v = { kind: form.kind, front: form.front.trim(), back: form.back.trim() };
-    if (!v.front) return;
+    const v = { kind: form.kind, front: form.front, back: htmlToText(form.back).trim() ? form.back : '' };
+    if (!htmlToText(v.front).trim()) return;
     if (editing === 'new') {
       data.cards.push({ id: uid(), status: '', ...v });
       data.idx = data.cards.length - 1;
@@ -64,9 +66,12 @@
         <option value="citacao">Citação em destaque</option>
       </select>
     </label>
-    <!-- svelte-ignore a11y_autofocus -->
-    <label>Frente (conceito ou citação)<textarea bind:value={form.front} required autofocus></textarea></label>
-    <label>Verso (explicação, ou autor e obra)<textarea bind:value={form.back}></textarea></label>
+    <div class="lbl">Frente (conceito ou citação)
+      <RichText html={form.front} onchange={(h) => (form.front = h)} toolbar="mini" label="Frente do card" autofocus cls="field" />
+    </div>
+    <div class="lbl">Verso (explicação, ou autor e obra)
+      <RichText html={form.back} onchange={(h) => (form.back = h)} toolbar="mini" label="Verso do card" cls="field" />
+    </div>
     <div class="row">
       <button class="btn pri" type="submit">Salvar</button>
       <button class="btn" type="button" onclick={() => (editing = null)}>Cancelar</button>
@@ -81,13 +86,15 @@
   </div>
 {:else}
   <div class="fc">
-    <button type="button" class="fc-card k-{card.kind === 'citacao' ? 'citacao' : 'conceito'}" class:is-back={flipped} title="Clique para virar" onclick={() => (flipped = !flipped)}>
+    <div role="button" tabindex="0" class="fc-card k-{card.kind === 'citacao' ? 'citacao' : 'conceito'}" class:is-back={flipped} title="Clique para virar" onclick={() => (flipped = !flipped)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipped = !flipped; } }}>
       <span class="fc-tag">
         {card.kind === 'citacao' ? 'Citação' : 'Conceito'} · {flipped ? 'verso' : 'frente'}
         {#if card.status === 'sei'}<span class="chip sei">SEI</span>{:else if card.status === 'rev'}<span class="chip rev">REVISAR</span>{/if}
       </span>
-      <span class="fc-text">{flipped ? card.back || '(verso vazio)' : card.front}</span>
-    </button>
+      <div class="fc-text rich">
+        {#if flipped && !card.back}<span class="muted">(verso vazio)</span>{:else}{@html sanitize(flipped ? card.back : card.front)}{/if}
+      </div>
+    </div>
     <div class="fc-nav">
       <button class="btn ic" type="button" aria-label="Card anterior" onclick={() => go(-1)}>‹</button>
       <span class="fc-count">{idx + 1} / {n}</span>

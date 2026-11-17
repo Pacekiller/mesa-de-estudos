@@ -47,6 +47,13 @@ export interface WidgetDef<T = any> {
    * alteração do usuário (ex.: a data do dia no cronômetro).
    */
   volatile?: string[];
+  /**
+   * Atualiza dados gravados por versões anteriores do tipo (ex.: texto puro que virou
+   * texto rico). Devolve os dados novos, ou null quando não há nada a mudar.
+   */
+  migrate?(data: any): T | null;
+  /** O conteúdo em HTML, usado em "Copiar como WhatsApp" e "Copiar como Markdown". */
+  toHtml?(data: T): string;
 }
 
 export type WidgetGroup = 'escrita' | 'memoria' | 'organizacao' | 'ext';

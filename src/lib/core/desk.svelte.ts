@@ -53,8 +53,24 @@ const remoteJson = new Map<string, string>();
 
 export const isPending = (id: string) => dirty.has(id) || inflight.has(id);
 
+/** Converte dados de versões anteriores do tipo. Devolve true se mudou algo. */
+function migrate(w: WidgetRec): boolean {
+  const def = getDef(w.type);
+  if (!def?.migrate) return false;
+  try {
+    const next = def.migrate(w.data);
+    if (!next) return false;
+    w.data = next;
+    return true;
+  } catch (e) {
+    console.warn('migração de widget falhou', w.type, e);
+    return false;
+  }
+}
+
 /** Aplica um widget recebido do servidor sem marcá-lo como alteração local. */
 export function applyRemote(w: WidgetRec) {
+  migrate(w);
   remoteJson.set(w.id, JSON.stringify([w.data, w.title]));
   const cur = desk.widgets[w.id];
   if (cur) Object.assign(cur, w);
@@ -90,9 +106,12 @@ export async function initDesk(b: Backend, initial?: WidgetRec[]) {
   desk.loaded = false;
   desk.status = 'loading';
   const list = (initial ?? (await b.load())).map(normalize);
+  // Dados de versões anteriores são convertidos uma vez e gravados de volta.
+  const migrated = list.filter(migrate).map((w) => w.id);
   desk.widgets = Object.fromEntries(list.map((w) => [w.id, w]));
   desk.loaded = true;
   desk.status = b.kind;
+  markDirty(migrated);
 }
 
 /** Marca tudo como pendente (ex.: mesa local adotada pela conta, importação de backup). */
@@ -316,6 +335,7 @@ export function tidy(width: number) {
 
 /** Troca a mesa inteira (importação de backup). */
 export function replaceAll(list: WidgetRec[]) {
+  list.forEach(migrate);
   const next = Object.fromEntries(list.map((w) => [w.id, w]));
   for (const id of Object.keys(desk.widgets)) if (!next[id]) dirty.add(id);
   desk.widgets = next;

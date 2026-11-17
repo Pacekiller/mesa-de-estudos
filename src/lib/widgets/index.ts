@@ -11,6 +11,20 @@ import Srs from './Srs.svelte';
 import Cornell from './Cornell.svelte';
 import Calendar from './Calendar.svelte';
 import Kanban from './Kanban.svelte';
+import { esc, legacyToHtml, plainToHtml } from '../rich/convert';
+
+const DAY = 86_400_000;
+/** Por quanto tempo o Caderno guarda a versão de antes da conversão para o editor novo. */
+const LEGACY_DAYS = 30;
+
+/** Itens de texto puro como lista HTML (para copiar como WhatsApp ou Markdown). */
+const ul = (items: string[]) => (items.length ? `<ul>${items.map((t) => `<li><p>${esc(t)}</p></li>`).join('')}</ul>` : '');
+const lines = (t: string) => plainToHtml(t || '');
+type QA = { front: string; back: string };
+const qa = (cards: QA[]) => cards.map((c) => c.front + (c.back ? `<blockquote>${c.back}</blockquote>` : '')).join('<hr>');
+/** Cards e repetição espaçada: frente e verso eram texto puro até a etapa 4, fase 2. */
+const richCards = (d: { cards: QA[]; v?: number }) =>
+  d.v === 2 ? null : { ...d, v: 2, cards: d.cards.map((c) => ({ ...c, front: plainToHtml(c.front || ''), back: plainToHtml(c.back || '') })) };
 
 /**
  * Tipos de widget que vêm com a aplicação.
@@ -19,15 +33,19 @@ import Kanban from './Kanban.svelte';
 registerWidget({
   type: 'sticky', group: 'escrita', name: 'Nota adesiva', icon: 'sticky',
   size: { w: 216, h: 204 }, min: { w: 144, h: 120 },
-  create: () => ({ text: '', color: FILLS[0] }),
+  create: () => ({ html: '', color: FILLS[0] }),
   component: Sticky,
+  migrate: (d) => (typeof d.html === 'string' ? null : { color: d.color, html: plainToHtml(d.text || '') }),
+  toHtml: (d) => d.html,
   frameStyle: (d) => `--sticky:${okColor(d.color, FILLS[0])}`
 });
 registerWidget({
   type: 'cards', group: 'memoria', name: 'Cards', icon: 'cards',
   size: { w: 336, h: 312 }, min: { w: 264, h: 240 },
-  create: () => ({ cards: [], idx: 0 }),
-  component: Cards
+  create: () => ({ cards: [], idx: 0, v: 2 }),
+  component: Cards,
+  migrate: richCards,
+  toHtml: (d) => qa(d.cards)
 });
 registerWidget({
   type: 'mindmap', group: 'memoria', name: 'Mapa mental', icon: 'map',
@@ -36,13 +54,46 @@ registerWidget({
     nodes: [{ id: 'n1', x: 0, y: 0, text: 'Ideia central', shape: 'round', color: FILLS[0] }],
     edges: [], pan: { x: 0, y: 0 }, zoom: 1
   }),
-  component: MindMap
+  component: MindMap,
+  toHtml: (d) => {
+    // Árvore a partir das ideias que não recebem ligação; o resto entra solto no fim.
+    type N = { id: string; text: string };
+    const kids = new Map<string, string[]>();
+    const hasParent = new Set<string>();
+    for (const e of d.edges as { a: string; b: string }[]) {
+      kids.set(e.a, [...(kids.get(e.a) ?? []), e.b]);
+      hasParent.add(e.b);
+    }
+    const byId = new Map((d.nodes as N[]).map((n) => [n.id, n]));
+    const seen = new Set<string>();
+    const tree = (id: string): string => {
+      if (seen.has(id) || !byId.has(id)) return '';
+      seen.add(id);
+      const sub = (kids.get(id) ?? []).map(tree).filter(Boolean).join('');
+      return `<li><p>${esc(byId.get(id)!.text)}</p>${sub ? `<ul>${sub}</ul>` : ''}</li>`;
+    };
+    const roots = (d.nodes as N[]).filter((n) => !hasParent.has(n.id)).map((n) => tree(n.id));
+    const rest = (d.nodes as N[]).filter((n) => !seen.has(n.id)).map((n) => tree(n.id));
+    return `<ul>${[...roots, ...rest].join('')}</ul>`;
+  }
 });
 registerWidget({
   type: 'notebook', group: 'escrita', name: 'Caderno', icon: 'note',
   size: { w: 552, h: 396 }, min: { w: 300, h: 216 },
-  create: () => ({ html: '' }),
-  component: Notebook
+  create: () => ({ html: '', v: 2 }),
+  component: Notebook,
+  migrate: (d) => {
+    if (d.v !== 2) {
+      const old = typeof d.html === 'string' ? d.html : '';
+      return { html: legacyToHtml(old), v: 2, ...(old.trim() ? { legacy: { html: old, at: Date.now() } } : {}) };
+    }
+    if (d.legacy && Date.now() - d.legacy.at > LEGACY_DAYS * DAY) {
+      const { legacy, ...rest } = d;
+      return rest;
+    }
+    return null;
+  },
+  toHtml: (d) => d.html
 });
 registerWidget({
   type: 'timer', group: 'organizacao', name: 'Cronômetro', icon: 'timer',
@@ -60,7 +111,11 @@ registerWidget({
   create: () => ({ items: [] }),
   component: Tasks,
   badge: (d) => d.items.filter((i: { done: boolean }) => !i.done).length,
-  badgeLabel: 'tarefas abertas'
+  badgeLabel: 'tarefas abertas',
+  toHtml: (d) =>
+    d.items.length
+      ? `<ul data-type="taskList">${d.items.map((i: { text: string; done: boolean }) => `<li data-type="taskItem" data-checked="${i.done}"><p>${esc(i.text)}</p></li>`).join('')}</ul>`
+      : ''
 });
 registerWidget({
   type: 'reading', group: 'organizacao', name: 'Leitura', icon: 'book',
@@ -71,8 +126,10 @@ registerWidget({
 registerWidget({
   type: 'srs', group: 'memoria', name: 'Repetição espaçada', icon: 'repeat',
   size: { w: 324, h: 300 }, min: { w: 264, h: 228 },
-  create: () => ({ cards: [] }),
+  create: () => ({ cards: [], v: 2 }),
   component: Srs,
+  migrate: richCards,
+  toHtml: (d) => qa(d.cards),
   badge: (d) => d.cards.filter((c: { due: number }) => c.due <= Date.now()).length,
   badgeLabel: 'cards para revisar agora'
 });
@@ -80,7 +137,12 @@ registerWidget({
   type: 'cornell', group: 'escrita', name: 'Notas Cornell', icon: 'cornell',
   size: { w: 528, h: 420 }, min: { w: 336, h: 300 },
   create: () => ({ topic: '', cues: '', notes: '', summary: '' }),
-  component: Cornell
+  component: Cornell,
+  toHtml: (d) =>
+    (d.topic ? `<h2>${esc(d.topic)}</h2>` : '') +
+    `<p><strong>Perguntas e palavras-chave</strong></p>${lines(d.cues)}` +
+    `<p><strong>Anotações</strong></p>${lines(d.notes)}` +
+    `<p><strong>Resumo</strong></p>${lines(d.summary)}`
 });
 registerWidget({
   type: 'calendar', group: 'organizacao', name: 'Calendário', icon: 'calendar',
@@ -98,5 +160,9 @@ registerWidget({
       { id: 'done', name: 'Feito', cards: [] }
     ]
   }),
-  component: Kanban
+  component: Kanban,
+  toHtml: (d) =>
+    d.cols
+      .map((c: { name: string; cards: { text: string }[] }) => `<p><strong>${esc(c.name)}</strong></p>${ul(c.cards.map((k) => k.text))}`)
+      .join('')
 });

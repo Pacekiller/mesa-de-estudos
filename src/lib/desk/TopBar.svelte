@@ -7,6 +7,8 @@
   import { SUGGESTED, isHex, look, setLook } from '../core/appearance.svelte';
   import { ask } from '../ui/dialogs.svelte';
   import Icon from '../ui/Icon.svelte';
+  import ShortcutsDialog from './ShortcutsDialog.svelte';
+  import { comboFor, keysUi, matches, typing } from '../core/shortcuts.svelte';
 
   let { scroller, onbackup, onusers, onserver, onexts }: {
     scroller?: HTMLElement;
@@ -96,10 +98,18 @@
       plusOpen = lookOpen = acctOpen = false;
       return;
     }
-    // Ctrl+Alt+N abre o menu "+" de qualquer lugar.
-    if (ev.ctrlKey && ev.altKey && ev.key.toLowerCase() === 'n') {
+    if (keysUi.open) return;
+    // Atalhos da mesa (personalizáveis). Sem Ctrl ou Alt, só valem fora de campos de texto.
+    for (const id of ['desk.add', 'desk.help']) {
+      if (!matches(ev, id)) continue;
+      if (!/^(Ctrl|Alt)\+/.test(comboFor(id)) && typing(ev.target)) return;
       ev.preventDefault();
-      togglePlus();
+      if (id === 'desk.add') togglePlus();
+      else {
+        plusOpen = lookOpen = acctOpen = false;
+        keysUi.open = true;
+      }
+      return;
     }
   }
 </script>
@@ -108,7 +118,7 @@
 
 <header class="bar">
   <div class="brand">Mesa de Estudos<small>Arraste pelo título, redimensione pelo canto</small></div>
-  <button class="btn pri plus" type="button" bind:this={plusBtn} aria-haspopup="menu" aria-expanded={plusOpen} title="Acrescentar widget (Ctrl+Alt+N)" onclick={togglePlus}>
+  <button class="btn pri plus" type="button" bind:this={plusBtn} aria-haspopup="menu" aria-expanded={plusOpen} title="Acrescentar widget{comboFor('desk.add') ? ` (${comboFor('desk.add')})` : ''}" onclick={togglePlus}>
     <span aria-hidden="true">+</span> Widget
     {#if totalSaved}<span class="cnt" aria-label="{totalSaved} salvos">{totalSaved}</span>{/if}
   </button>
@@ -119,6 +129,7 @@
     <button class="btn" type="button" onclick={onexts}>Extensões</button>
     <button class="btn look-btn" type="button" bind:this={lookBtn} aria-haspopup="dialog" aria-expanded={lookOpen} onclick={toggleLook}>Aparência</button>
     <button class="btn" type="button" onclick={onbackup}>Backup</button>
+    <button class="btn keys-btn" type="button" aria-label="Atalhos de teclado" title="Atalhos de teclado{comboFor('desk.help') ? ` (${comboFor('desk.help')})` : ''}" onclick={() => (keysUi.open = true)}>?</button>
     <div class="acct">
       <button class="btn" type="button" aria-haspopup="menu" aria-label="Conta" onclick={() => { acctOpen = !acctOpen; plusOpen = lookOpen = false; }}>
         <Icon name="user" />
@@ -153,7 +164,7 @@
         {/if}
       {/each}
     {/each}
-    <div class="pm-hint">Ctrl+Alt+N abre este menu de qualquer lugar.</div>
+    {#if comboFor('desk.add')}<div class="pm-hint">{comboFor('desk.add')} abre este menu de qualquer lugar.</div>{/if}
   </div>
 {/if}
 
@@ -195,3 +206,5 @@
     {/if}
   </div>
 {/if}
+
+<ShortcutsDialog />

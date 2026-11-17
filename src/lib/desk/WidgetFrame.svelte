@@ -6,6 +6,7 @@
   import { snap } from '../core/util';
   import { ask, toast } from '../ui/dialogs.svelte';
   import Icon from '../ui/Icon.svelte';
+  import { htmlToText, sanitize } from '../rich/convert';
 
   let { widget }: { widget: WidgetRec } = $props();
   const def = $derived(getDef(widget.type));
@@ -125,11 +126,68 @@
 
   const badge = $derived(def?.badge?.(widget.data) ?? null);
 
+  /* ---- copiar o conteúdo como WhatsApp, Markdown ou com formatação ---- */
+  let copyOpen = $state(false);
+
+  $effect(() => {
+    if (!copyOpen) return;
+    const off = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (!t.closest('.w-copy') && !t.closest('[aria-label="Copiar conteúdo"]')) copyOpen = false;
+    };
+    document.addEventListener('pointerdown', off, true);
+    return () => document.removeEventListener('pointerdown', off, true);
+  });
+
+  async function writeClipboard(text: string, html?: string) {
+    try {
+      if (html && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/plain': new Blob([text], { type: 'text/plain' }),
+            'text/html': new Blob([html], { type: 'text/html' })
+          })
+        ]);
+      } else await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // WebViews sem a API assíncrona: cópia pela seleção de uma área de texto temporária.
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+      document.body.append(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch {}
+      ta.remove();
+      return ok;
+    }
+  }
+
+  async function copyAs(kind: 'whatsapp' | 'markdown' | 'rich') {
+    copyOpen = false;
+    const html = sanitize(def?.toHtml?.(widget.data) ?? '');
+    if (!htmlToText(html).trim()) {
+      toast(`“${widget.title}” está vazio: nada para copiar.`);
+      return;
+    }
+    const text = htmlToText(html, kind === 'rich' ? 'plain' : kind);
+    const ok = await writeClipboard(text, kind === 'rich' ? html : undefined);
+    const what = kind === 'whatsapp' ? 'no formato do WhatsApp' : kind === 'markdown' ? 'em Markdown' : 'com formatação';
+    toast(ok ? `Conteúdo de “${widget.title}” copiado ${what}.` : 'Não foi possível usar a área de transferência.');
+  }
+
   /**
    * PgUp e PgDown com o foco dentro do widget rolam só o widget (a área rolável mais
    * próxima de onde está o foco), nunca a mesa.
    */
   function pageKeys(ev: KeyboardEvent) {
+    if (ev.key === 'Escape' && copyOpen) {
+      copyOpen = false;
+      return;
+    }
     if (ev.key !== 'PageUp' && ev.key !== 'PageDown') return;
     ev.preventDefault();
     const dir = ev.key === 'PageDown' ? 1 : -1;
@@ -174,10 +232,20 @@
       onblur={endRename}
       onkeydown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); titleEl.blur(); } }}
     >{widget.title}</span>
+    {#if def?.toHtml}
+      <button class="hb" type="button" aria-label="Copiar conteúdo" title="Copiar como WhatsApp ou Markdown" aria-haspopup="menu" aria-expanded={copyOpen} onclick={() => (copyOpen = !copyOpen)}><Icon name="copy" /></button>
+    {/if}
     <button class="hb" type="button" aria-label="Enviar para trás" title="Enviar para trás" onclick={() => sendToBack(widget.id)}><Icon name="back" /></button>
     <button class="hb" type="button" aria-label="Duplicar" title="Duplicar" onclick={() => duplicateWidget(widget.id)}><Icon name="dup" /></button>
     <button class="hb" type="button" aria-label="Fechar" title="Fechar" onclick={close}><Icon name="x" /></button>
   </header>
+  {#if copyOpen}
+    <div class="w-copy" role="menu" aria-label="Copiar conteúdo">
+      <button type="button" role="menuitem" onclick={() => copyAs('whatsapp')}>Copiar como WhatsApp</button>
+      <button type="button" role="menuitem" onclick={() => copyAs('markdown')}>Copiar como Markdown</button>
+      <button type="button" role="menuitem" onclick={() => copyAs('rich')}>Copiar com formatação</button>
+    </div>
+  {/if}
   <div class="w-body">
     {#if def}
       <def.component data={widget.data} {widget} />
