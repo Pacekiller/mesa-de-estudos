@@ -4,6 +4,7 @@
   import { getDef } from '../core/registry.svelte';
   import { awayFromOrigin, bringToFront, closeAndSave, deskOf, duplicateWidget, hideHere, isRemoteEcho, isUntouched, placeOf, removeWidget, restoreWidget, sendToBack, setPermanent, setPlace, touch } from '../core/desk.svelte';
   import { deskName } from '../core/desks.svelte';
+  import { citersOf, expandMentions, goTo, offerHeirs } from '../core/mentions.svelte';
   import { snap } from '../core/util';
   import { ask, toast } from '../ui/dialogs.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -114,7 +115,10 @@
     }
     if (isUntouched(widget)) {
       const copy = removeWidget(widget.id);
-      if (copy) toast(`“${copy.title}” fechado: não tinha alterações.`, () => restoreWidget(copy));
+      if (copy) {
+        toast(`“${copy.title}” fechado: não tinha alterações.`, () => restoreWidget(copy));
+        void offerHeirs([copy.id]);
+      }
       return;
     }
     const r = await ask(
@@ -127,11 +131,26 @@
       toast(`“${widget.title}” salvo. Reabra pelo menu “+”, em ${kind}.`);
     } else if (r === 'drop') {
       const copy = removeWidget(widget.id);
-      if (copy) toast(`“${copy.title}” removido.`, () => restoreWidget(copy));
+      if (copy) {
+        toast(`“${copy.title}” removido.`, () => restoreWidget(copy));
+        void offerHeirs([copy.id]);
+      }
     }
   }
 
   const badge = $derived(def?.badge?.(widget.data) ?? null);
+
+  /* ---- quem cita este widget ---- */
+  const citers = $derived(citersOf(widget.id));
+  let citesOpen = $state(false);
+  $effect(() => {
+    if (!citesOpen) return;
+    const off = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest('.w-cites-menu, .w-cites')) citesOpen = false;
+    };
+    document.addEventListener('pointerdown', off, true);
+    return () => document.removeEventListener('pointerdown', off, true);
+  });
 
   function togglePermanent() {
     if (away) {
@@ -192,7 +211,8 @@
 
   async function copyAs(kind: 'whatsapp' | 'markdown' | 'rich') {
     copyOpen = false;
-    const html = sanitize(def?.toHtml?.(widget.data) ?? '');
+    // As menções saem em texto, com os nomes atuais.
+    const html = sanitize(expandMentions(def?.toHtml?.(widget.data) ?? ''));
     if (!htmlToText(html).trim()) {
       toast(`“${widget.title}” está vazio: nada para copiar.`);
       return;
@@ -209,8 +229,8 @@
    * próxima de onde está o foco), nunca a mesa.
    */
   function pageKeys(ev: KeyboardEvent) {
-    if (ev.key === 'Escape' && copyOpen) {
-      copyOpen = false;
+    if (ev.key === 'Escape' && (copyOpen || citesOpen)) {
+      copyOpen = citesOpen = false;
       return;
     }
     if (ev.key !== 'PageUp' && ev.key !== 'PageDown') return;
@@ -259,6 +279,9 @@
       onblur={endRename}
       onkeydown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); titleEl.blur(); } }}
     >{widget.title}</span>
+    {#if citers.length}
+      <button class="w-cites" type="button" aria-haspopup="menu" aria-expanded={citesOpen} title="Citado por {citers.length} widget{citers.length > 1 ? 's' : ''}" aria-label="Citado por {citers.length} widget{citers.length > 1 ? 's' : ''}" onclick={() => (citesOpen = !citesOpen)}>↩ {citers.length}</button>
+    {/if}
     {#if def?.toHtml}
       <button class="hb" type="button" aria-label="Copiar conteúdo" title="Copiar como WhatsApp ou Markdown" aria-haspopup="menu" aria-expanded={copyOpen} onclick={() => (copyOpen = !copyOpen)}><Icon name="copy" /></button>
     {/if}
@@ -272,6 +295,14 @@
       <button type="button" role="menuitem" onclick={() => copyAs('whatsapp')}>Copiar como WhatsApp</button>
       <button type="button" role="menuitem" onclick={() => copyAs('markdown')}>Copiar como Markdown</button>
       <button type="button" role="menuitem" onclick={() => copyAs('rich')}>Copiar com formatação</button>
+    </div>
+  {/if}
+  {#if citesOpen}
+    <div class="w-copy w-cites-menu" role="menu" aria-label="Quem cita este widget">
+      <div class="menu-h">Citado por</div>
+      {#each citers as c (c.id)}
+        <button type="button" role="menuitem" onclick={() => { citesOpen = false; void goTo(c.id); }}>{c.title} <small>· {deskName(deskOf(c))}</small></button>
+      {/each}
     </div>
   {/if}
   <div class="w-body">

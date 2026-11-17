@@ -76,25 +76,32 @@ function inCatalog(ext) {
  * Limites de um widget de extensão (tipo "ext:<id>").
  * Uso completo: extensão própria aprovada, ou instalada do catálogo. Caso contrário, limitado.
  */
+/** Extensão de uso completo para a conta: própria e aprovada, ou instalada do catálogo. */
+function extFull(app, owner, type) {
+  const extId = type.slice(4);
+  try {
+    const ext = app.findRecordById("extensions", extId);
+    if (ext.getString("owner") === owner && ext.getString("status") === "approved") return true;
+  } catch (_) {}
+  try {
+    app.findFirstRecordByFilter("installs", "user = {:u} && ext = {:e}", { u: owner, e: extId });
+    return true;
+  } catch (_) {}
+  return false;
+}
+
 function checkWidget(app, record) {
   const type = record.getString("type");
   if (type.indexOf("ext:") !== 0) return;
   const extId = type.slice(4);
   const owner = record.getString("owner");
-  let full = false;
   try {
     const ext = app.findRecordById("extensions", extId);
     if (ext.getString("status") === "rejected") throw new ForbiddenError("Esta extensão foi recusada e está bloqueada.");
-    full = ext.getString("owner") === owner && ext.getString("status") === "approved";
   } catch (err) {
     if (err instanceof ForbiddenError || (err && err.status === 403)) throw err;
   }
-  if (!full) {
-    try {
-      app.findFirstRecordByFilter("installs", "user = {:u} && ext = {:e}", { u: owner, e: extId });
-      full = true;
-    } catch (_) {}
-  }
+  const full = extFull(app, owner, type);
   const size = record.getString("data").length; // o campo json chega como texto bruto
   const max = full ? LIMITS.dataFull : LIMITS.dataLimited;
   if (size > max) throw new BadRequestError("Os dados deste widget passam do limite de " + Math.round(max / 1000) + " KB" + (full ? "." : " das extensões em avaliação."));
@@ -104,6 +111,38 @@ function checkWidget(app, record) {
     ));
     if (open >= LIMITS.openLimited) throw new BadRequestError("Extensão em avaliação: no máximo " + LIMITS.openLimited + " widgets abertos.");
   }
+}
+
+/**
+ * Menções feitas pelo widget: só chaves válidas, sem repetir, sem a própria. Extensões ainda
+ * não aprovadas ficam fora das menções: o widget delas não cita, e ninguém as cita.
+ */
+function cleanMentions(app, record) {
+  const owner = record.getString("owner");
+  const type = record.getString("type");
+  const own = record.getString("key");
+  let list = [];
+  try { list = JSON.parse(record.getString("mentions") || "[]"); } catch (_) {}
+  if (!Array.isArray(list)) list = [];
+  const ok = [];
+  for (const k of list) {
+    if (ok.length >= 300) break;
+    if (typeof k === "string" && /^[a-z0-9]{6,40}$/.test(k) && k !== own && ok.indexOf(k) < 0) ok.push(k);
+  }
+  let out = ok;
+  if (type.indexOf("ext:") === 0 && !extFull(app, owner, type)) out = [];
+  else if (ok.length) {
+    const rows = arrayOf(new DynamicModel({ key: "", type: "" }));
+    app.db().newQuery("SELECT key, type FROM widgets WHERE owner = {:o} AND type LIKE 'ext:%'").bind({ o: owner }).all(rows);
+    const limited = {};
+    const seen = {};
+    for (const r of rows) {
+      if (!(r.type in seen)) seen[r.type] = extFull(app, owner, r.type);
+      if (!seen[r.type]) limited[r.key] = true;
+    }
+    out = ok.filter((k) => !limited[k]);
+  }
+  record.set("mentions", out);
 }
 
 /** Opções do servidor (registro único de mesa_settings), com padrões seguros se faltar. */
@@ -146,7 +185,8 @@ function checkQuota(app, record, isNew) {
   const cfg = settings(app);
   const owner = record.getString("owner");
   if (isNew) {
-    const n = app.countRecords("widgets", $dbx.hashExp({ owner: owner }));
+    // Widgets removidos que ainda são citados (só o nome) não contam no limite.
+    const n = app.countRecords("widgets", $dbx.exp("owner = {:o} AND gone != TRUE", { o: owner }));
     if (n >= cfg.maxWidgets) throw new BadRequestError("Limite de " + cfg.maxWidgets + " widgets por conta atingido. Exclua widgets salvos que não usa mais.");
   }
   const u = usage(app, owner, record.id);
@@ -179,4 +219,4 @@ function cleanupFiles(app, days) {
   return n;
 }
 
-module.exports = { cleanupFiles, LIMITS, isStaff, canWrite, parseHeader, lint, audit, inCatalog, checkWidget, settings, requireActive, checkQuota, checkFile, usage };
+module.exports = { extFull, cleanMentions, cleanupFiles, LIMITS, isStaff, canWrite, parseHeader, lint, audit, inCatalog, checkWidget, settings, requireActive, checkQuota, checkFile, usage };

@@ -2,6 +2,12 @@
   import { tick } from 'svelte';
   import { FILLS, STROKES, okColor, uid } from '../core/util';
   import Swatches from '../ui/Swatches.svelte';
+  import { mentionable, pieces, plainCodec } from '../core/mentions.svelte';
+  import MentionText from '../desk/MentionText.svelte';
+
+  /** Edição no próprio balão: mostra os nomes das menções e guarda o código delas. */
+  const codec = plainCodec();
+  const plain = (s: string) => pieces(s).map((p) => p.text).join('');
 
   type Shape = 'round' | 'rect' | 'pill' | 'ellipse' | 'diamond' | 'hex';
   type Link = 'arrow' | 'both' | 'line' | 'dashed';
@@ -146,7 +152,7 @@
   }
 
   function commitText(el: HTMLElement, n: Node) {
-    n.text = el.innerText.trim() || 'Item';
+    n.text = codec.store(el.innerText.trim()) || 'Item';
     editingId = null;
   }
   function focusAll(el: HTMLElement) {
@@ -279,9 +285,9 @@
                 oninput={measure}
                 onblur={(e) => commitText(e.currentTarget, n)}
                 onkeydown={(e) => { if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') { e.preventDefault(); e.currentTarget.blur(); } }}
-              >{n.text}</div>
+              >{codec.show(n.text)}</div>
             {:else}
-              <div class="mm-shape s-{shapeOf(n.shape)}" style="background:{okColor(n.color, FILLS[0])}">{n.text}</div>
+              <div class="mm-shape s-{shapeOf(n.shape)}" style="background:{okColor(n.color, FILLS[0])}"><MentionText text={n.text} /></div>
             {/if}
           </div>
         {/each}
@@ -294,11 +300,11 @@
     {#if adding}
       <form class="mm-pop form" onsubmit={submitAdd}>
         <!-- svelte-ignore a11y_autofocus -->
-        <label>Texto do item<input type="text" bind:value={form.text} required maxlength="120" autofocus /></label>
+        <label>Texto do item<input type="text" use:mentionable={{ get: () => form.text, set: (v) => (form.text = v) }} required maxlength="160" autofocus /></label>
         <label>Vincular a (opcional)
           <select bind:value={form.parent}>
             <option value="">— nenhum (item solto) —</option>
-            {#each data.nodes as n (n.id)}<option value={n.id}>{n.text.slice(0, 40)}</option>{/each}
+            {#each data.nodes as n (n.id)}<option value={n.id}>{plain(n.text).slice(0, 40)}</option>{/each}
           </select>
         </label>
         <label>Tipo de ligação

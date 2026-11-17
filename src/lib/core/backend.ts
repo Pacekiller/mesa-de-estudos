@@ -18,7 +18,10 @@ export function normalize(w: WidgetRec): WidgetRec {
     desk: typeof w.desk === 'string' && w.desk ? w.desk : MAIN_DESK,
     permanent: !!w.permanent,
     hiddenIn: Array.isArray(w.hiddenIn) ? w.hiddenIn.filter((k) => typeof k === 'string') : [],
-    places
+    places,
+    mentions: Array.isArray(w.mentions) ? w.mentions.filter((k) => typeof k === 'string') : [],
+    gone: !!w.gone,
+    heir: typeof w.heir === 'string' ? w.heir : ''
   };
 }
 
@@ -70,7 +73,10 @@ export function toRec(r: any): WidgetRec {
     desk: r.desk,
     permanent: !!r.permanent,
     hiddenIn: r.hiddenIn,
-    places: r.places
+    places: r.places,
+    mentions: r.mentions,
+    gone: !!r.gone,
+    heir: r.heir
   });
 }
 
@@ -131,7 +137,10 @@ export class PocketBackend implements Backend {
       desk: w.desk,
       permanent: w.permanent,
       hiddenIn: w.hiddenIn,
-      places: w.places
+      places: w.places,
+      mentions: w.mentions,
+      gone: w.gone,
+      heir: w.heir
     };
     const col = this.pb.collection('widgets');
     const { key: _key, owner: _owner, ...changes } = body;

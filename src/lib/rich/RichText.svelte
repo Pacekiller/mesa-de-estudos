@@ -6,7 +6,17 @@
   import { addImage, imageUrl } from '../core/files.svelte';
   import { toast } from '../ui/dialogs.svelte';
 
+  import { closePicker, goTo, labelOf, openPicker, pickerKey, watchLabel } from '../core/mentions.svelte';
+
   const imgHost = { add: addImage, url: (k: string) => imageUrl(k), error: (m: string) => toast(m) };
+  const mentionApi = {
+    label: (id: string, line: number | null) => labelOf(id, line),
+    watch: watchLabel,
+    go: (id: string, line?: number) => void goTo(id, line),
+    open: openPicker,
+    close: (owner: unknown) => closePicker(owner),
+    key: pickerKey
+  };
 
   type Lib = typeof import('./editor');
 
@@ -63,22 +73,26 @@
         placeholder,
         label,
         images: images ? imgHost : undefined,
+        mentions: mentionApi,
         onChange: (h) => {
           last = h;
           pending = h;
           clearTimeout(timer);
           timer = setTimeout(flush, 250);
         },
-        onTransaction: () => tick++,
-        onBlur: () => {
-          flush();
-          // Chegou alteração de outro dispositivo enquanto se escrevia e nada local ficou por gravar.
-          const h = html ?? '';
-          if (ed && h !== last) {
-            last = h;
-            ed.commands.setContent(h, { emitUpdate: false });
-          }
-        }
+        // O editor pode perder o foco ao sair da tela, no meio de uma atualização: as reações
+        // ficam para logo depois (gravar estado durante a atualização da tela é proibido).
+        onTransaction: () => queueMicrotask(() => tick++),
+        onBlur: () =>
+          queueMicrotask(() => {
+            flush();
+            // Chegou alteração de outro dispositivo enquanto se escrevia e nada local ficou por gravar.
+            const h = html ?? '';
+            if (ed && !ed.isDestroyed && h !== last) {
+              last = h;
+              ed.commands.setContent(h, { emitUpdate: false });
+            }
+          })
       });
       if (autofocus) ed.commands.focus('end');
     });

@@ -20,6 +20,7 @@
   import { adoptAccountKeys } from './lib/core/shortcuts.svelte';
   import { adoptLocalFiles, cleanupLocal, setFileScope } from './lib/core/files.svelte';
   import StorageBar from './lib/desk/StorageBar.svelte';
+  import MentionPicker from './lib/desk/MentionPicker.svelte';
   import { desks, onDeskSwitch, openDesks } from './lib/core/desks.svelte';
   import { localStore } from './lib/core/localstore';
   import type { DeskRec } from './lib/core/types';
@@ -146,3 +147,4 @@
 <Dialogs bind:which={dialog} />
 <ExtManager bind:open={extsOpen} />
 <AskHost />
+<MentionPicker />

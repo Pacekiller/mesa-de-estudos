@@ -70,8 +70,32 @@ O painel do PocketBase fica em `http://127.0.0.1:8090/_/` (crie o superusuário 
 
 ```bash
 npm run check          # tipos (svelte-check + tsc)
-npm run test:server    # 149 conferências das regras de acesso, num banco temporário
+npm run test:server    # 159 conferências das regras de acesso, num banco temporário
 ```
+
+## Etapa 4, fase 4: organização (parte 2, menções entre widgets)
+
+- **Citar outro widget.** Em qualquer campo de texto, `@` abre uma lista filtrável dos
+  widgets de todas as mesas (os da mesa aberta primeiro); setas e Enter escolhem. A menção
+  aparece como `@widget:[Mesa]:[Tipo]:[Nome]` e, com `:número` no fim da busca, aponta uma
+  linha: `@widget:[Mesa]:[Tipo]:[Nome]:[3]`.
+- **Por baixo, a chave.** No texto rico a menção é um elemento próprio
+  (`<span data-mention="chave" data-line="3">`); nos campos simples fica `@[w:chave:3]`.
+  O nome mostrado é sempre o atual: renomear ou mover não quebra a menção.
+- **Abrir o citado.** Ctrl+clique na menção abre a mesa do widget, o traz para a frente e o
+  destaca (a linha também, se houver). Onde o texto só é mostrado, como nos cartões do
+  Kanban e nos eventos do Calendário, basta o clique.
+- **Quem me cita.** Selo `↩ n` na moldura; o clique lista quem cita e leva até ele.
+- **Widget removido.** Se outro widget o cita, fica só o nome (`gone`), e a menção mostra
+  "widget removido". Numa cadeia W1 → W2 → W3, ao excluir W2 o app pergunta se W1 herda
+  (passa a apontar para W3); excluindo vários de uma vez (uma mesa, por exemplo), pergunta
+  uma vez só. O removido sai de vez quando ninguém mais o cita, direto ou por herança.
+- **Permanente de mesa excluída.** A origem passa para a mesa que mais o cita (empate ou
+  nenhuma citação: a principal).
+- **Campo de menções.** Cada widget guarda as chaves que cita (`mentions`), recalculadas a
+  cada gravação. O servidor limpa a lista e deixa de fora as extensões ainda não aprovadas:
+  o widget delas não cita ninguém e ninguém as cita.
+- **Copiar como** WhatsApp, Markdown ou formatado leva a menção em texto, com os nomes atuais.
 
 ## Etapa 4, fase 4: organização (parte 1, mesas e permanentes)
 
@@ -244,6 +268,8 @@ src/
     desk.svelte.ts         estado da mesa aberta, permanentes, ações e gravação agrupada
     desks.svelte.ts        várias mesas: criar, renomear, duplicar, excluir e trocar
     coll.svelte.ts         coleção pequena da conta sincronizada (mesas; depois Gaveta e mapa)
+    mentions.svelte.ts     menções: nomes, lista do @, campos simples, quem cita, herança
+    mentiontext.ts         menções no texto guardado (cálculo do campo mentions)
     backend.ts             LocalBackend (dispositivo) e PocketBackend (servidor)
     session.svelte.ts      servidor, login, papel da conta, opções e convites
     shortcuts.svelte.ts    atalhos de teclado personalizáveis
@@ -320,6 +346,9 @@ conta só lê e altera os próprios widgets.
 - Widgets de extensão não se atualizam ao vivo enquanto abertos em dois dispositivos;
   atualizam ao reabrir. Um texto rico com o cursor dentro recebe a alteração do outro
   dispositivo quando perde o foco (se não houver nada local por gravar).
+- Na edição dentro do balão do Mapa mental o @ não abre a lista (as menções existentes são
+  preservadas); para citar, use o formulário "+ Item".
+- Widgets de extensão não recebem a lista do @ no próprio conteúdo (rodam isolados).
 - O tempo real só acompanha a mesa aberta e os permanentes: o que muda numa mesa fechada,
   em outro dispositivo, chega ao abrir aquela mesa.
 - Um app anterior à fase 4 aberto em outro computador não conhece as mesas: ele mostra

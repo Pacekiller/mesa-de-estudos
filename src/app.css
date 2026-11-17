@@ -513,3 +513,26 @@ dialog.wide{width:min(720px,calc(100vw - 32px))}
 .w.perm{box-shadow:var(--shadow),0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent)}
 /* O pino só aparece ao passar o mouse ou com o foco no widget, a não ser que ele já seja permanente. */
 .w:not(:hover):not(:focus-within) .hb.pin:not(.on){display:none}
+
+/* Menções entre widgets (etapa 4, fase 4) */
+.mention{display:inline;font:inherit;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border:0;border-radius:4px;padding:0 3px;cursor:pointer;overflow-wrap:anywhere;text-align:left}
+.w-sticky .mention{color:#1d3aa8;background:rgba(43,69,196,.12)}
+.mention:hover{text-decoration:underline}
+.mention.gone{color:var(--muted);text-decoration:line-through}
+.mention.gone.has-heir{text-decoration:none}
+.mention-pick{position:fixed;z-index:100000;width:min(330px,calc(100vw - 16px));max-height:280px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:4px;display:flex;flex-direction:column}
+.mention-pick button{display:grid;grid-template-columns:18px 1fr;column-gap:8px;align-items:center;text-align:left;border:0;background:transparent;border-radius:7px;padding:5px 8px;cursor:pointer;color:var(--ink)}
+.mention-pick button.on{background:var(--panel-2)}
+.mention-pick .mp-t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mention-pick .mp-d{grid-column:2;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-none{padding:8px;color:var(--muted);font-size:13px}
+.mp-hint{font-size:11px;color:var(--muted);padding:6px 8px 3px;border-top:1px solid var(--line);margin-top:2px}
+.w.flash{animation:w-flash 1.6s ease-out}
+@keyframes w-flash{0%,40%{outline:3px solid var(--accent);outline-offset:3px}100%{outline:3px solid transparent;outline-offset:8px}}
+.flash-line{animation:line-flash 2s ease-out}
+@keyframes line-flash{0%,50%{background:color-mix(in srgb,var(--accent) 22%,transparent)}100%{background:transparent}}
+.w-cites{display:inline-flex;align-items:center;gap:2px;border:0;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink);border-radius:99px;font:600 11px var(--f-ui);padding:1px 7px;cursor:pointer;flex:none}
+.w-cites:hover,.w-cites:focus-visible{background:color-mix(in srgb,var(--accent) 26%,transparent)}
+.w-cites-menu{left:6px;right:auto;max-height:240px;overflow:auto}
+.w-cites-menu .menu-h{border-top:0;margin-top:0}
+.w-cites-menu small{color:var(--muted)}

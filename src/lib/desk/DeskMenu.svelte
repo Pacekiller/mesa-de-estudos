@@ -5,6 +5,7 @@
   import { MAIN_DESK } from '../core/types';
   import { ask, toast } from '../ui/dialogs.svelte';
   import Icon from '../ui/Icon.svelte';
+  import { offerHeirs } from '../core/mentions.svelte';
 
   /**
    * Seletor de mesas na barra: trocar, criar, renomear, duplicar e excluir.
@@ -76,8 +77,9 @@
     const name = deskName(key);
     const r = await ask(`Excluir a mesa “${name}”?`, parts.filter(Boolean).join(' '), [['y', 'Excluir mesa', 'danger'], ['', 'Cancelar']]);
     if (r !== 'y') return;
-    deleteDesk(key);
+    const gone = deleteDesk(key);
     toast(`Mesa “${name}” excluída.`);
+    void offerHeirs(gone);
   }
 
   function outside(ev: PointerEvent) {

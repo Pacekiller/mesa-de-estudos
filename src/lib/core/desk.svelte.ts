@@ -3,6 +3,7 @@ import { getDef } from './registry.svelte';
 import { clone, snap, uid } from './util';
 import { toast } from '../ui/dialogs.svelte';
 import { normalize } from './backend';
+import { extractMentions } from './mentiontext';
 
 /**
  * Estado da mesa e gravação. Os componentes alteram os registros diretamente
@@ -34,13 +35,14 @@ export const awayFromOrigin = (w: WidgetRec, cur = desk.current) => w.permanent 
 
 /** O widget aparece aberto na mesa. */
 export function shownIn(w: WidgetRec, cur = desk.current): boolean {
-  if (w.closed) return false;
+  if (w.closed || w.gone) return false;
   if (w.permanent) return !w.hiddenIn.includes(cur);
   return deskOf(w) === cur;
 }
 
 /** O widget aparece no menu de salvos da mesa (fechado nela, ou permanente oculto nela). */
 export function savedIn(w: WidgetRec, cur = desk.current): boolean {
+  if (w.gone) return false;
   if (w.permanent) return w.closed || w.hiddenIn.includes(cur);
   return w.closed && deskOf(w) === cur;
 }
@@ -167,9 +169,50 @@ export function touchAll() {
 
 export function touch(id: string) {
   const w = desk.widgets[id];
-  if (w) w.updatedAt = Date.now();
+  if (w) {
+    w.updatedAt = Date.now();
+    // Menções feitas: recalculadas a cada gravação (um removido guarda as que fazia).
+    if (!w.gone) {
+      const m = extractMentions($state.snapshot(w) as WidgetRec);
+      if (m.join() !== (w.mentions ?? []).join()) w.mentions = m;
+    }
+  }
   dirty.add(id);
   schedule();
+  sweepSoon();
+}
+
+/**
+ * A menção `m` chega a `id`: direto, ou por herança (cita um removido cujo herdeiro, ou o
+ * herdeiro do herdeiro, é `id`).
+ */
+export function reaches(m: string, id: string): boolean {
+  let t: string | undefined = m;
+  for (let i = 0; t && i < 8; i++) {
+    if (t === id) return true;
+    const w: WidgetRec | undefined = desk.widgets[t];
+    t = w?.gone ? w.heir : undefined;
+  }
+  return false;
+}
+
+/** Algum widget vivo cita este, direto ou por herança. */
+export const isCited = (id: string) =>
+  Object.values(desk.widgets).some((o) => !o.gone && o.id !== id && o.mentions?.some((m) => reaches(m, id)));
+
+/** Removidos que ninguém mais cita saem de vez (alguns segundos depois da última alteração). */
+let sweepTimer: ReturnType<typeof setTimeout> | undefined;
+function sweepSoon() {
+  clearTimeout(sweepTimer);
+  sweepTimer = setTimeout(() => {
+    for (const w of Object.values(desk.widgets)) {
+      if (w.gone && !isCited(w.id)) {
+        delete desk.widgets[w.id];
+        dirty.add(w.id);
+      }
+    }
+    if (dirty.size) schedule();
+  }, 3000);
 }
 
 function schedule(ms = 700) {
@@ -261,6 +304,9 @@ export function addWidget(type: string, at = { x: 0, y: 0 }, preset: Partial<Wid
     w: def.size.w,
     h: def.size.h,
     z: topZ() + 1,
+    mentions: [],
+    gone: false,
+    heir: '',
     closed: false,
     kept: false,
     data: def.create(),
@@ -360,14 +406,25 @@ export function moveOrigin(id: string, to: string) {
   touch(id);
 }
 
-/** Remove de vez. Devolve o registro para permitir desfazer. */
+/**
+ * Remove de vez. Devolve o registro para permitir desfazer.
+ * Se outro widget o cita, fica só o nome (e as menções que ele fazia), para que a citação
+ * mostre "widget removido" e possa seguir para um herdeiro; sai de vez quando ninguém mais
+ * o citar.
+ */
 export function removeWidget(id: string): WidgetRec | null {
   const w = desk.widgets[id];
-  if (!w) return null;
+  if (!w || w.gone) return null;
   const copy = clone($state.snapshot(w)) as WidgetRec;
+  if (isCited(id)) {
+    Object.assign(w, { gone: true, closed: true, kept: true, permanent: false, data: {}, places: {}, hiddenIn: [], heir: '' });
+    touch(id);
+    return copy;
+  }
   delete desk.widgets[id];
   dirty.add(id);
   schedule();
+  sweepSoon();
   return copy;
 }
 
@@ -426,6 +483,7 @@ export function tidy(width: number) {
 /** Troca a mesa inteira (importação de backup). */
 export function replaceAll(list: WidgetRec[]) {
   list.forEach(migrate);
+  for (const w of list) if (!w.gone) w.mentions = extractMentions(w);
   const next = Object.fromEntries(list.map((w) => [w.id, w]));
   for (const id of Object.keys(desk.widgets)) if (!next[id]) dirty.add(id);
   desk.widgets = next;

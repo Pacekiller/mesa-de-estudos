@@ -1,6 +1,8 @@
 <script lang="ts">
   import { uid } from '../core/util';
   import Icon from '../ui/Icon.svelte';
+  import { mentionable } from '../core/mentions.svelte';
+  import MentionText from '../desk/MentionText.svelte';
 
   type Kind = 'prova' | 'revisao' | 'entrega';
   type Ev = { id: string; date: string; text: string; kind: Kind };
@@ -63,17 +65,17 @@
     <b>{label(picked)}</b>
     <ul class="ck-list" style="flex:none">
       {#each dayEvents as e (e.id)}
-        <li><i class="cal-tag k-{e.kind}"></i><span style="flex:1;min-width:0;overflow-wrap:anywhere">{e.text}</span>
+        <li><i class="cal-tag k-{e.kind}"></i><span style="flex:1;min-width:0;overflow-wrap:anywhere"><MentionText text={e.text} /></span>
           <button class="hb" type="button" aria-label="Remover" onclick={() => (data.events = data.events.filter((x) => x.id !== e.id))}><Icon name="x" /></button></li>
       {/each}
     </ul>
     <form class="row" onsubmit={add}>
       <select class="btn" aria-label="Tipo" bind:value={kind}>{#each KINDS as [v, l]}<option value={v}>{l}</option>{/each}</select>
-      <input class="inp" type="text" placeholder="O que há neste dia?" aria-label="Descrição" style="flex:1;min-width:80px" bind:value={text} />
+      <input class="inp" type="text" placeholder="O que há neste dia?" aria-label="Descrição" style="flex:1;min-width:80px" use:mentionable={{ get: () => text, set: (v) => (text = v) }} />
       <button class="btn" type="submit">Adicionar</button>
     </form>
     {#if upcoming.length}
-      <div class="cal-next">Próximos: {#each upcoming as e, i (e.id)}{i ? ' · ' : ''}<span><i class="cal-tag k-{e.kind}"></i> {label(e.date)} {e.text}</span>{/each}</div>
+      <div class="cal-next">Próximos: {#each upcoming as e, i (e.id)}{i ? ' · ' : ''}<span><i class="cal-tag k-{e.kind}"></i> {label(e.date)} <MentionText text={e.text} /></span>{/each}</div>
     {/if}
   </div>
 </div>

@@ -3,6 +3,7 @@
   import { addWidget, awayFromOrigin, desk, deskOf, removeWidget, reopen, savedIn, savedOf, tidy } from '../core/desk.svelte';
   import { deskList, deskName, switchDesk } from '../core/desks.svelte';
   import DeskMenu from './DeskMenu.svelte';
+  import { offerHeirs } from '../core/mentions.svelte';
   import { goToLogin, logout, session } from '../core/session.svelte';
   import { GROUP_LABEL, ROLE_LABEL, type WidgetDef, type WidgetGroup } from '../core/types';
   import { isTauri } from '../core/util';
@@ -81,7 +82,10 @@
       'O widget salvo e todo o seu conteúdo serão apagados. Esta ação não pode ser desfeita.',
       [['y', 'Excluir', 'danger'], ['', 'Cancelar']]
     );
-    if (r === 'y') removeWidget(id);
+    if (r === 'y') {
+      removeWidget(id);
+      void offerHeirs([id]);
+    }
   }
 
   function toggleLook() {

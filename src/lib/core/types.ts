@@ -27,6 +27,12 @@ export interface WidgetRec<T = any> {
   hiddenIn: string[];
   /** Permanente: posição e tamanho próprios em cada mesa que não é a de origem. */
   places: Record<string, Place>;
+  /** Chaves dos widgets que este cita (recalculadas a cada gravação). */
+  mentions: string[];
+  /** Removido, mas ainda citado: fica só o nome, para mostrar "widget removido". */
+  gone: boolean;
+  /** Herdeiro de um widget removido: as citações passam a apontar para ele. */
+  heir: string;
 }
 
 /** Posição, tamanho e ordem de empilhamento de um widget numa mesa. */

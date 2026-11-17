@@ -157,6 +157,7 @@ onRecordCreateRequest((e) => {
   m.requireActive(e.app, e.auth);
   m.checkQuota(e.app, e.record, true);
   m.checkWidget(e.app, e.record);
+  m.cleanMentions(e.app, e.record);
   e.next();
 }, "widgets");
 
@@ -165,5 +166,6 @@ onRecordUpdateRequest((e) => {
   m.requireActive(e.app, e.auth);
   m.checkQuota(e.app, e.record, false);
   m.checkWidget(e.app, e.record);
+  m.cleanMentions(e.app, e.record);
   e.next();
 }, "widgets");

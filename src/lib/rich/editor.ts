@@ -243,6 +243,90 @@ export async function insertImages(editor: Editor, host: ImageHost, list: File[]
 
 const imagesOf = (dt: DataTransfer | null) => [...(dt?.files ?? [])].filter((f) => f.type.startsWith('image/'));
 
+/* ------------------------------------------------------------------ menções */
+
+/** O que o editor precisa para as menções (fornecido pela mesa, em mentions.svelte.ts). */
+export interface MentionApi {
+  label(id: string, line: number | null): string;
+  watch(id: string, line: number | null, cb: (label: string, alive: boolean) => void): () => void;
+  go(id: string, line?: number): void;
+  open(owner: unknown, at: { x: number; y: number }, query: string, from: Element | null, choose: (id: string, line: number) => void): void;
+  close(owner: unknown): void;
+  key(ev: KeyboardEvent, owner: unknown): boolean;
+}
+
+/**
+ * Menção a outro widget. O HTML guarda a chave (data-mention) e a linha (data-line); o texto
+ * mostrado é sempre o nome atual, posto pela vista do nó.
+ */
+function mentionNode(api: MentionApi) {
+  return Node.create({
+    name: 'mention',
+    group: 'inline',
+    inline: true,
+    atom: true,
+    selectable: true,
+    addAttributes() {
+      return {
+        id: { default: null, parseHTML: (el: HTMLElement) => el.getAttribute('data-mention'), renderHTML: (a: { id: string }) => ({ 'data-mention': a.id }) },
+        line: {
+          default: null,
+          parseHTML: (el: HTMLElement) => parseInt(el.getAttribute('data-line') || '') || null,
+          renderHTML: (a: { line: number | null }) => (a.line ? { 'data-line': String(a.line) } : {})
+        }
+      };
+    },
+    parseHTML: () => [{ tag: 'span[data-mention]' }],
+    renderHTML: ({ node, HTMLAttributes }) => ['span', mergeAttributes({ class: 'mention' }, HTMLAttributes), api.label(node.attrs.id, node.attrs.line)],
+    renderText: ({ node }) => api.label(node.attrs.id, node.attrs.line),
+    addNodeView() {
+      return ({ node }) => {
+        const dom = document.createElement('span');
+        dom.className = 'mention';
+        dom.contentEditable = 'false';
+        dom.title = 'Ctrl+clique para abrir o widget citado';
+        const stop = api.watch(node.attrs.id, node.attrs.line, (label, alive) => {
+          dom.textContent = label;
+          dom.classList.toggle('gone', !alive);
+        });
+        // O texto está sempre editável: o clique simples só posiciona o cursor; Ctrl+clique abre.
+        dom.addEventListener('click', (ev) => {
+          if (!(ev.ctrlKey || ev.metaKey)) return;
+          ev.preventDefault();
+          api.go(node.attrs.id, node.attrs.line ?? undefined);
+        });
+        return {
+          dom,
+          update: (n) => n.type.name === 'mention' && n.attrs.id === node.attrs.id && n.attrs.line === node.attrs.line,
+          destroy: stop,
+          ignoreMutation: () => true
+        };
+      };
+    }
+  });
+}
+
+/** Abre a lista do @ quando o cursor está logo depois de "@busca". */
+function checkMention(editor: Editor, api: MentionApi, el: HTMLElement) {
+  const { state, view } = editor;
+  const sel = state.selection;
+  if (!sel.empty || !editor.isFocused || !editor.isEditable) return api.close(editor);
+  const $f = sel.$from;
+  const before = $f.parent.textBetween(Math.max(0, $f.parentOffset - 41), $f.parentOffset, undefined, '￼');
+  const m = /(?:^|[\s(])@([^\s@￼]{0,40})$/.exec(before);
+  if (!m) return api.close(editor);
+  const c = view.coordsAtPos(sel.from);
+  const from = sel.from - m[1].length - 1;
+  const to = sel.from;
+  api.open(editor, { x: c.left, y: c.bottom + 4 }, m[1], el, (id, line) => {
+    editor
+      .chain()
+      .focus()
+      .insertContentAt({ from, to }, [{ type: 'mention', attrs: { id, line: line || null } }, { type: 'text', text: ' ' }])
+      .run();
+  });
+}
+
 /* ------------------------------------------------------------------ comandos */
 
 export type ListKind = 'bullet' | 'dash' | 'ordered' | 'alpha' | 'task';
@@ -302,7 +386,7 @@ export const setSize = (editor: Editor, px: string) =>
 
 /* -------------------------------------------- teclado personalizável e colar */
 
-function keysAndPaste(getEditor: () => Editor, images?: ImageHost) {
+function keysAndPaste(getEditor: () => Editor, images?: ImageHost, mentions?: MentionApi) {
   let plainNext = false;
   return Extension.create({
     name: 'mesaKeys',
@@ -314,6 +398,10 @@ function keysAndPaste(getEditor: () => Editor, images?: ImageHost) {
           props: {
             handleKeyDown: (_view, ev) => {
               const editor = getEditor();
+              if (mentions?.key(ev, editor)) {
+                ev.preventDefault();
+                return true;
+              }
               if (ev.key === 'Tab' && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
                 const done = tab(editor, ev.shiftKey ? -1 : 1);
                 if (done) ev.preventDefault();
@@ -387,6 +475,8 @@ export interface RichOptions {
   onBlur?(): void;
   /** Aceita imagens (colar, soltar, botão). */
   images?: ImageHost;
+  /** Menções a outros widgets (o @ abre a lista). */
+  mentions?: MentionApi;
 }
 
 export function createRich(o: RichOptions): Editor {
@@ -416,8 +506,9 @@ export function createRich(o: RichOptions): Editor {
       FontSize,
       Indent,
       Placeholder.configure({ placeholder: o.placeholder ?? '' }),
-      keysAndPaste(() => editor, o.images),
-      ...(o.images ? [imageNode(o.images)] : [])
+      keysAndPaste(() => editor, o.images, o.mentions),
+      ...(o.images ? [imageNode(o.images)] : []),
+      ...(o.mentions ? [mentionNode(o.mentions)] : [])
     ],
     editorProps: {
       attributes: {
@@ -427,9 +518,18 @@ export function createRich(o: RichOptions): Editor {
         spellcheck: 'true'
       }
     },
-    onUpdate: ({ editor }) => o.onChange(editor.isEmpty ? '' : editor.getHTML()),
+    onUpdate: ({ editor }) => {
+      o.onChange(editor.isEmpty ? '' : editor.getHTML());
+      if (o.mentions) checkMention(editor, o.mentions, o.el);
+    },
+    onSelectionUpdate: ({ editor }) => {
+      if (o.mentions) checkMention(editor, o.mentions, o.el);
+    },
     onTransaction: () => o.onTransaction?.(),
-    onBlur: () => o.onBlur?.()
+    onBlur: () => {
+      queueMicrotask(() => o.mentions?.close(editor));
+      o.onBlur?.();
+    }
   });
   return editor;
 }

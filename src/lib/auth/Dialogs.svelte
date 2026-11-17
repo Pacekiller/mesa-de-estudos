@@ -133,7 +133,10 @@
         desk: deskKey,
         permanent: !!w.permanent,
         hiddenIn: Array.isArray(w.hiddenIn) ? w.hiddenIn.filter(okKey) : [],
-        places: w.places && typeof w.places === 'object' ? w.places : {}
+        places: w.places && typeof w.places === 'object' ? w.places : {},
+        mentions: Array.isArray(w.mentions) ? w.mentions.filter(okKey) : [],
+        gone: !!w.gone,
+        heir: okKey(w.heir) ? w.heir : ''
       }));
     }
     if (!list.length) {

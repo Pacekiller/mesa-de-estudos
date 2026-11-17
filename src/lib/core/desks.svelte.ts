@@ -71,6 +71,9 @@ export async function openDesks(pb: PocketBase | null, owner: string | null) {
 
 export function switchDesk(key: string) {
   if (!desks.items[key] || key === desk.current) return;
+  // Tira o foco antes: um editor que some da tela com o foco dentro grava no meio da troca.
+  const a = document.activeElement;
+  if (a instanceof HTMLElement && a.closest('section.w')) a.blur();
   desk.current = key;
   remember(key);
   onSwitch?.(key);
@@ -103,6 +106,7 @@ export function duplicateDesk(key: string): string | null {
   const id = uid();
   desks.put({ id, name: `${src.name} (cópia)`.slice(0, NAME_MAX), order: nextOrder(), updatedAt: Date.now() });
   for (const w of Object.values(desk.widgets)) {
+    if (w.gone) continue;
     if (w.permanent) {
       const p = deskOf(w) === key ? { x: w.x, y: w.y, w: w.w, h: w.h, z: w.z } : w.places[key];
       let changed = false;
@@ -135,18 +139,20 @@ export function setHeirRule(fn: typeof heirOf) {
 
 /** O que sai junto com a mesa, para a confirmação. */
 export function deskImpact(key: string) {
-  const mine = Object.values(desk.widgets).filter((w) => deskOf(w) === key);
+  const mine = Object.values(desk.widgets).filter((w) => !w.gone && deskOf(w) === key);
   return { removed: mine.filter((w) => !w.permanent).length, kept: mine.filter((w) => w.permanent).length };
 }
 
-export function deleteDesk(key: string) {
-  if (key === MAIN_DESK || !desks.items[key]) return;
+/** Exclui a mesa. Devolve as chaves dos widgets removidos (para oferecer a herança das citações). */
+export function deleteDesk(key: string): string[] {
+  if (key === MAIN_DESK || !desks.items[key]) return [];
   if (desk.current === key) switchDesk(MAIN_DESK);
+  const removed: string[] = [];
+  const doomed = Object.values(desk.widgets).filter((w) => !w.gone && deskOf(w) === key && !w.permanent);
+  // Citações só entre widgets que saem juntos não seguram nenhum: a limpeza dos removidos os tira.
+  for (const w of doomed) if (removeWidget(w.id)) removed.push(w.id);
   for (const w of Object.values(desk.widgets)) {
-    if (deskOf(w) === key && !w.permanent) {
-      removeWidget(w.id);
-      continue;
-    }
+    if (w.gone) continue;
     if (!w.permanent) continue;
     if (deskOf(w) === key) {
       const to = heirOf(w, key);
@@ -160,6 +166,7 @@ export function deleteDesk(key: string) {
     }
   }
   desks.remove(key);
+  return removed;
 }
 
 /** Pode excluir de vez: não é um permanente visto fora da mesa de origem. */

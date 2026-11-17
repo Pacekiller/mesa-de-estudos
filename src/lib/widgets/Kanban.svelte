@@ -1,6 +1,8 @@
 <script lang="ts">
   import { uid } from '../core/util';
   import Icon from '../ui/Icon.svelte';
+  import { mentionable } from '../core/mentions.svelte';
+  import MentionText from '../desk/MentionText.svelte';
 
   type Card = { id: string; text: string };
   type Col = { id: string; name: string; cards: Card[] };
@@ -37,11 +39,11 @@
   {#each data.cols as col, ci (col.id)}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <section class="kb-col" class:over={over === col.id} ondragover={(e) => { e.preventDefault(); over = col.id; }} ondragleave={() => (over = '')} ondrop={(e) => drop(e, col)}>
-      <header><input type="text" aria-label="Nome da coluna" bind:value={col.name} /><span class="cnt">{col.cards.length}</span></header>
+      <header><input type="text" aria-label="Nome da coluna" use:mentionable={{ get: () => col.name, set: (v) => (col.name = v) }} /><span class="cnt">{col.cards.length}</span></header>
       <ul>
         {#each col.cards as card (card.id)}
           <li draggable="true" ondragstart={(e) => { dragging = { card: card.id, from: col.id }; e.dataTransfer?.setData('text/plain', card.id); }} ondragend={() => { dragging = null; over = ''; }}>
-            <span>{card.text}</span>
+            <span><MentionText text={card.text} /></span>
             <div class="kb-act">
               {#if ci > 0}<button class="hb" type="button" aria-label="Mover para {data.cols[ci - 1].name}" onclick={() => move(card.id, col.id, data.cols[ci - 1].id)}>‹</button>{/if}
               {#if ci < data.cols.length - 1}<button class="hb" type="button" aria-label="Mover para {data.cols[ci + 1].name}" onclick={() => move(card.id, col.id, data.cols[ci + 1].id)}>›</button>{/if}
@@ -50,7 +52,7 @@
           </li>
         {/each}
       </ul>
-      <form onsubmit={(e) => add(e, col)}><input class="inp" type="text" placeholder="+ cartão" aria-label="Novo cartão em {col.name}" bind:value={drafts[col.id]} /></form>
+      <form onsubmit={(e) => add(e, col)}><input class="inp" type="text" placeholder="+ cartão" aria-label="Novo cartão em {col.name}" use:mentionable={{ get: () => drafts[col.id] ?? '', set: (v) => (drafts[col.id] = v) }} /></form>
     </section>
   {/each}
 </div>

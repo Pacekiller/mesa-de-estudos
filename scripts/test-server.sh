@@ -244,5 +244,20 @@ expect "cabem 49 mesas além da principal" "$OK" 1
 code -X POST "$D" -H "Authorization: $TC" -d "$(desk lim00050 "$CI")" >/dev/null
 expect "a 51ª mesa é recusada" "$(code -X POST "$D" -H "Authorization: $TC" -d "$(desk lim00051 "$CI")")" 400
 
+# Menções (etapa 4, fase 4)
+mw() { echo "{\"key\":\"$1\",\"owner\":\"$BI\",\"type\":\"${3:-sticky}\",\"title\":\"m\",\"x\":0,\"y\":0,\"w\":1,\"h\":1,\"z\":1,\"closed\":true,\"data\":{},\"clientUpdated\":1,\"mentions\":$2}"; }
+expect "widget citado é criado" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(mw menc0002 '[]')")" 200
+expect "widget com menções é criado" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(mw menc0001 '["menc0002","menc0002","Inválida","menc0001",7]')")" 200
+M1="$(field 'd["id"]')"
+expect "o servidor limpa a lista de menções" "$(field '",".join(d["mentions"])')" menc0002
+code -X POST "$X" -H "Authorization: $TB" -d "$(payload '//menções' 0 '')" >/dev/null; EP="$(field 'd["id"]')"
+expect "widget de extensão em avaliação é aceito" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(mw menc0003 '["menc0002"]' "ext:$EP")")" 200
+expect "extensão em avaliação não cita ninguém" "$(field 'len(d["mentions"])')" 0
+expect "citar widget de extensão em avaliação é ignorado" "$(code -X PATCH "$R/$M1" -H "Authorization: $TB" -d '{"mentions":["menc0002","menc0003"]}' >/dev/null; field '",".join(d["mentions"])')" menc0002
+expect "removido com herdeiro inválido é recusado" "$(code -X PATCH "$R/$M1" -H "Authorization: $TB" -d '{"gone":true,"heir":"Outro!"}')" 400
+expect "removido com herdeiro é gravado" "$(code -X PATCH "$R/$M1" -H "Authorization: $TB" -d '{"gone":true,"heir":"menc0002"}')" 200
+expect "o herdeiro fica guardado" "$(field 'd["heir"]')" menc0002
+expect "outra conta não vê as menções" "$(code "$R/$M1" -H "Authorization: $TA")" 404
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL
