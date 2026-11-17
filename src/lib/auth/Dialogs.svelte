@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { desk, exportAll, replaceAll } from '../core/desk.svelte';
+  import { desk } from '../core/desk.svelte';
   import {
     createInvite, deleteInvite, listAccounts, listInvites, loadSettings, saveSettings, session, setRole, setServerUrl,
     type Account, type Invite, type ServerSettings
   } from '../core/session.svelte';
-  import { MAIN_DESK, ROLE_HELP, ROLE_LABEL, type DeskRec, type Role, type WidgetRec } from '../core/types';
-  import { uid } from '../core/util';
-  import { normalize } from '../core/backend';
-  import { desks, NAME_MAX, switchDesk } from '../core/desks.svelte';
-  import { exportAccount, importAccount } from '../core/account.svelte';
+  import { ROLE_HELP, ROLE_LABEL, type Role } from '../core/types';
+  import { saveBlob } from '../core/util';
+  import { desks } from '../core/desks.svelte';
+  import { applyImport, buildBackup, parseBackup, planImport, type Plan } from '../core/importer';
+  import MergeReview from './MergeReview.svelte';
 
   let { which = $bindable() }: { which: '' | 'backup' | 'users' | 'server' } = $props();
 
@@ -84,72 +84,58 @@
     }
   }
 
-  function download() {
-    const text = JSON.stringify({ app: 'mesa-de-estudos', v: 3, desks: desks.snapshot(), widgets: exportAll(), ...exportAccount() }, null, 1);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    a.download = `mesa-de-estudos-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    msg = 'Backup gerado.';
+  /* ---- backup: baixar (com as imagens) e importar com merge ---- */
+  let withImages = $state(true);
+  let busy = $state(false);
+  let plan = $state<Plan | null>(null);
+
+  async function download() {
+    busy = true;
+    msg = 'Gerando o backup…';
+    try {
+      const r = await buildBackup(withImages);
+      saveBlob(new Blob([r.text], { type: 'application/json' }), `mesa-de-estudos-${new Date().toISOString().slice(0, 10)}.json`);
+      msg = `Backup gerado${withImages ? ` com ${r.images} imagem${r.images === 1 ? '' : 's'}` : ', sem as imagens'}.` + (r.missing ? ` ${r.missing} imagem${r.missing > 1 ? 's' : ''} não ${r.missing > 1 ? 'estavam disponíveis' : 'estava disponível'} agora (sem rede?) e ficou de fora.` : '');
+    } catch {
+      msg = 'Não foi possível gerar o backup.';
+    }
+    busy = false;
   }
 
   async function importFile() {
     const f = fileInput?.files?.[0];
-    if (!f) return;
-    let parsed: any;
-    try {
-      parsed = JSON.parse(await f.text());
-    } catch {
-      msg = 'Este arquivo não é um backup válido (JSON malformado).';
-      return;
-    }
-    const raw = Array.isArray(parsed?.widgets) ? parsed.widgets : Object.values(parsed?.widgets ?? {});
-    const list: WidgetRec[] = [];
-    let z = 0;
-    const okKey = (k: unknown) => typeof k === 'string' && /^[a-z0-9]{6,40}$/.test(k);
-    // Mesas (backups a partir da fase 4). Backups antigos: tudo vai para a mesa principal.
-    const deskRows: DeskRec[] = [];
-    for (const d of Array.isArray(parsed?.desks) ? parsed.desks : []) {
-      if (!d || !okKey(d.id) || deskRows.some((x) => x.id === d.id)) continue;
-      deskRows.push({ id: d.id, name: String(d.name || 'Mesa').slice(0, NAME_MAX), order: +d.order || 0, updatedAt: Date.now() });
-    }
-    if (!deskRows.some((d) => d.id === MAIN_DESK)) deskRows.unshift({ id: MAIN_DESK, name: 'Principal', order: 0, updatedAt: Date.now() });
-    for (const w of raw as any[]) {
-      if (!w || typeof w.type !== 'string' || typeof w.data !== 'object' || !w.data) continue;
-      const deskKey = okKey(w.desk) && deskRows.some((d) => d.id === w.desk) ? w.desk : MAIN_DESK;
-      list.push(normalize({
-        id: typeof w.id === 'string' && /^[a-z0-9]{6,40}$/.test(w.id) ? w.id : uid(),
-        type: w.type,
-        title: String(w.title || w.type).slice(0, 200),
-        x: Math.max(0, +w.x || 0),
-        y: Math.max(0, +w.y || 0),
-        w: Math.max(120, +w.w || 300),
-        h: Math.max(100, +w.h || 240),
-        z: +w.z || ++z,
-        closed: !!w.closed,
-        kept: w.kept ?? !!w.closed,
-        data: w.data,
-        updatedAt: Date.now(),
-        desk: deskKey,
-        permanent: !!w.permanent,
-        hiddenIn: Array.isArray(w.hiddenIn) ? w.hiddenIn.filter(okKey) : [],
-        places: w.places && typeof w.places === 'object' ? w.places : {},
-        mentions: Array.isArray(w.mentions) ? w.mentions.filter(okKey) : [],
-        gone: !!w.gone,
-        heir: okKey(w.heir) ? w.heir : ''
-      }));
-    }
-    if (!list.length) {
-      msg = 'Este arquivo não contém widgets. Use um backup gerado por esta aplicação.';
-      return;
-    }
-    switchDesk(MAIN_DESK);
-    desks.replaceAll(deskRows);
-    replaceAll(list);
-    importAccount(parsed);
-    msg = `${list.length} widgets em ${deskRows.length} mesa${deskRows.length > 1 ? 's' : ''} importados. As mesas anteriores foram substituídas.`;
     if (fileInput) fileInput.value = '';
+    if (!f) return;
+    try {
+      const p = planImport(parseBackup(await f.text()));
+      if (p.conflicts.length) {
+        plan = p;
+        msg = '';
+      } else await finish(p);
+    } catch (e) {
+      msg = e instanceof Error ? e.message : 'Não foi possível ler o arquivo.';
+    }
+  }
+
+  async function finish(p: Plan) {
+    busy = true;
+    msg = 'Importando…';
+    const s = await applyImport(p);
+    plan = null;
+    busy = false;
+    const n = (k: number, um: string, varios: string) => `${k} ${k === 1 ? um : varios}`;
+    const parts = [
+      n(s.added, 'widget novo', 'widgets novos'),
+      s.replaced ? n(s.replaced, 'substituído pelo importado', 'substituídos pelo importado') : '',
+      s.both ? n(s.both, 'importado ao lado do atual', 'importados ao lado dos atuais') : '',
+      s.kept ? n(s.kept, 'mantido como estava', 'mantidos como estavam') : '',
+      s.same ? n(s.same, 'já estava igual', 'já estavam iguais') : '',
+      s.desks ? n(s.desks, 'mesa nova', 'mesas novas') : '',
+      s.images ? n(s.images, 'imagem', 'imagens') : '',
+      s.ideas ? n(s.ideas, 'ideia', 'ideias') : '',
+      s.mapItems ? n(s.mapItems, 'item do mapa global', 'itens do mapa global') : ''
+    ].filter(Boolean);
+    msg = `Importação concluída: ${parts.join(', ')}. Nada que já existia foi apagado.`;
   }
 
   async function saveServer() {
@@ -162,13 +148,19 @@
 
 <dialog bind:this={dlg} onclose={() => (which = '')}>
   {#if which === 'backup'}
-    <h2>Backup da mesa</h2>
-    <p>O arquivo contém todas as suas mesas ({desks.list.length}) e todos os widgets, abertos e salvos ({Object.keys(desk.widgets).length} no total). Importar um backup substitui as mesas atuais.</p>
-    <div class="row">
-      <button class="btn pri" type="button" onclick={download}>Baixar backup</button>
-      <label class="btn" for="bk-file">Importar de um arquivo…</label>
-      <input id="bk-file" type="file" accept=".json,application/json" bind:this={fileInput} onchange={importFile} hidden />
-    </div>
+    {#if !plan}<h2>Backup da mesa</h2>{/if}
+    {#if plan}
+      <MergeReview {plan} onapply={() => plan && finish(plan)} oncancel={() => { plan = null; msg = 'Importação cancelada: nada mudou.'; }} />
+    {:else}
+      <p>O arquivo leva todas as suas mesas ({desks.list.length}), todos os widgets, abertos e salvos ({Object.keys(desk.widgets).length}), a Gaveta de ideias, o mapa global e, se marcado, as imagens.</p>
+      <p>Importar não apaga nada: entra o que não existe, o que já está igual é ignorado, e os conflitos (o mesmo widget em outra versão, ou outro com o mesmo tipo e título) abrem uma revisão lado a lado.</p>
+      <label class="row" for="bk-img"><input id="bk-img" type="checkbox" bind:checked={withImages} /> Incluir as imagens (o arquivo fica maior)</label>
+      <div class="row">
+        <button class="btn pri" type="button" disabled={busy} onclick={download}>Baixar backup</button>
+        <label class="btn" for="bk-file">Importar de um arquivo…</label>
+        <input id="bk-file" type="file" accept=".json,application/json" bind:this={fileInput} onchange={importFile} hidden />
+      </div>
+    {/if}
   {:else if which === 'users'}
     <h2>Administração</h2>
     <div class="adm">

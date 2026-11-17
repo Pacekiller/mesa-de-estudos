@@ -73,6 +73,23 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:server    # 238 conferências das regras de acesso, num banco temporário
 ```
 
+## Etapa 4, fase 5: importação com merge e backup com imagens (parte 3)
+
+- **Backup (versão 4)** leva as mesas, todos os widgets, a Gaveta, o mapa global e, se
+  marcado, as imagens citadas pelos widgets (do dispositivo ou baixadas da conta).
+- **Importar não substitui mais nada.** Entra o que não existe (mesas e widgets apagados
+  voltam); o que já está igual é ignorado; e os conflitos abrem uma revisão lado a lado, com
+  as diferenças marcadas por palavra (jsdiff):
+  - a mesma chave com conteúdo diferente (outra versão do mesmo widget);
+  - outro widget do mesmo tipo e título (o mesmo widget vindo de outra conta).
+  Em cada um: manter o atual, usar o importado ou manter os dois (o importado entra como
+  "(importado)"); há botões para escolher o mesmo em todos. Cancelar não muda nada.
+- **Listas da conta:** ideias, itens e ligações do mapa entram se faltam; com a mesma chave
+  vale a versão mais recente. Tags com o mesmo nome viram a mesma tag.
+- **Imagens importadas** mantêm a chave (os widgets continuam citando a mesma imagem). Com
+  conta, entram na fila de envio; se o servidor já tem a imagem, o envio só confirma.
+- Backups das versões 1 a 3 continuam sendo aceitos (os sem mesas entram na principal).
+
 ## Etapa 4, fase 5: PDF vetorial por widget (parte 2)
 
 - **Exportar em PDF** no menu de copiar da moldura (agora em todos os widgets). O PDF tem o
@@ -333,6 +350,7 @@ src/
     mentiontext.ts         menções no texto guardado (cálculo do campo mentions)
     account.svelte.ts      listas da conta: ideias, tags e mapa global
     notestack.ts           incorporar e desagrupar notas adesivas
+    importer.ts            backup (com imagens) e importação com merge
     social.svelte.ts       amigos, compartilhamentos e a mesa compartilhada aberta
   lib/pdf/
     widgetpdf.ts           PDF vetorial de um widget (cópia fora da tela, texto, vetores, páginas)
@@ -350,7 +368,7 @@ src/
     convert.ts             limpeza de HTML, WhatsApp/Markdown nos dois sentidos, editor antigo
   lib/widgets/             um componente por tipo + index.ts com os registros
     image/                 widget Imagem: traços (ink.ts), exportação PNG/PDF (export.ts)
-  lib/auth/                login e diálogos (backup, usuários, servidor)
+  lib/auth/                login e diálogos (backup, usuários, servidor), revisão da importação
   lib/ext/
     sandbox.ts             documento do iframe isolado, verificação e teste de carga
     watch.ts               vigia de travamento das extensões em execução
@@ -429,8 +447,9 @@ conta só lê e altera os próprios widgets.
   dispositivos juntos.
 - Um app da fase 1 ainda aberto em outro computador não entende as notas e os cards
   convertidos para texto rico: atualize todos os dispositivos juntos.
-- O backup (JSON) leva os widgets, não as imagens: elas continuam na conta ou no
-  dispositivo. A importação com imagens fica para a fase 5.
+- O backup com imagens é um JSON com as imagens em base64: fica cerca de um terço maior
+  que as imagens. Imagens que não estão no dispositivo e não puderam ser baixadas (sem rede)
+  ficam de fora, com aviso.
 - As cópias de imagens baixadas de outro dispositivo não têm limite de espaço no
   dispositivo; só saem quando nenhum widget as cita.
 - No PDF, caracteres fora do subconjunto latino das fontes (setas, emojis) são trocados por

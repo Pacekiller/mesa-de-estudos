@@ -320,3 +320,54 @@ export async function cleanupLocal() {
   if (n) await refresh();
   return n;
 }
+
+/* ---------------------------------------------------------------- backup */
+
+/** Chaves de imagens desta mesa/conta que algum widget cita (para levar no backup). */
+export async function citedImageKeys(texts: string[]): Promise<string[]> {
+  const keys = new Set<string>();
+  const st = await localStore();
+  for (const f of await st.fileInfos(files.scope)) keys.add(f.key);
+  const pb = client();
+  if (files.account && pb) {
+    try {
+      for (const r of await pb.collection('files').getFullList({ fields: 'key', requestKey: null })) keys.add(r.key);
+    } catch {}
+  }
+  const all = texts.join('\n');
+  return [...keys].filter((k) => all.includes(k));
+}
+
+/** Os bytes originais de uma imagem, do dispositivo ou do servidor. */
+export async function imageBlob(key: string): Promise<{ blob: Blob; w: number; h: number; name: string } | null> {
+  const st = await localStore();
+  const row = await st.getFile(files.scope, key);
+  if (row && (row.state !== 'cached' || row.full)) return { blob: row.blob, w: row.w, h: row.h, name: row.name ?? '' };
+  const url = await imageUrl(key, true);
+  if (!url) return row ? { blob: row.blob, w: row.w, h: row.h, name: row.name ?? '' } : null;
+  try {
+    const blob = await (await fetch(url)).blob();
+    return { blob, w: row?.w ?? 0, h: row?.h ?? 0, name: row?.name ?? '' };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Importação de backup: guarda a imagem com a chave que os widgets citam. Se ela já está aqui,
+ * nada muda; com conta, entra na fila de envio (se o servidor já a tem, o envio só confirma).
+ * Devolve true quando a imagem era nova.
+ */
+export async function importImage(key: string, input: Blob, name = ''): Promise<boolean> {
+  if (!/^[a-z0-9]{6,40}$/.test(key)) return false;
+  const st = await localStore();
+  if (await st.getFile(files.scope, key)) return false;
+  const img = await prepare(input);
+  await st.putFile({
+    scope: files.scope, key, blob: img.blob, mime: img.mime, size: img.blob.size, w: img.w, h: img.h,
+    created: Date.now(), state: files.account ? 'pending' : 'local', name: name.slice(0, 80)
+  });
+  await refresh();
+  kick();
+  return true;
+}

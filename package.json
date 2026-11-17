@@ -38,6 +38,7 @@
     "@tiptap/pm": "^3.34.0",
     "@tiptap/starter-kit": "^3.34.0",
     "dexie": "^4.4.7",
+    "diff": "^8.0.4",
     "jspdf": "^4.2.1",
     "perfect-freehand": "^1.2.3",
     "pocketbase": "^0.29.0"

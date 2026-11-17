@@ -127,17 +127,6 @@ export function exportAccount() {
   return { ideas: ideas.snapshot(), tags: tags.snapshot(), mapItems: mapItems.snapshot(), mapLinks: mapLinks.snapshot() };
 }
 
-/** Importação de backup: só troca as listas que o arquivo traz (backups antigos não as têm). */
-export function importAccount(b: Record<string, unknown>) {
-  const ok = /^[a-z0-9]{6,40}$/;
-  const rows = (v: unknown) => (Array.isArray(v) ? v.filter((r) => r && typeof r === 'object' && ok.test((r as { id: string }).id)) : null);
-  const pairs: [Coll<any>, unknown][] = [[ideas, b.ideas], [tags, b.tags], [mapItems, b.mapItems], [mapLinks, b.mapLinks]];
-  for (const [c, v] of pairs) {
-    const list = rows(v);
-    if (list) c.replaceAll(list.map((r) => ({ ...(r as object), updatedAt: Date.now() })));
-  }
-}
-
 /** Tag pelo nome (sem diferenciar maiúsculas); cria se não existir. */
 export function tagByName(name: string, scope: TagRec['scope'], groupName = ''): TagRec | null {
   const n = name.trim().slice(0, 40);
