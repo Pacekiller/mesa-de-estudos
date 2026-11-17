@@ -71,10 +71,10 @@ export function fingerprint(s: string): string {
 }
 
 const BOOT =
-  "(function(){var def=null,init=null,on=false,P=parent;function say(o){o.mesa=1;P.postMessage(o,'*');}" +
+  "(function(){var def=null,init=null,on=false,cur=null,P=parent;function say(o){o.mesa=1;P.postMessage(o,'*');}" +
   "function go(){if(!def||!init||on)return;on=true;var data=init.data;" +
-  "if((!data||!Object.keys(data).length)&&typeof def.create==='function')data=def.create()||{};" +
-  "try{def.mount(document.body,{data:data,limited:init.limited,save:function(d){if(d!==undefined)data=d;" +
+  "if((!data||!Object.keys(data).length)&&typeof def.create==='function')data=def.create()||{};cur=data;" +
+  "try{def.mount(document.body,{data:data,limited:init.limited,save:function(d){if(d!==undefined)data=d;cur=data;" +
   "say({t:'save',data:JSON.parse(JSON.stringify(data))});}});say({t:'ready'});" +
   "setInterval(function(){say({t:'beat'});},1000);}catch(e){say({t:'error',m:String(e&&e.message||e)});}}" +
   "window.Mesa={widget:function(d){def=d;go();}};" +
@@ -82,7 +82,12 @@ const BOOT =
   "addEventListener('keydown',function(e){if(e.key!=='PageUp'&&e.key!=='PageDown')return;e.preventDefault();" +
   "var d=e.key==='PageDown'?1:-1,el=e.target;while(el&&el.nodeType===1){if(el.scrollHeight>el.clientHeight+1&&(d>0?el.scrollTop+el.clientHeight<el.scrollHeight-1:el.scrollTop>0)){el.scrollBy(0,d*el.clientHeight*0.9);return;}el=el.parentElement;}},true);" +
   "addEventListener('message',function(ev){if(ev.source!==P||!ev.data||ev.data.mesa!==1)return;" +
-  "if(ev.data.t==='init'){init=ev.data;go();}});" +
+  "if(ev.data.t==='init'){init=ev.data;go();}" +
+  // Pedido de exportação (PDF): a extensão devolve { svg } ou { png } pela função export(dados).
+  "else if(ev.data.t==='export'){var r=null,o=null;try{if(def&&typeof def.export==='function')r=def.export(cur);}catch(e){}" +
+  "if(r&&typeof r==='object'){o={};if(typeof r.svg==='string')o.svg=r.svg.slice(0,2000000);" +
+  "if(typeof r.png==='string'&&r.png.indexOf('data:image/png;base64,')===0)o.png=r.png.slice(0,8000000);}" +
+  "say({t:'export',id:ev.data.id,r:o});}});" +
   "addEventListener('error',function(ev){say({t:'error',m:String(ev.message)});});say({t:'hello'});})();";
 
 const TOKENS = ['--panel', '--panel-2', '--ink', '--muted', '--line', '--accent', '--accent-ink', '--paper', '--ok', '--warn'];

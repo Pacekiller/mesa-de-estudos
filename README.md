@@ -73,6 +73,25 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:server    # 238 conferências das regras de acesso, num banco temporário
 ```
 
+## Etapa 4, fase 5: PDF vetorial por widget (parte 2)
+
+- **Exportar em PDF** no menu de copiar da moldura (agora em todos os widgets). O PDF tem o
+  título do widget, a mesa e a data, e o conteúdo inteiro: o que estava com rolagem é aberto,
+  e conteúdo longo continua em outras páginas A4, sem cortar linha de texto.
+- **Vetorial e legível.** O texto é texto de verdade (selecionável e pesquisável) com as
+  fontes do app embutidas; fundos, bordas, marcadores de lista e os traços do Mapa mental e do
+  Foco são vetores. Imagens coladas e desenhos à mão entram como imagem. O widget é copiado
+  para fora da tela no tema claro, sobre fundo branco; botões, barras e campos vazios saem;
+  campos preenchidos viram texto; texto, traços e bordas claros demais escurecem, e
+  preenchimentos claros mantêm a cor.
+- **Fontes.** O jsPDF precisa de TTF: os WOFF do Fontsource (os mesmos da tela) são
+  convertidos no navegador na hora de exportar (`src/lib/pdf/fonts.ts`). O módulo do PDF e as
+  fontes só carregam na primeira exportação. O PDF do widget Imagem passou a usar as mesmas
+  fontes embutidas.
+- **Extensões.** A mesa pede o conteúdo à extensão pela ponte de mensagens; a extensão
+  responde com `export(dados)` → `{ svg }` (vetorial) ou `{ png }`. Sem resposta, o PDF leva
+  um aviso no lugar. O kit (`kit-extensao/src/main.js`) traz um exemplo.
+
 ## Etapa 4, fase 5: amigos e mesas compartilhadas (parte 1)
 
 - **Amigos.** Conta → Amigos: pedido pelo e-mail de quem já tem conta no servidor; a outra
@@ -315,6 +334,9 @@ src/
     account.svelte.ts      listas da conta: ideias, tags e mapa global
     notestack.ts           incorporar e desagrupar notas adesivas
     social.svelte.ts       amigos, compartilhamentos e a mesa compartilhada aberta
+  lib/pdf/
+    widgetpdf.ts           PDF vetorial de um widget (cópia fora da tela, texto, vetores, páginas)
+    fonts.ts               fontes do app embutidas no PDF (WOFF → TTF no navegador)
     backend.ts             LocalBackend (dispositivo) e PocketBackend (servidor)
     session.svelte.ts      servidor, login, papel da conta, opções e convites
     shortcuts.svelte.ts    atalhos de teclado personalizáveis
@@ -333,6 +355,7 @@ src/
     sandbox.ts             documento do iframe isolado, verificação e teste de carga
     watch.ts               vigia de travamento das extensões em execução
     exts.svelte.ts         extensões instaladas e chamadas ao servidor
+    exportbridge.ts        pedido de exportação (PDF) à extensão e limpeza do SVG recebido
     ExtWidget.svelte       widget que hospeda uma extensão
     ExtManager.svelte      tela Extensões (minhas, catálogo, avaliação, auditoria)
 server/
@@ -410,8 +433,8 @@ conta só lê e altera os próprios widgets.
   dispositivo. A importação com imagens fica para a fase 5.
 - As cópias de imagens baixadas de outro dispositivo não têm limite de espaço no
   dispositivo; só saem quando nenhum widget as cita.
-- O PDF do widget Imagem usa as fontes padrão do PDF (Helvetica, Times, Courier) no lugar
-  das do app; embutir as fontes entra com a exportação em PDF da fase 5.
+- No PDF, caracteres fora do subconjunto latino das fontes (setas, emojis) são trocados por
+  equivalentes simples ("->") ou omitidos; sombras e degradês não entram.
 - No app instalado, exportar PNG e PDF usa o mesmo download do backup; confira no primeiro
   `npm run tauri dev`.
 - Colar converte só para os editores ricos; campos de texto simples (Tarefas, Kanban,

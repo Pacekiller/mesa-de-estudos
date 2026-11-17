@@ -104,11 +104,8 @@ export async function exportPng(d: ImageData, name: string) {
   saveBlob(blob, `${safe(name)}.png`);
 }
 
-/** Fontes padrão do PDF mais próximas das da mesa (o PDF ainda não embute as fontes do app). */
-const PDF_FONT: Record<string, string> = { 'IBM Plex Sans': 'helvetica', Literata: 'times', 'IBM Plex Mono': 'courier', Caveat: 'helvetica' };
-
 export async function exportPdf(d: ImageData, name: string) {
-  const [{ jsPDF }, cv] = await Promise.all([import('jspdf'), compose(d, false)]);
+  const [{ jsPDF }, pdfFonts, cv] = await Promise.all([import('jspdf'), import('../../pdf/fonts'), compose(d, false)]);
   const W = cv.width;
   const H = cv.height;
   const k = d.iw ? W / d.iw : 1;
@@ -118,8 +115,11 @@ export async function exportPdf(d: ImageData, name: string) {
   // PNG preserva traços finos; em imagens muito grandes, JPEG mantém o PDF leve.
   if (png && png.length < jpeg.length * 2.5) doc.addImage(png, 'PNG', 0, 0, W, H);
   else doc.addImage(jpeg, 'JPEG', 0, 0, W, H);
+  // As fontes do app vão embutidas (as mesmas da tela), nos quatro estilos de cada família usada.
+  const fams = [...new Set(d.texts.map((b) => pdfFonts.pdfFamily(b.font)))];
+  await pdfFonts.embed(doc, new Set(fams.flatMap((f) => ['normal', 'bold', 'italic', 'bolditalic'].map((st) => `${f}|${st}`))));
   for (const box of d.texts) {
-    const fam = PDF_FONT[box.font] ?? 'helvetica';
+    const fam = pdfFonts.pdfFamily(box.font);
     const size = box.size * k;
     const style = (r: { b: boolean; i: boolean }) => (r.b && r.i ? 'bolditalic' : r.b ? 'bold' : r.i ? 'italic' : 'normal');
     const measure = (r: { b: boolean; i: boolean }, text: string) => {
@@ -137,7 +137,7 @@ export async function exportPdf(d: ImageData, name: string) {
         doc.setFontSize(size * 0.75);
         const x = scaled.x + r.x;
         const y = scaled.y + line.y;
-        doc.text(r.text, x, y, { baseline: 'alphabetic' });
+        doc.text(pdfFonts.plainChars(r.text), x, y, { baseline: 'alphabetic' });
         if (r.u) doc.line(x, y + size * 0.12, x + r.w, y + size * 0.12);
         if (r.s) doc.line(x, y - size * 0.3, x + r.w, y - size * 0.3);
       }

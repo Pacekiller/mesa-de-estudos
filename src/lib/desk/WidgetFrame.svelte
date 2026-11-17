@@ -176,7 +176,7 @@
     if (!copyOpen) return;
     const off = (e: PointerEvent) => {
       const t = e.target as HTMLElement;
-      if (!t.closest('.w-copy') && !t.closest('[aria-label="Copiar conteúdo"]')) copyOpen = false;
+      if (!t.closest('.w-copy') && !t.closest('[aria-label="Copiar ou exportar"]')) copyOpen = false;
     };
     document.addEventListener('pointerdown', off, true);
     return () => document.removeEventListener('pointerdown', off, true);
@@ -206,6 +206,20 @@
       } catch {}
       ta.remove();
       return ok;
+    }
+  }
+
+  /** PDF vetorial do widget (o módulo e as fontes só carregam na primeira exportação). */
+  async function exportPdf() {
+    copyOpen = false;
+    toast(`Gerando o PDF de “${widget.title}”…`);
+    try {
+      const m = await import('../pdf/widgetpdf');
+      const d = new Date().toLocaleDateString('pt-BR');
+      const r = await m.exportWidgetPdf(widget.id, { title: widget.title, subtitle: `${def?.name ?? 'Widget'} · mesa “${deskName(deskOf(widget))}” · Mesa de Estudos · ${d}` });
+      toast(`PDF de “${widget.title}” pronto (${r.pages} página${r.pages > 1 ? 's' : ''}).`);
+    } catch (e) {
+      toast(`Não foi possível gerar o PDF: ${e instanceof Error ? e.message : 'erro inesperado.'}`);
     }
   }
 
@@ -282,19 +296,20 @@
     {#if citers.length}
       <button class="w-cites" type="button" aria-haspopup="menu" aria-expanded={citesOpen} title="Citado por {citers.length} widget{citers.length > 1 ? 's' : ''}" aria-label="Citado por {citers.length} widget{citers.length > 1 ? 's' : ''}" onclick={() => (citesOpen = !citesOpen)}>↩ {citers.length}</button>
     {/if}
-    {#if def?.toHtml}
-      <button class="hb" type="button" aria-label="Copiar conteúdo" title="Copiar como WhatsApp ou Markdown" aria-haspopup="menu" aria-expanded={copyOpen} onclick={() => (copyOpen = !copyOpen)}><Icon name="copy" /></button>
-    {/if}
+    <button class="hb" type="button" aria-label="Copiar ou exportar" title={def?.toHtml ? 'Copiar como WhatsApp ou Markdown, ou exportar em PDF' : 'Exportar em PDF'} aria-haspopup="menu" aria-expanded={copyOpen} onclick={() => (copyOpen = !copyOpen)}><Icon name="copy" /></button>
     <button class="hb pin" class:on={widget.permanent} type="button" aria-label={widget.permanent ? 'Permanente' : 'Tornar permanente'} aria-pressed={widget.permanent} title={pinTitle} onclick={togglePermanent}><Icon name="pin" /></button>
     <button class="hb" type="button" aria-label="Enviar para trás" title="Enviar para trás" onclick={() => sendToBack(widget.id)}><Icon name="back" /></button>
     <button class="hb" type="button" aria-label="Duplicar" title="Duplicar" onclick={() => duplicateWidget(widget.id)}><Icon name="dup" /></button>
     <button class="hb" type="button" aria-label="Fechar" title="Fechar" onclick={close}><Icon name="x" /></button>
   </header>
   {#if copyOpen}
-    <div class="w-copy" role="menu" aria-label="Copiar conteúdo">
-      <button type="button" role="menuitem" onclick={() => copyAs('whatsapp')}>Copiar como WhatsApp</button>
-      <button type="button" role="menuitem" onclick={() => copyAs('markdown')}>Copiar como Markdown</button>
-      <button type="button" role="menuitem" onclick={() => copyAs('rich')}>Copiar com formatação</button>
+    <div class="w-copy" role="menu" aria-label="Copiar ou exportar">
+      {#if def?.toHtml}
+        <button type="button" role="menuitem" onclick={() => copyAs('whatsapp')}>Copiar como WhatsApp</button>
+        <button type="button" role="menuitem" onclick={() => copyAs('markdown')}>Copiar como Markdown</button>
+        <button type="button" role="menuitem" onclick={() => copyAs('rich')}>Copiar com formatação</button>
+      {/if}
+      <button type="button" role="menuitem" onclick={exportPdf}>Exportar em PDF</button>
     </div>
   {/if}
   {#if citesOpen}
