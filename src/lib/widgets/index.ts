@@ -12,6 +12,10 @@ import Cornell from './Cornell.svelte';
 import Calendar from './Calendar.svelte';
 import Kanban from './Kanban.svelte';
 import ImageWidget from './image/ImageWidget.svelte';
+import NoteStack from './NoteStack.svelte';
+import Drawer from './Drawer.svelte';
+import { ideas, tags } from '../core/account.svelte';
+import { expandMentions } from '../core/mentions.svelte';
 import { esc, legacyToHtml, plainToHtml } from '../rich/convert';
 
 const DAY = 86_400_000;
@@ -39,6 +43,35 @@ registerWidget({
   migrate: (d) => (typeof d.html === 'string' ? null : { color: d.color, html: plainToHtml(d.text || '') }),
   toHtml: (d) => d.html,
   frameStyle: (d) => `--sticky:${okColor(d.color, FILLS[0])}`
+});
+registerWidget({
+  type: 'notestack', group: 'escrita', name: 'Notas incorporadas', icon: 'stack',
+  size: { w: 260, h: 250 }, min: { w: 200, h: 160 },
+  create: () => ({ notes: [], idx: 0 }),
+  component: NoteStack,
+  badge: (d) => d.notes?.length ?? 0,
+  badgeLabel: 'notas',
+  toHtml: (d) => (d.notes ?? []).map((n: { title: string; html: string }) => `<h3>${esc(n.title)}</h3>${n.html}`).join(''),
+  frameStyle: (d) => `--sticky:${okColor(d.notes?.[Math.min(d.idx || 0, (d.notes?.length || 1) - 1)]?.color, FILLS[0])}`
+});
+registerWidget({
+  type: 'drawer', group: 'organizacao', name: 'Gaveta de ideias', icon: 'drawer',
+  size: { w: 340, h: 380 }, min: { w: 260, h: 220 },
+  create: () => ({ filter: [], desk: '' }),
+  component: Drawer,
+  volatile: ['filter', 'desk'],
+  badge: () => ideas.list.length,
+  badgeLabel: 'ideias na conta',
+  toHtml: () =>
+    ideas.list.length
+      ? `<ul>${ideas.list
+          .sort((a, b) => b.createdAt - a.createdAt)
+          .map((i) => {
+            const t = i.tags.map((k) => tags.items[k]?.name).filter(Boolean).map((s) => ` #${esc(s!)}`).join('');
+            return `<li><p>${expandMentions(esc(i.text))}${t}</p></li>`;
+          })
+          .join('')}</ul>`
+      : ''
 });
 registerWidget({
   type: 'cards', group: 'memoria', name: 'Cards', icon: 'cards',

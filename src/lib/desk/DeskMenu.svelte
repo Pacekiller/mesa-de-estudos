@@ -6,6 +6,7 @@
   import { ask, toast } from '../ui/dialogs.svelte';
   import Icon from '../ui/Icon.svelte';
   import { offerHeirs } from '../core/mentions.svelte';
+  import { mapView } from './mapview.svelte';
 
   /**
    * Seletor de mesas na barra: trocar, criar, renomear, duplicar e excluir.
@@ -32,6 +33,7 @@
   });
 
   function go(key: string) {
+    mapView.open = false;
     switchDesk(key);
     open = false;
   }

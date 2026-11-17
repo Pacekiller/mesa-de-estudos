@@ -70,8 +70,29 @@ O painel do PocketBase fica em `http://127.0.0.1:8090/_/` (crie o superusuário 
 
 ```bash
 npm run check          # tipos (svelte-check + tsc)
-npm run test:server    # 159 conferências das regras de acesso, num banco temporário
+npm run test:server    # 176 conferências das regras de acesso, num banco temporário
 ```
+
+## Etapa 4, fase 4: organização (parte 3, notas, Gaveta e mapa global)
+
+- **Incorporar notas.** No menu "+", "Incorporar notas (n)" junta as notas adesivas abertas
+  da mesa num só widget, com ‹ ›, "2 de 5" e a cor de cada nota. Nunca entram notas de
+  outras mesas nem permanentes (eles aparecem em várias mesas; tirá-los daqui os tiraria de
+  todas). "Desagrupar" devolve cada nota à mesa com a mesma chave: quem citava uma nota
+  passa a apontar para o bloco enquanto ela está nele, e volta para a nota depois.
+- **Gaveta de ideias.** As ideias são da conta e aparecem em qualquer Gaveta, de qualquer
+  mesa. Cada ideia tem tags e uma tag fixa com a mesa onde nasceu; cada Gaveta filtra por
+  tags e pela mesa. Ideia nova entra com as tags do filtro ativo. O texto aceita menções
+  (`@`), mas uma ideia não é widget: ela não aparece em "quem me cita".
+- **Mapa mental global** (botão "Mapa global" ou Ctrl+Alt+G). Tela própria, fora das mesas.
+  Cada item aponta para um widget de qualquer mesa; dois cliques abrem a mesa e destacam o
+  widget. Ligações feitas à mão ("Ligar") são contínuas e se apagam (Delete); as que vêm
+  das menções entre widgets são tracejadas e cinzas e só somem quando a menção some. Tags
+  do mapa têm cor e grupo (`tag / grupo` ao acrescentar) e destacam os itens que as têm.
+  Widget excluído aparece como "widget removido".
+- **Servidor.** Coleções `ideas`, `tags`, `map_items` e `map_links`, isoladas por conta,
+  com limite por conta; tag fixa não se apaga. Todas usam o módulo de coleção sincronizada.
+- **Backup** na versão 3, com ideias, tags e o mapa global.
 
 ## Etapa 4, fase 4: organização (parte 2, menções entre widgets)
 
@@ -270,6 +291,8 @@ src/
     coll.svelte.ts         coleção pequena da conta sincronizada (mesas; depois Gaveta e mapa)
     mentions.svelte.ts     menções: nomes, lista do @, campos simples, quem cita, herança
     mentiontext.ts         menções no texto guardado (cálculo do campo mentions)
+    account.svelte.ts      listas da conta: ideias, tags e mapa global
+    notestack.ts           incorporar e desagrupar notas adesivas
     backend.ts             LocalBackend (dispositivo) e PocketBackend (servidor)
     session.svelte.ts      servidor, login, papel da conta, opções e convites
     shortcuts.svelte.ts    atalhos de teclado personalizáveis
@@ -298,6 +321,7 @@ server/
     extensoes.pb.js        rotas /api/mesa/ext e limites dos widgets de extensão
     arquivos.pb.js         imagens: tamanho real e cota no envio, uso da conta, limpeza diária
     mesas.pb.js            mesas: e-mail confirmado (se exigido) e limite por conta
+    conta.pb.js            ideias, tags e mapa global: limites, tag fixa, chaves válidas
     mesa.js                funções compartilhadas pelos hooks
 kit-extensao/              projeto modelo para escrever uma extensão em Svelte
 src-tauri/                 casca do app instalável

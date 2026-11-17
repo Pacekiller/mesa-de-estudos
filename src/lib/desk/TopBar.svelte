@@ -4,6 +4,9 @@
   import { deskList, deskName, switchDesk } from '../core/desks.svelte';
   import DeskMenu from './DeskMenu.svelte';
   import { offerHeirs } from '../core/mentions.svelte';
+  import { incorporate, stackable } from '../core/notestack';
+  import { toast } from '../ui/dialogs.svelte';
+  import { mapView } from './mapview.svelte';
   import { goToLogin, logout, session } from '../core/session.svelte';
   import { GROUP_LABEL, ROLE_LABEL, type WidgetDef, type WidgetGroup } from '../core/types';
   import { isTauri } from '../core/util';
@@ -70,8 +73,14 @@
   }
 
   function create(d: WidgetDef) {
-    addWidget(d.type, at());
     plusOpen = false;
+    mapView.open = false;
+    if (d.type === 'notestack') {
+      const st = incorporate();
+      toast(st ? `${st.data.notes.length} notas adesivas incorporadas em “${st.title}”.` : 'Para incorporar, deixe ao menos duas notas adesivas abertas nesta mesa (permanentes não entram).');
+      return;
+    }
+    addWidget(d.type, at());
   }
 
   async function trash(id: string) {
@@ -114,7 +123,7 @@
     }
     if (keysUi.open) return;
     // Atalhos da mesa (personalizáveis). Sem Ctrl ou Alt, só valem fora de campos de texto.
-    for (const id of ['desk.add', 'desk.help', 'desk.menu', 'desk.next', 'desk.prev']) {
+    for (const id of ['desk.add', 'desk.help', 'desk.menu', 'desk.next', 'desk.prev', 'desk.map']) {
       if (!matches(ev, id)) continue;
       if (!/^(Ctrl|Alt)\+/.test(comboFor(id)) && typing(ev.target)) return;
       ev.preventDefault();
@@ -124,7 +133,8 @@
       } else if (id === 'desk.menu') {
         plusOpen = lookOpen = acctOpen = false;
         desksOpen = !desksOpen;
-      } else if (id === 'desk.next') step(1);
+      } else if (id === 'desk.map') mapView.open = !mapView.open;
+      else if (id === 'desk.next') step(1);
       else if (id === 'desk.prev') step(-1);
       else {
         plusOpen = lookOpen = acctOpen = false;
@@ -147,7 +157,8 @@
   <span class="sp"></span>
   <div class="bar-right">
     <span class="save" data-s={statusKind}>{STATUS[desk.status]}</span>
-    <button class="btn" type="button" onclick={() => tidy(scroller?.clientWidth ?? 1200)}>Organizar</button>
+    <button class="btn" type="button" aria-pressed={mapView.open} title="Mapa mental global, com widgets de todas as mesas{comboFor('desk.map') ? ` (${comboFor('desk.map')})` : ''}" onclick={() => (mapView.open = !mapView.open)}>Mapa global</button>
+    {#if !mapView.open}<button class="btn" type="button" onclick={() => tidy(scroller?.clientWidth ?? 1200)}>Organizar</button>{/if}
     <button class="btn" type="button" onclick={onexts}>Extensões</button>
     <button class="btn look-btn" type="button" bind:this={lookBtn} aria-haspopup="dialog" aria-expanded={lookOpen} onclick={toggleLook}>Aparência</button>
     <button class="btn" type="button" onclick={onbackup}>Backup</button>
@@ -167,8 +178,8 @@
       {#each defs as d (d.type)}
         {@const saved = savedOf(d.type)}
         <div class="pm-row">
-          <button class="pm-add" type="button" role="menuitem" data-type={d.type} title="Novo: {d.name}" onclick={() => create(d)}>
-            <Icon name={d.icon} /><b>{d.name}</b>
+          <button class="pm-add" type="button" role="menuitem" data-type={d.type} title={d.type === 'notestack' ? 'Juntar as notas adesivas abertas desta mesa num só widget' : `Novo: ${d.name}`} onclick={() => create(d)}>
+            <Icon name={d.icon} /><b>{d.type === 'notestack' ? `Incorporar notas (${stackable().length})` : d.name}</b>
           </button>
           {#if saved.length}
             <button class="pm-saved" type="button" aria-expanded={expanded === d.type} aria-label="{saved.length} {d.name} salvos" title="Reabrir ou excluir salvos" onclick={() => (expanded = expanded === d.type ? null : d.type)}>{saved.length} salvo{saved.length > 1 ? 's' : ''} ▾</button>

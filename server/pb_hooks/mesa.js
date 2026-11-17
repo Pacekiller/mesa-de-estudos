@@ -11,6 +11,10 @@ const LIMITS = {
   dataFull: 200000,    // dados por widget de extensão aprovada
   openLimited: 2,      // widgets abertos enquanto a extensão não foi aprovada
   desks: 50,           // mesas por conta
+  ideas: 2000,         // ideias da Gaveta por conta
+  tags: 300,           // tags por conta (Gaveta e mapa)
+  map_items: 1000,     // itens do mapa global por conta
+  map_links: 3000,     // ligações feitas à mão no mapa global
 };
 
 function isStaff(auth) {
@@ -145,6 +149,32 @@ function cleanMentions(app, record) {
   record.set("mentions", out);
 }
 
+/** Lista JSON de chaves (tags de uma ideia ou de um item): só chaves válidas, sem repetir. */
+function cleanKeys(record, field, max) {
+  let list = [];
+  try { list = JSON.parse(record.getString(field) || "[]"); } catch (_) {}
+  const ok = [];
+  if (Array.isArray(list)) {
+    for (const k of list) {
+      if (ok.length >= max) break;
+      if (typeof k === "string" && /^[a-z0-9]{6,40}$/.test(k) && ok.indexOf(k) < 0) ok.push(k);
+    }
+  }
+  record.set(field, ok);
+}
+
+/** Registros da conta fora das mesas: limite por conta e campos de chaves. */
+function checkAccountRecord(app, record, isNew) {
+  const name = record.collection().name;
+  if (isNew) {
+    const n = app.countRecords(name, $dbx.hashExp({ owner: record.getString("owner") }));
+    if (n >= LIMITS[name]) throw new BadRequestError("Limite de " + LIMITS[name] + " registros desta lista por conta atingido.");
+  }
+  if (name === "ideas" || name === "map_items") cleanKeys(record, "tags", 30);
+  if (name === "map_links" && record.getString("a") === record.getString("b")) throw new BadRequestError("Uma ligação precisa de dois itens diferentes.");
+  if (name === "tags" && !isNew && record.original().getBool("fixed") && !record.getBool("fixed")) throw new BadRequestError("Esta tag é fixa.");
+}
+
 /** Opções do servidor (registro único de mesa_settings), com padrões seguros se faltar. */
 function settings(app) {
   const d = { signup: "open", requireVerified: false, maxWidgets: 300, maxDataMB: 50 };
@@ -219,4 +249,4 @@ function cleanupFiles(app, days) {
   return n;
 }
 
-module.exports = { extFull, cleanMentions, cleanupFiles, LIMITS, isStaff, canWrite, parseHeader, lint, audit, inCatalog, checkWidget, settings, requireActive, checkQuota, checkFile, usage };
+module.exports = { checkAccountRecord, extFull, cleanMentions, cleanupFiles, LIMITS, isStaff, canWrite, parseHeader, lint, audit, inCatalog, checkWidget, settings, requireActive, checkQuota, checkFile, usage };

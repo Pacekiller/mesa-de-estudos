@@ -8,6 +8,7 @@
   import { uid } from '../core/util';
   import { normalize } from '../core/backend';
   import { desks, NAME_MAX, switchDesk } from '../core/desks.svelte';
+  import { exportAccount, importAccount } from '../core/account.svelte';
 
   let { which = $bindable() }: { which: '' | 'backup' | 'users' | 'server' } = $props();
 
@@ -84,7 +85,7 @@
   }
 
   function download() {
-    const text = JSON.stringify({ app: 'mesa-de-estudos', v: 2, desks: desks.snapshot(), widgets: exportAll() }, null, 1);
+    const text = JSON.stringify({ app: 'mesa-de-estudos', v: 3, desks: desks.snapshot(), widgets: exportAll(), ...exportAccount() }, null, 1);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     a.download = `mesa-de-estudos-${new Date().toISOString().slice(0, 10)}.json`;
@@ -146,6 +147,7 @@
     switchDesk(MAIN_DESK);
     desks.replaceAll(deskRows);
     replaceAll(list);
+    importAccount(parsed);
     msg = `${list.length} widgets em ${deskRows.length} mesa${deskRows.length > 1 ? 's' : ''} importados. As mesas anteriores foram substituídas.`;
     if (fileInput) fileInput.value = '';
   }

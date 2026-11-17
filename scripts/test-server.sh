@@ -259,5 +259,28 @@ expect "removido com herdeiro é gravado" "$(code -X PATCH "$R/$M1" -H "Authoriz
 expect "o herdeiro fica guardado" "$(field 'd["heir"]')" menc0002
 expect "outra conta não vê as menções" "$(code "$R/$M1" -H "Authorization: $TA")" 404
 
+# Gaveta de ideias e mapa global (etapa 4, fase 4)
+C="$B/collections"
+expect "usuária cria uma tag da Gaveta" "$(code -X POST "$C/tags/records" -H "Authorization: $TB" -d "{\"key\":\"tagideia1\",\"owner\":\"$BI\",\"name\":\"Prova\",\"scope\":\"gaveta\"}")" 200
+expect "tag com escopo inválido é recusada" "$(code -X POST "$C/tags/records" -H "Authorization: $TB" -d "{\"key\":\"tagideia2\",\"owner\":\"$BI\",\"name\":\"X\",\"scope\":\"outro\"}")" 400
+expect "tag fixa é criada" "$(code -X POST "$C/tags/records" -H "Authorization: $TB" -d "{\"key\":\"tagfixa01\",\"owner\":\"$BI\",\"name\":\"Fixa\",\"scope\":\"mapa\",\"fixed\":true}")" 200
+TF="$(field 'd["id"]')"
+expect "tag fixa não é apagada" "$(code -X DELETE "$C/tags/records/$TF" -H "Authorization: $TB")" 400
+expect "tag fixa não deixa de ser fixa" "$(code -X PATCH "$C/tags/records/$TF" -H "Authorization: $TB" -d '{"fixed":false}')" 400
+expect "ideia com tags é criada" "$(code -X POST "$C/ideas/records" -H "Authorization: $TB" -d "{\"key\":\"ideia0001\",\"owner\":\"$BI\",\"text\":\"Estudar @[w:menc0002]\",\"tags\":[\"tagideia1\",\"tagideia1\",\"Ruim!\"],\"desk\":\"principal\",\"deskName\":\"Principal\"}")" 200
+ID1="$(field 'd["id"]')"
+expect "o servidor limpa as tags da ideia" "$(field '",".join(d["tags"])')" tagideia1
+expect "outra conta não vê a ideia" "$(code "$C/ideas/records/$ID1" -H "Authorization: $TA")" 404
+expect "outra conta não altera a ideia" "$(code -X PATCH "$C/ideas/records/$ID1" -H "Authorization: $TA" -d '{"text":"x"}')" 404
+expect "item do mapa global é criado" "$(code -X POST "$C/map_items/records" -H "Authorization: $TB" -d "{\"key\":\"item00001\",\"owner\":\"$BI\",\"widget\":\"menc0002\",\"x\":10,\"y\":20}")" 200
+expect "item sem widget é recusado" "$(code -X POST "$C/map_items/records" -H "Authorization: $TB" -d "{\"key\":\"item00002\",\"owner\":\"$BI\",\"x\":1,\"y\":2}")" 400
+expect "ligação manual é criada" "$(code -X POST "$C/map_links/records" -H "Authorization: $TB" -d "{\"key\":\"liga00001\",\"owner\":\"$BI\",\"a\":\"item00001\",\"b\":\"item00003\"}")" 200
+expect "ligação de um item com ele mesmo é recusada" "$(code -X POST "$C/map_links/records" -H "Authorization: $TB" -d "{\"key\":\"liga00002\",\"owner\":\"$BI\",\"a\":\"item00001\",\"b\":\"item00001\"}")" 400
+code "$C/map_links/records" -H "Authorization: $TA" >/dev/null
+expect "outra conta não vê as ligações" "$(field 'd["totalItems"]')" 0
+expect "admin torna a usuária leitora" "$(code -X PATCH "$U/$BI" -H "Authorization: $TA" -d '{"role":"reader"}')" 200
+expect "leitora não cria ideia" "$(code -X POST "$C/ideas/records" -H "Authorization: $TB" -d "{\"key\":\"ideia0002\",\"owner\":\"$BI\",\"text\":\"x\"}")" 400
+expect "admin devolve o papel" "$(code -X PATCH "$U/$BI" -H "Authorization: $TA" -d '{"role":"user"}')" 200
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

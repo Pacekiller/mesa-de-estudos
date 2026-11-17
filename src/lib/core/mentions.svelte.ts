@@ -7,6 +7,7 @@ import { deskName, desks, setHeirRule, switchDesk } from './desks.svelte';
 import { outOfMentions, TOKEN, tokenOf } from './mentiontext';
 import { ask, toast } from '../ui/dialogs.svelte';
 import { esc } from '../rich/convert';
+import { mapView } from '../desk/mapview.svelte';
 
 /**
  * Menções entre widgets:  @widget:[Mesa]:[Tipo]:[Nome]:[linha opcional].
@@ -144,6 +145,7 @@ export async function goTo(id: string, line?: number) {
     toast('Este widget foi removido.');
     return;
   }
+  mapView.open = false;
   if (!shownIn(w)) {
     if (w.permanent && !w.closed) reopen(w.id); // oculto nesta mesa: volta a aparecer aqui
     else {

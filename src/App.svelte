@@ -22,6 +22,9 @@
   import StorageBar from './lib/desk/StorageBar.svelte';
   import MentionPicker from './lib/desk/MentionPicker.svelte';
   import { desks, onDeskSwitch, openDesks } from './lib/core/desks.svelte';
+  import { adoptLocalAccount, flushAccount, openAccount } from './lib/core/account.svelte';
+  import { mapView } from './lib/desk/mapview.svelte';
+  import GlobalMap from './lib/desk/GlobalMap.svelte';
   import { localStore } from './lib/core/localstore';
   import type { DeskRec } from './lib/core/types';
 
@@ -36,6 +39,7 @@
       Probe.live(false);
       flushNow();
       desks.flushNow();
+      flushAccount();
     };
     onDeskSwitch((key) => void sync?.switchDesk(key));
     window.addEventListener('pagehide', leave);
@@ -74,6 +78,7 @@
     const openLocal = async () => {
       await setFileScope('local');
       await openDesks(null, null);
+      await openAccount(null, null);
       const first = await LocalBackend.isFirstRun();
       await initDesk(local);
       if (first) {
@@ -96,6 +101,7 @@
     sync = s;
     await setFileScope('server', user.id);
     await openDesks(pb, user.id);
+    await openAccount(pb, user.id);
     if (!got.offline && !got.rows.length && !got.dirty.length) {
       // Conta nova: adota a mesa que já existe neste dispositivo, ou começa pelos exemplos.
       const mine = (await LocalBackend.isFirstRun()) ? [] : (await local.load()).map((w) => ({ ...w, id: uid() }));
@@ -103,6 +109,7 @@
       if (mine.length) {
         const localDesks = (await (await localStore()).widgets('local#desks')) as unknown as DeskRec[];
         for (const d of localDesks) desks.put({ ...d, updatedAt: Date.now() });
+        await adoptLocalAccount();
       }
       // As imagens vão antes dos widgets, para que já estejam no lugar quando eles abrirem.
       if (mine.length) await adoptLocalFiles();
@@ -137,7 +144,10 @@
       <span>{verifyNote}</span>
     </div>
   {/if}
-  {#if desk.loaded}
+  {#if desk.loaded && mapView.open}
+    <GlobalMap />
+    <StorageBar />
+  {:else if desk.loaded}
     <Desk bind:scroller />
     <StorageBar />
   {:else}
