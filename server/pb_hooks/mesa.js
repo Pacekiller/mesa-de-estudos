@@ -126,7 +126,21 @@ function requireActive(app, auth) {
   }
 }
 
-/** Cotas por conta: número de widgets e total de dados guardados. */
+/** Bytes guardados pela conta: dados dos widgets (menos um, se indicado) e imagens. */
+function usage(app, owner, exceptWidget) {
+  const w = new DynamicModel({ total: 0 });
+  app.db().newQuery("SELECT COALESCE(SUM(LENGTH(data)),0) as total FROM widgets WHERE owner = {:o} AND id != {:i}")
+    .bind({ o: owner, i: exceptWidget || "" }).one(w);
+  const f = new DynamicModel({ total: 0 });
+  app.db().newQuery("SELECT COALESCE(SUM(size),0) as total FROM files WHERE owner = {:o}").bind({ o: owner }).one(f);
+  return { data: w.total, files: f.total };
+}
+
+function quotaError(cfg) {
+  return new BadRequestError("Limite de " + cfg.maxDataMB + " MB por conta atingido (widgets e imagens). Exclua imagens ou widgets que não usa mais.");
+}
+
+/** Cotas por conta: número de widgets e total guardado (dados dos widgets e imagens). */
 function checkQuota(app, record, isNew) {
   const cfg = settings(app);
   const owner = record.getString("owner");
@@ -134,11 +148,34 @@ function checkQuota(app, record, isNew) {
     const n = app.countRecords("widgets", $dbx.hashExp({ owner: owner }));
     if (n >= cfg.maxWidgets) throw new BadRequestError("Limite de " + cfg.maxWidgets + " widgets por conta atingido. Exclua widgets salvos que não usa mais.");
   }
-  const r = new DynamicModel({ total: 0 });
-  app.db().newQuery("SELECT COALESCE(SUM(LENGTH(data)),0) as total FROM widgets WHERE owner = {:o} AND id != {:i}")
-    .bind({ o: owner, i: record.id }).one(r);
-  const total = r.total + record.getString("data").length;
-  if (total > cfg.maxDataMB * 1000000) throw new BadRequestError("Limite de " + cfg.maxDataMB + " MB de dados por conta atingido.");
+  const u = usage(app, owner, record.id);
+  if (u.data + u.files + record.getString("data").length > cfg.maxDataMB * 1000000) throw quotaError(cfg);
 }
 
-module.exports = { LIMITS, isStaff, canWrite, parseHeader, lint, audit, inCatalog, checkWidget, settings, requireActive, checkQuota };
+/** Imagem nova: o tamanho vem do arquivo recebido, não do que o cliente declara. */
+function checkFile(app, record, bytes) {
+  const cfg = settings(app);
+  const u = usage(app, record.getString("owner"), "");
+  if (u.data + u.files + bytes > cfg.maxDataMB * 1000000) throw quotaError(cfg);
+}
+
+/**
+ * Apaga imagens que nenhum widget da dona cita (a mesa cita a imagem pela chave dentro
+ * dos dados do widget, inclusive na cópia da versão anterior do Caderno) e que têm mais
+ * de `days` dias; o prazo cobre o "desfazer" e dispositivos que ficaram sem rede.
+ */
+function cleanupFiles(app, days) {
+  const rows = arrayOf(new DynamicModel({ id: "" }));
+  const lim = new Date(Date.now() - days * 86400000).toISOString().replace("T", " ");
+  app.db().newQuery(
+    "SELECT f.id FROM files f WHERE f.created <= {:lim} AND NOT EXISTS " +
+    "(SELECT 1 FROM widgets w WHERE w.owner = f.owner AND instr(w.data, f.key) > 0)"
+  ).bind({ lim: lim }).all(rows);
+  let n = 0;
+  for (const r of rows) {
+    try { app.delete(app.findRecordById("files", r.id)); n++; } catch (_) {}
+  }
+  return n;
+}
+
+module.exports = { cleanupFiles, LIMITS, isStaff, canWrite, parseHeader, lint, audit, inCatalog, checkWidget, settings, requireActive, checkQuota, checkFile, usage };

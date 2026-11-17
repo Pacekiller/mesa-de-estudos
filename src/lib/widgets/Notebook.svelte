@@ -33,6 +33,6 @@
   {#if viewing && data.legacy}
     <div class="nb-old rich" aria-label="Versão anterior, somente leitura">{@html sanitize(data.legacy.html)}</div>
   {:else}
-    <RichText html={data.html} onchange={(h) => (data.html = h)} toolbar="full" placeholder="Comece a escrever…" label="Folha do caderno" cls="nb-rt" />
+    <RichText html={data.html} onchange={(h) => (data.html = h)} toolbar="full" images placeholder="Comece a escrever…" label="Folha do caderno" cls="nb-rt" />
   {/if}
 </div>

@@ -12,6 +12,10 @@ import type { WidgetRec } from './types';
  *   local          mesa usada sem conta
  *   cache:<conta>  cópia da mesa da conta, para abrir sem rede
  *
+ * Escopos de arquivos (imagens):
+ *   local          imagens da mesa sem conta
+ *   u:<conta>      imagens da conta: as que ainda vão subir e as cópias já baixadas
+ *
  * Preferências pequenas e marcadores que precisam ser lidos de forma síncrona (endereço do
  * servidor, detecção de travamento das extensões) continuam no localStorage.
  */
@@ -24,6 +28,40 @@ export interface LocalStore {
   delWidget(scope: string, id: string): Promise<void>;
   /** Substitui todos os widgets do escopo pela lista dada. */
   replaceWidgets(scope: string, list: WidgetRec[]): Promise<void>;
+  getFile(scope: string, key: string): Promise<FileRow | undefined>;
+  putFile(row: FileRow): Promise<void>;
+  delFile(scope: string, key: string): Promise<void>;
+  /** Arquivos do escopo, sem os bytes (para contas e listas). */
+  fileInfos(scope: string): Promise<FileInfo[]>;
+}
+
+/**
+ * Situação de uma imagem guardada no dispositivo:
+ *   local    mesa sem conta; fica só aqui
+ *   pending  conta: espera para subir ao servidor
+ *   sent     conta: já subiu; este dispositivo guarda o original
+ *   cached   conta: cópia baixada do servidor (versão de tela ou original)
+ */
+export type FileState = 'local' | 'pending' | 'sent' | 'cached';
+
+export interface FileInfo {
+  scope: string;
+  key: string;
+  mime: string;
+  size: number;
+  w: number;
+  h: number;
+  created: number;
+  state: FileState;
+  /** Para cópias baixadas: true quando é o original, e não a versão de tela. */
+  full?: boolean;
+  name?: string;
+  /** Última falha de envio (mensagem para a lista de pendências). */
+  error?: string;
+}
+
+export interface FileRow extends FileInfo {
+  blob: Blob;
 }
 
 interface KV {
@@ -39,11 +77,15 @@ interface Row {
 class MesaDB extends Dexie {
   kv!: Table<KV, string>;
   widgets!: Table<Row, [string, string]>;
+  files!: Table<FileRow, [string, string]>;
   constructor() {
     super('mesa-de-estudos');
     this.version(1).stores({ kv: 'key', widgets: '[scope+id], scope' });
+    this.version(2).stores({ kv: 'key', widgets: '[scope+id], scope', files: '[scope+key], scope' });
   }
 }
+
+const info = ({ blob: _b, ...rest }: FileRow): FileInfo => rest;
 
 class DexieStore implements LocalStore {
   constructor(private db: MesaDB) {}
@@ -70,6 +112,22 @@ class DexieStore implements LocalStore {
       await this.db.widgets.where('scope').equals(scope).delete();
       await this.db.widgets.bulkPut(list.map((rec) => ({ scope, id: rec.id, rec })));
     });
+  }
+  async getFile(scope: string, key: string) {
+    return this.db.files.get([scope, key]);
+  }
+  async putFile(row: FileRow) {
+    await this.db.files.put(row);
+  }
+  async delFile(scope: string, key: string) {
+    await this.db.files.delete([scope, key]);
+  }
+  async fileInfos(scope: string) {
+    const out: FileInfo[] = [];
+    await this.db.files.where('scope').equals(scope).each((r) => {
+      out.push(info(r));
+    });
+    return out;
   }
 }
 
@@ -101,6 +159,19 @@ class MemoryStore implements LocalStore {
   }
   async replaceWidgets(scope: string, list: WidgetRec[]) {
     this.rows.set(scope, new Map(list.map((w) => [w.id, w])));
+  }
+  private fs = new Map<string, FileRow>();
+  async getFile(scope: string, key: string) {
+    return this.fs.get(scope + '|' + key);
+  }
+  async putFile(row: FileRow) {
+    this.fs.set(row.scope + '|' + row.key, row);
+  }
+  async delFile(scope: string, key: string) {
+    this.fs.delete(scope + '|' + key);
+  }
+  async fileInfos(scope: string) {
+    return [...this.fs.values()].filter((r) => r.scope === scope).map(info);
   }
 }
 

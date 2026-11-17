@@ -174,7 +174,8 @@
       return;
     }
     const text = htmlToText(html, kind === 'rich' ? 'plain' : kind);
-    const ok = await writeClipboard(text, kind === 'rich' ? html : undefined);
+    // Imagens ficam no armazenamento da mesa e não vão para a área de transferência.
+    const ok = await writeClipboard(text, kind === 'rich' ? html.replace(/<img\b[^>]*>/g, '<p>[imagem]</p>') : undefined);
     const what = kind === 'whatsapp' ? 'no formato do WhatsApp' : kind === 'markdown' ? 'em Markdown' : 'com formatação';
     toast(ok ? `Conteúdo de “${widget.title}” copiado ${what}.` : 'Não foi possível usar a área de transferência.');
   }

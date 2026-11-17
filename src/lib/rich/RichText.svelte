@@ -3,6 +3,10 @@
   import type { Editor } from '@tiptap/core';
   import { hint } from '../core/shortcuts.svelte';
   import { sanitize } from './convert';
+  import { addImage, imageUrl } from '../core/files.svelte';
+  import { toast } from '../ui/dialogs.svelte';
+
+  const imgHost = { add: addImage, url: (k: string) => imageUrl(k), error: (m: string) => toast(m) };
 
   type Lib = typeof import('./editor');
 
@@ -13,15 +17,21 @@
     placeholder = '',
     label = 'Texto',
     autofocus = false,
+    images = false,
     cls = ''
   }: {
     html: string;
     onchange: (html: string) => void;
-    /** full: barra completa (Caderno); mini: formatação básica, aparece com o foco; none: só atalhos. */
-    toolbar?: 'full' | 'mini' | 'none';
+    /**
+     * full: barra completa (Caderno); mini: formatação básica e listas; text: só negrito,
+     * itálico, sublinhado e tachado (caixas de texto da Imagem); none: só atalhos.
+     */
+    toolbar?: 'full' | 'mini' | 'text' | 'none';
     placeholder?: string;
     label?: string;
     autofocus?: boolean;
+    /** Aceita imagens: colar, soltar e botão "Imagem" (guardadas à parte, ver files.svelte.ts). */
+    images?: boolean;
     cls?: string;
   } = $props();
 
@@ -52,6 +62,7 @@
         html: last,
         placeholder,
         label,
+        images: images ? imgHost : undefined,
         onChange: (h) => {
           last = h;
           pending = h;
@@ -93,6 +104,13 @@
   const size = $derived(tick >= 0 ? (ed?.getAttributes('textStyle').fontSize as string) || '' : '');
 
   const act = (id: string) => ed && lib && lib.run(ed, id);
+  let picker = $state<HTMLInputElement>();
+  function picked(ev: Event) {
+    const inp = ev.currentTarget as HTMLInputElement;
+    const list = [...(inp.files ?? [])];
+    inp.value = '';
+    if (ed && lib && list.length) void lib.insertImages(ed, imgHost, list);
+  }
   const keep = (ev: MouseEvent) => {
     if ((ev.target as HTMLElement).closest('button')) ev.preventDefault();
   };
@@ -106,6 +124,7 @@
       <button class="btn" type="button" title={hint('ed.italic')} aria-label="Itálico" aria-pressed={on('italic')} onclick={() => act('ed.italic')}><i>I</i></button>
       <button class="btn" type="button" title={hint('ed.underline')} aria-label="Sublinhado" aria-pressed={on('underline')} onclick={() => act('ed.underline')}><u>S</u></button>
       <button class="btn" type="button" title={hint('ed.strike')} aria-label="Tachado" aria-pressed={on('strike')} onclick={() => act('ed.strike')}><s>T</s></button>
+      {#if toolbar !== 'text'}
       <button class="btn" type="button" title={hint('ed.highlight')} aria-label="Marca-texto" aria-pressed={on('highlight')} onclick={() => act('ed.highlight')}><span class="rt-hl">M</span></button>
       <span class="sep"></span>
       <button class="btn" type="button" title={hint('ed.bullet')} aria-label="Lista com marcadores" aria-pressed={list === 'bullet'} onclick={() => act('ed.bullet')}>•</button>
@@ -115,6 +134,7 @@
         <button class="btn" type="button" title={hint('ed.alpha')} aria-label="Lista com letras" aria-pressed={list === 'alpha'} onclick={() => act('ed.alpha')}>a)</button>
       {/if}
       <button class="btn" type="button" title={hint('ed.task')} aria-label="Lista de checkbox" aria-pressed={list === 'task'} onclick={() => act('ed.task')}>☐</button>
+      {/if}
       {#if toolbar === 'full'}
         <span class="sep"></span>
         <button class="btn" type="button" title="Diminuir recuo (Shift+Tab)" aria-label="Diminuir recuo" onclick={() => act('outdent')}>⇤</button>
@@ -134,6 +154,11 @@
           <option value="25px">Título</option>
         </select>
         <button class="btn" type="button" title={hint('ed.clear')} onclick={() => act('ed.clear')}>Limpar</button>
+        {#if images}
+          <span class="sep"></span>
+          <button class="btn" type="button" title="Inserir imagem (também dá para colar ou arrastar)" onclick={() => picker?.click()}>Imagem</button>
+          <input bind:this={picker} type="file" accept="image/*" multiple hidden onchange={picked} />
+        {/if}
       {/if}
     </div>
   {/if}

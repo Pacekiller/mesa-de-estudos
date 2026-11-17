@@ -18,6 +18,8 @@
   import { ask } from './lib/ui/dialogs.svelte';
   import { adoptAccountLook, applyLook } from './lib/core/appearance.svelte';
   import { adoptAccountKeys } from './lib/core/shortcuts.svelte';
+  import { adoptLocalFiles, cleanupLocal, setFileScope } from './lib/core/files.svelte';
+  import StorageBar from './lib/desk/StorageBar.svelte';
 
   let scroller = $state<HTMLElement>();
   let dialog = $state<'' | 'backup' | 'users' | 'server'>('');
@@ -49,6 +51,8 @@
     void loadExts()
       .then(() => openDesk(mode, user))
       .then(() => {
+        // Imagens que nenhum widget cita há mais de 7 dias saem do dispositivo.
+        setTimeout(() => void cleanupLocal(), 5000);
         const note = recoverFromCrash();
         if (note) void ask('Widgets fechados por segurança', note, [['', 'Entendi', 'pri']]);
       });
@@ -62,6 +66,7 @@
     const local = new LocalBackend();
     const pb = client();
     const openLocal = async () => {
+      await setFileScope('local');
       const first = await LocalBackend.isFirstRun();
       await initDesk(local);
       if (first) {
@@ -82,9 +87,12 @@
       return;
     }
     sync = s;
+    await setFileScope('server', user.id);
     if (!got.offline && !got.rows.length && !got.dirty.length) {
       // Conta nova: adota a mesa que já existe neste dispositivo, ou começa pelos exemplos.
       const mine = (await LocalBackend.isFirstRun()) ? [] : (await local.load()).map((w) => ({ ...w, id: uid() }));
+      // As imagens vão antes dos widgets, para que já estejam no lugar quando eles abrirem.
+      if (mine.length) await adoptLocalFiles();
       await initDesk(remote, mine.length ? mine : seedWidgets());
       touchAll();
       if (mine.length) toast('A mesa deste dispositivo foi levada para a sua conta.');
@@ -118,6 +126,7 @@
   {/if}
   {#if desk.loaded}
     <Desk bind:scroller />
+    <StorageBar />
   {:else}
     <div class="boot">Abrindo a mesa…</div>
   {/if}

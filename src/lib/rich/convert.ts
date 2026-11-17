@@ -24,10 +24,11 @@ const ALLOWED: Record<string, string[]> = {
   br: [], strong: [], b: [], em: [], i: [], u: [], s: [], del: [], strike: [], mark: [],
   code: [], pre: [], blockquote: [], hr: [], span: ['style'],
   ul: ['data-marker', 'data-type'], ol: ['type', 'start', 'data-delim'],
-  li: ['data-type', 'data-checked'], label: [], input: ['type', 'checked'], div: []
+  li: ['data-type', 'data-checked'], label: [], input: ['type', 'checked'], div: [],
+  img: ['data-file', 'width', 'alt']
 };
 /** Removidos com o conteúdo. Os demais elementos desconhecidos só perdem a marcação. */
-const DROP = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'noscript', 'img', 'video', 'audio', 'link', 'meta', 'form', 'button', 'select', 'textarea', 'head', 'title']);
+const DROP = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'noscript', 'video', 'audio', 'link', 'meta', 'form', 'button', 'select', 'textarea', 'head', 'title']);
 const STYLE_OK = new Set(['font-family', 'font-size', 'color', 'background-color']);
 
 function cleanStyle(v: string): string {
@@ -43,6 +44,11 @@ function cleanNode(el: Element) {
   for (const child of [...el.children]) {
     const tag = child.tagName.toLowerCase();
     if (DROP.has(tag)) {
+      child.remove();
+      continue;
+    }
+    // Só imagens da própria mesa (pela chave); nunca endereços de fora.
+    if (tag === 'img' && !/^[a-z0-9]{6,40}$/.test(child.getAttribute('data-file') || '')) {
       child.remove();
       continue;
     }
@@ -102,6 +108,7 @@ function inline(node: Node, out: Out): string {
   const el = node as Element;
   const tag = el.tagName.toLowerCase();
   if (tag === 'br') return '\n';
+  if (tag === 'img') return '[imagem]';
   if (tag === 'input' || tag === 'label') return '';
   const inner = [...el.childNodes].map((c) => inline(c, out)).join('');
   if (out === 'plain') return inner;
@@ -162,6 +169,8 @@ function block(el: Element, ctx: Ctx): string[] {
     }
     case 'hr':
       return [pad + (out === 'plain' ? '———' : '---')];
+    case 'img':
+      return [pad + '[imagem]'];
     case 'ul':
     case 'ol':
       return list(el, ctx);
@@ -171,7 +180,7 @@ function block(el: Element, ctx: Ctx): string[] {
 }
 
 function isBlock(el: Element) {
-  return /^(p|div|h[1-6]|ul|ol|pre|blockquote|hr)$/i.test(el.tagName);
+  return /^(p|div|h[1-6]|ul|ol|pre|blockquote|hr|img)$/i.test(el.tagName);
 }
 
 function list(el: Element, ctx: Ctx): string[] {

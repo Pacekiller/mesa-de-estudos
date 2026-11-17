@@ -18,3 +18,14 @@ export const FILLS = ['#FFE873', '#FFB8C9', '#AEDBFF', '#BDEBB0', '#FFCF99', '#D
 export const STROKES = ['ink', '#D64545', '#2B6FD6', '#1F9D62', '#D98A14', '#8A4FD6'];
 
 export const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+/** Entrega um arquivo para download (no app instalado, vai para a pasta de downloads). */
+export function saveBlob(blob: Blob, name: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+}

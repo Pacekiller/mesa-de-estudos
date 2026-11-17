@@ -11,6 +11,7 @@ import Srs from './Srs.svelte';
 import Cornell from './Cornell.svelte';
 import Calendar from './Calendar.svelte';
 import Kanban from './Kanban.svelte';
+import ImageWidget from './image/ImageWidget.svelte';
 import { esc, legacyToHtml, plainToHtml } from '../rich/convert';
 
 const DAY = 86_400_000;
@@ -165,4 +166,11 @@ registerWidget({
     d.cols
       .map((c: { name: string; cards: { text: string }[] }) => `<p><strong>${esc(c.name)}</strong></p>${ul(c.cards.map((k) => k.text))}`)
       .join('')
+});
+registerWidget({
+  type: 'image', group: 'escrita', name: 'Imagem', icon: 'image',
+  size: { w: 600, h: 460 }, min: { w: 340, h: 280 },
+  create: () => ({ file: null, iw: 0, ih: 0, strokes: [], texts: [] }),
+  component: ImageWidget,
+  toHtml: (d) => (d.file ? '<p>[imagem]</p>' : '') + d.texts.map((t: { html: string }) => t.html).join('')
 });

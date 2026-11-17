@@ -70,8 +70,38 @@ O painel do PocketBase fica em `http://127.0.0.1:8090/_/` (crie o superusuário 
 
 ```bash
 npm run check          # tipos (svelte-check + tsc)
-npm run test:server    # 99 conferências das regras de acesso, num banco temporário
+npm run test:server    # 126 conferências das regras de acesso, num banco temporário
 ```
+
+## Etapa 4, fase 3: imagens
+
+- **Imagens guardadas à parte.** O widget guarda só a chave da imagem. Sem conta, os bytes
+  ficam no IndexedDB do dispositivo; com conta, sobem para a coleção `files` do servidor
+  (arquivo protegido: só a dona baixa, com token de curta duração) e entram na cota de dados
+  da conta. Imagens com o lado maior acima de 3200 px são reduzidas antes de guardar; o
+  limite por arquivo é 15 MB.
+- **Sem rede.** Imagem colada sem conexão fica na fila do dispositivo e sobe sozinha quando a
+  rede volta. Outro dispositivo baixa a versão de tela (até 1600 px de largura) e guarda uma
+  cópia para abrir sem rede; exportar usa sempre o original.
+- **Barra no rodapé.** Mostra o espaço usado (na conta, com o limite) e o progresso do envio;
+  um clique abre o detalhe e a lista do que falta subir, com o motivo de cada recusa e
+  "Tentar de novo".
+- **Imagens no Caderno.** Colar, arrastar ou o botão "Imagem"; um puxador no canto muda a
+  largura. "Copiar como" marca a posição com `[imagem]`.
+- **Widget Imagem.** Imagem por baixo e uma camada de anotações por cima, guardada em JSON
+  no widget (cada traço e caixa de texto pode ser apagado ou desfeito depois):
+  - lápis fino; marca-texto largo, de ponta reta, que não escurece onde se sobrepõe; caneta
+    com ponta redonda, chanfrada, quadrada ou pincel, com espessura pela pressão da caneta
+    digital ou, no mouse, pela velocidade;
+  - caixas de texto com negrito, itálico, sublinhado, tachado, fonte e tamanho;
+  - cinco cores sugeridas, HEX, paleta do sistema e as últimas cores usadas;
+  - borracha (apaga o traço inteiro), desfazer e refazer (Ctrl+Z, Ctrl+Y), zoom (Ctrl+roda,
+    botões, "Ajustar") e mover (ferramenta Mover, botão do meio ou espaço + arrastar);
+  - exportar em PNG (tamanho original) e PDF (a imagem com os traços, e o texto das caixas
+    como texto de verdade, que se seleciona e se busca).
+- **Limpeza.** Imagens que nenhum widget cita há mais de 7 dias são apagadas: no servidor,
+  todo dia às 04:10 (o Administrador também pode rodar `POST /api/mesa/files/cleanup`); no
+  dispositivo, ao abrir a mesa.
 
 ## Etapa 4, fase 2: editor rico
 
@@ -187,6 +217,7 @@ src/
     backend.ts             LocalBackend (dispositivo) e PocketBackend (servidor)
     session.svelte.ts      servidor, login, papel da conta, opções e convites
     shortcuts.svelte.ts    atalhos de teclado personalizáveis
+    files.svelte.ts        imagens: guardar, fila de envio, baixar, limpeza
     sync.ts                pendências sem rede, cópia local e atualização ao vivo
     seed.ts                widgets de exemplo da primeira abertura
   lib/desk/                barra, superfície, moldura dos widgets e tela de atalhos
@@ -195,6 +226,7 @@ src/
     RichText.svelte        campo de texto rico usado pelos widgets
     convert.ts             limpeza de HTML, WhatsApp/Markdown nos dois sentidos, editor antigo
   lib/widgets/             um componente por tipo + index.ts com os registros
+    image/                 widget Imagem: traços (ink.ts), exportação PNG/PDF (export.ts)
   lib/auth/                login e diálogos (backup, usuários, servidor)
   lib/ext/
     sandbox.ts             documento do iframe isolado, verificação e teste de carga
@@ -203,11 +235,12 @@ src/
     ExtWidget.svelte       widget que hospeda uma extensão
     ExtManager.svelte      tela Extensões (minhas, catálogo, avaliação, auditoria)
 server/
-  pb_migrations/           papéis, widgets, extensões, instalações e auditoria
+  pb_migrations/           papéis, widgets, extensões, instalações, auditoria e imagens
   pb_hooks/
     papeis.pb.js           cadastro: primeira conta Administrador, convites, cadastro fechado
     admin.pb.js            configuração pública e geração de convites
     extensoes.pb.js        rotas /api/mesa/ext e limites dos widgets de extensão
+    arquivos.pb.js         imagens: tamanho real e cota no envio, uso da conta, limpeza diária
     mesa.js                funções compartilhadas pelos hooks
 kit-extensao/              projeto modelo para escrever uma extensão em Svelte
 src-tauri/                 casca do app instalável
@@ -258,6 +291,14 @@ conta só lê e altera os próprios widgets.
   dispositivo quando perde o foco (se não houver nada local por gravar).
 - Um app da fase 1 ainda aberto em outro computador não entende as notas e os cards
   convertidos para texto rico: atualize todos os dispositivos juntos.
+- O backup (JSON) leva os widgets, não as imagens: elas continuam na conta ou no
+  dispositivo. A importação com imagens fica para a fase 5.
+- As cópias de imagens baixadas de outro dispositivo não têm limite de espaço no
+  dispositivo; só saem quando nenhum widget as cita.
+- O PDF do widget Imagem usa as fontes padrão do PDF (Helvetica, Times, Courier) no lugar
+  das do app; embutir as fontes entra com a exportação em PDF da fase 5.
+- No app instalado, exportar PNG e PDF usa o mesmo download do backup; confira no primeiro
+  `npm run tauri dev`.
 - Colar converte só para os editores ricos; campos de texto simples (Tarefas, Kanban,
   Cornell, Mapa mental) recebem o texto como veio.
 - O identificador do app (`io.github.pacekiller.mesa-de-estudos`) é provisório.

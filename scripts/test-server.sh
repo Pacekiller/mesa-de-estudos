@@ -161,5 +161,56 @@ expect "cada um grava as próprias preferências" "$(code -X PATCH "$U/$CI" -H "
 expect "preferências voltam gravadas" "$(field 'd["prefs"]["appearance"]["bg"]')" "#223344"
 expect "ninguém grava as preferências de outra conta" "$(code -X PATCH "$U/$CI" -H "Authorization: $TB" -d '{"prefs":{}}')" 404
 
+# ------------------------------ etapa 4, fase 3: imagens ------------------------------
+F="$B/collections/files/records"
+python3 - "$TMP" <<'PY'
+import zlib, struct, sys, os
+def png(w, h, noise=False):
+    row = lambda: os.urandom(w * 3) if noise else b'\x20\x60\xa0' * w
+    raw = b''.join(b'\x00' + row() for _ in range(h))
+    c = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    return b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + c(b'IDAT', zlib.compress(raw)) + c(b'IEND', b'')
+open(sys.argv[1] + '/a.png', 'wb').write(png(40, 30))
+open(sys.argv[1] + '/grande.png', 'wb').write(png(640, 640, True))
+open(sys.argv[1] + '/nota.txt', 'w').write('não sou imagem')
+PY
+up() { # token, dono, chave, arquivo
+  curl -sS -o "$TMP/out" -w '%{http_code}' -H "Authorization: $1" -F "owner=$2" -F "key=$3" -F "size=1" -F "file=@$4" "$F"
+}
+expect "dona envia uma imagem" "$(up "$TC" "$CI" imgcaio0001 "$TMP/a.png")" 200
+FID="$(field 'd["id"]')"; FNAME="$(field 'd["file"]')"
+expect "o tamanho vem do arquivo, não do declarado" "$(field 'd["size"]')" "$(wc -c < "$TMP/a.png" | tr -d ' ')"
+expect "o tipo vem do arquivo" "$(field 'd["mime"]')" image/png
+expect "mesma chave de imagem na conta é recusada" "$(up "$TC" "$CI" imgcaio0001 "$TMP/a.png")" 400
+expect "arquivo que não é imagem é recusado" "$(up "$TC" "$CI" imgcaio0002 "$TMP/nota.txt")" 400
+expect "não envia imagem em nome de outra conta" "$(up "$TC" "$A" imgcaio0003 "$TMP/a.png")" 400
+expect "outra conta não vê a imagem" "$(code "$F/$FID" -H "Authorization: $TA")" 404
+code "$F" -H "Authorization: $TA" >/dev/null
+expect "outra conta não a vê na lista" "$(field 'd["totalItems"]')" 0
+expect "imagem não pode ser alterada" "$(code -X PATCH "$F/$FID" -H "Authorization: $TC" -d '{"key":"outra00001"}')" 403
+FURL="$B/files/files/$FID/$FNAME"
+expect "sem token o arquivo protegido não sai" "$(curl -sS -o /dev/null -w '%{http_code}' "$FURL")" 404
+code -X POST "$B/files/token" -H "Authorization: $TC" >/dev/null; FT="$(field 'd["token"]')"
+expect "com o token da dona o arquivo sai" "$(curl -sS -o /dev/null -w '%{http_code}' "$FURL?token=$FT")" 200
+expect "a versão de tela também sai" "$(curl -sS -o /dev/null -w '%{http_code}' "$FURL?token=$FT&thumb=1600x0")" 200
+code -X POST "$B/files/token" -H "Authorization: $TA" >/dev/null; FTA="$(field 'd["token"]')"
+expect "com o token de outra conta não sai" "$(curl -sS -o /dev/null -w '%{http_code}' "$FURL?token=$FTA")" 404
+code "$B/mesa/usage" -H "Authorization: $TC" >/dev/null
+expect "o uso conta os bytes das imagens" "$(field 'd["files"]')" "$(wc -c < "$TMP/a.png" | tr -d ' ')"
+expect "admin torna a usuária leitora" "$(code -X PATCH "$U/$BI" -H "Authorization: $TA" -d '{"role":"reader"}')" 200
+expect "leitora não envia imagem" "$(up "$TB" "$BI" imgbia00001 "$TMP/a.png")" 400
+expect "admin devolve o papel" "$(code -X PATCH "$U/$BI" -H "Authorization: $TA" -d '{"role":"user"}')" 200
+expect "admin reduz a cota para 1 MB" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"maxDataMB":1}')" 200
+expect "imagem acima da cota é recusada" "$(up "$TC" "$CI" imgcaio0004 "$TMP/grande.png")" 400
+expect "admin devolve a cota de dados" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"maxDataMB":50}')" 200
+expect "segunda imagem, que nenhum widget cita" "$(up "$TC" "$CI" imgsolta001 "$TMP/a.png")" 200
+FSOLTA="$(field 'd["id"]')"
+expect "widget que cita a primeira imagem" "$(code -X POST "$R" -H "Authorization: $TC" -d "{\"key\":\"comimagem01\",\"owner\":\"$CI\",\"type\":\"image\",\"title\":\"i\",\"x\":0,\"y\":0,\"w\":1,\"h\":1,\"z\":1,\"closed\":false,\"data\":{\"file\":\"imgcaio0001\"},\"clientUpdated\":1}")" 200
+expect "usuária não roda a limpeza" "$(code -X POST "$B/mesa/files/cleanup" -H "Authorization: $TC" -d '{"days":0}')" 403
+expect "admin roda a limpeza" "$(code -X POST "$B/mesa/files/cleanup" -H "Authorization: $TA" -d '{"days":0}')" 200
+expect "a limpeza apaga só a imagem sem uso" "$(field 'd["removed"]')" 1
+expect "a imagem citada continua" "$(code "$F/$FID" -H "Authorization: $TC")" 200
+expect "a imagem sem uso foi apagada" "$(code "$F/$FSOLTA" -H "Authorization: $TC")" 404
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

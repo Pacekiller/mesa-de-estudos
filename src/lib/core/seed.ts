@@ -8,7 +8,7 @@ export function seedWidgets(): WidgetRec[] {
   const mk = (type: string, title: string, x: number, y: number, w: number, h: number, data: any): WidgetRec => ({
     id: uid(), type, title, x, y, w, h, z: ++z, closed: false, kept: false, data, updatedAt: Date.now()
   });
-  return [
+  const list = [
     mk('sticky', 'Nota (exemplo)', 24, 24, 216, 204, {
       text: 'Revisar cap. 3 antes de sexta.\n\nEstas notas podem ficar umas sobre as outras.', color: FILLS[0]
     }),
@@ -32,7 +32,14 @@ export function seedWidgets(): WidgetRec[] {
       ]
     }),
     mk('notebook', 'Caderno (exemplo)', 24, 348, 552, 396, {
-      html: '<div><span style="font-size:25px"><b>Resumo da aula</b></span></div><div>Selecione um trecho e use a barra acima para <b>negrito</b>, <i>itálico</i>, <u>sublinhado</u>, <s>tachado</s> e <span style="background-color:rgba(255,214,51,.55)">marca-texto</span>.</div><ul><li>Lista com marcadores</li><li>Ou numerada, pelo botão ao lado</li></ul><div><font face="Caveat"><span style="font-size:21px">Também dá para trocar o tipo e o tamanho da fonte.</span></font></div>'
+      v: 2,
+      html:
+        '<p><span style="font-size: 25px"><strong>Resumo da aula</strong></span></p>' +
+        '<p>Selecione um trecho e use a barra acima para <strong>negrito</strong>, <em>itálico</em>, <u>sublinhado</u>, <s>tachado</s> e <mark>marca-texto</mark>.</p>' +
+        '<ul><li><p>Digite "- ", "1. ", "a) " ou "[ ] " no início da linha para criar listas</p></li>' +
+        '<li><p>Tab desce um nível; Shift+Tab sobe</p></li></ul>' +
+        '<p>Cole ou arraste imagens direto na folha.</p>' +
+        '<p><span style="font-family: Caveat"><span style="font-size: 21px">Também dá para trocar o tipo e o tamanho da fonte.</span></span></p>'
     }),
     mk('mindmap', 'Mapa mental (exemplo)', 600, 432, 624, 420, {
       pan: { x: 0, y: 0 }, zoom: 1,
@@ -53,4 +60,13 @@ export function seedWidgets(): WidgetRec[] {
       ]
     })
   ];
+  // Os exemplos já nascem no formato atual de cada tipo (sem cópia de "versão anterior").
+  for (const w of list) {
+    const next = getDef(w.type)?.migrate?.(w.data);
+    if (next) {
+      delete next.legacy;
+      w.data = next;
+    }
+  }
+  return list;
 }

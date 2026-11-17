@@ -2,7 +2,7 @@
  * Editor rico da mesa (TipTap). Este módulo é carregado sob demanda, na primeira vez
  * que um widget com texto rico aparece, para não pesar na abertura do app.
  */
-import { Editor, Extension, wrappingInputRule } from '@tiptap/core';
+import { Editor, Extension, Node, mergeAttributes, wrappingInputRule } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
@@ -111,6 +111,138 @@ function tab(editor: Editor, dir: 1 | -1): boolean {
   return true;
 }
 
+/* ------------------------------------------------------------------ imagens */
+
+/** O que o editor precisa para lidar com imagens (fornecido pela mesa). */
+export interface ImageHost {
+  add(file: Blob, name?: string): Promise<{ key: string; w: number; h: number }>;
+  url(key: string): Promise<string | null>;
+  error(msg: string): void;
+}
+
+/**
+ * Imagem em bloco. O HTML guarda só a chave (data-file) e a largura; o endereço real
+ * (blob:) é posto pela vista do nó, a partir do armazenamento de imagens.
+ */
+function imageNode(host: ImageHost) {
+  return Node.create({
+    name: 'mesaImage',
+    group: 'block',
+    atom: true,
+    draggable: true,
+    selectable: true,
+    addAttributes() {
+      return {
+        file: { default: null, parseHTML: (el: HTMLElement) => el.getAttribute('data-file'), renderHTML: (a: { file: string }) => ({ 'data-file': a.file }) },
+        width: {
+          default: null,
+          parseHTML: (el: HTMLElement) => parseInt(el.getAttribute('width') || '') || null,
+          renderHTML: (a: { width: number | null }) => (a.width ? { width: String(a.width) } : {})
+        },
+        alt: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('alt') || '', renderHTML: (a: { alt: string }) => (a.alt ? { alt: a.alt } : {}) }
+      };
+    },
+    parseHTML: () => [{ tag: 'img[data-file]' }],
+    renderHTML: ({ HTMLAttributes }) => ['img', mergeAttributes({ class: 'mesa-img' }, HTMLAttributes)],
+    addNodeView() {
+      return ({ node, getPos, editor }) => {
+        let cur = node;
+        const dom = document.createElement('div');
+        dom.className = 'mesa-img-wrap';
+        dom.contentEditable = 'false';
+        const img = document.createElement('img');
+        img.alt = cur.attrs.alt || 'Imagem';
+        img.draggable = false;
+        const handle = document.createElement('span');
+        handle.className = 'mesa-img-size';
+        handle.title = 'Arraste para mudar o tamanho';
+        dom.append(img, handle);
+        let retry: ReturnType<typeof setTimeout> | undefined;
+        const show = (wait = 10_000) => {
+          clearTimeout(retry);
+          img.style.width = cur.attrs.width ? `${cur.attrs.width}px` : '';
+          dom.classList.add('loading');
+          const file = cur.attrs.file;
+          void host.url(file).then((u) => {
+            if (file !== cur.attrs.file) return;
+            dom.classList.remove('loading');
+            if (u) {
+              img.src = u;
+              dom.classList.remove('missing');
+              dom.title = '';
+            } else {
+              dom.classList.add('missing');
+              dom.title = 'Imagem ainda não disponível: pode estar esperando subir de outro dispositivo.';
+              // Tenta de novo de tempos em tempos, enquanto a imagem estiver na folha.
+              retry = setTimeout(() => dom.isConnected && show(Math.min(wait * 2, 120_000)), wait);
+            }
+          });
+        };
+        show();
+        // O puxador não inicia o arrastar da imagem (que move o bloco no texto).
+        handle.addEventListener('mousedown', (ev) => ev.preventDefault());
+        handle.addEventListener('dragstart', (ev) => ev.preventDefault());
+        handle.addEventListener('pointerdown', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const sx = ev.clientX;
+          const sw = img.getBoundingClientRect().width;
+          const max = (editor.view.dom as HTMLElement).clientWidth - 40;
+          handle.setPointerCapture(ev.pointerId);
+          let w = sw;
+          const mv = (e: PointerEvent) => {
+            w = Math.round(Math.max(48, Math.min(max, sw + e.clientX - sx)));
+            img.style.width = `${w}px`;
+          };
+          const up = () => {
+            handle.removeEventListener('pointermove', mv);
+            handle.removeEventListener('pointerup', up);
+            const pos = typeof getPos === 'function' ? getPos() : null;
+            if (pos != null) editor.view.dispatch(editor.view.state.tr.setNodeMarkup(pos, undefined, { ...cur.attrs, width: w }));
+          };
+          handle.addEventListener('pointermove', mv);
+          handle.addEventListener('pointerup', up);
+        });
+        return {
+          dom,
+          update(n) {
+            if (n.type !== cur.type) return false;
+            const changed = n.attrs.file !== cur.attrs.file;
+            cur = n;
+            if (changed) show();
+            else img.style.width = cur.attrs.width ? `${cur.attrs.width}px` : '';
+            return true;
+          },
+          stopEvent: (ev: Event) => ev.target === handle,
+          destroy: () => clearTimeout(retry),
+          selectNode: () => dom.classList.add('sel'),
+          deselectNode: () => dom.classList.remove('sel'),
+          ignoreMutation: () => true
+        };
+      };
+    }
+  });
+}
+
+/** Guarda as imagens recebidas e as insere onde está o cursor (ou onde foram soltas). */
+export async function insertImages(editor: Editor, host: ImageHost, list: File[], at?: number) {
+  for (const f of list) {
+    try {
+      const { key, w } = await host.add(f, f.name);
+      const max = Math.max(120, (editor.view.dom as HTMLElement).clientWidth - 90);
+      const node = { type: 'mesaImage', attrs: { file: key, width: Math.min(w, max, 480) } };
+      if (at != null) {
+        editor.chain().focus().insertContentAt(at, node).run();
+        at = undefined;
+      } else editor.chain().focus().insertContent(node).run();
+    } catch (e) {
+      host.error(e instanceof Error ? e.message : 'Não foi possível guardar a imagem.');
+    }
+  }
+}
+
+const imagesOf = (dt: DataTransfer | null) => [...(dt?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+
 /* ------------------------------------------------------------------ comandos */
 
 export type ListKind = 'bullet' | 'dash' | 'ordered' | 'alpha' | 'task';
@@ -170,7 +302,7 @@ export const setSize = (editor: Editor, px: string) =>
 
 /* -------------------------------------------- teclado personalizável e colar */
 
-function keysAndPaste(getEditor: () => Editor) {
+function keysAndPaste(getEditor: () => Editor, images?: ImageHost) {
   let plainNext = false;
   return Extension.create({
     name: 'mesaKeys',
@@ -210,7 +342,21 @@ function keysAndPaste(getEditor: () => Editor) {
               }
               return false;
             },
+            handleDrop: (view, ev) => {
+              const imgs = images ? imagesOf((ev as DragEvent).dataTransfer) : [];
+              if (!imgs.length) return false;
+              ev.preventDefault();
+              const at = view.posAtCoords({ left: (ev as DragEvent).clientX, top: (ev as DragEvent).clientY })?.pos;
+              void insertImages(getEditor(), images!, imgs, at);
+              return true;
+            },
             handlePaste: (_view, ev) => {
+              const imgs = images ? imagesOf(ev.clipboardData) : [];
+              if (imgs.length) {
+                ev.preventDefault();
+                void insertImages(getEditor(), images!, imgs);
+                return true;
+              }
               const plain = plainNext;
               plainNext = false;
               if (plain) return false;
@@ -239,6 +385,8 @@ export interface RichOptions {
   onChange(html: string): void;
   onTransaction?(): void;
   onBlur?(): void;
+  /** Aceita imagens (colar, soltar, botão). */
+  images?: ImageHost;
 }
 
 export function createRich(o: RichOptions): Editor {
@@ -268,7 +416,8 @@ export function createRich(o: RichOptions): Editor {
       FontSize,
       Indent,
       Placeholder.configure({ placeholder: o.placeholder ?? '' }),
-      keysAndPaste(() => editor)
+      keysAndPaste(() => editor, o.images),
+      ...(o.images ? [imageNode(o.images)] : [])
     ],
     editorProps: {
       attributes: {
