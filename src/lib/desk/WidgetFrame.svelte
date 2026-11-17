@@ -2,7 +2,8 @@
   import { untrack } from 'svelte';
   import type { WidgetRec } from '../core/types';
   import { getDef } from '../core/registry.svelte';
-  import { bringToFront, closeAndSave, duplicateWidget, isRemoteEcho, isUntouched, removeWidget, restoreWidget, sendToBack, touch } from '../core/desk.svelte';
+  import { awayFromOrigin, bringToFront, closeAndSave, deskOf, duplicateWidget, hideHere, isRemoteEcho, isUntouched, placeOf, removeWidget, restoreWidget, sendToBack, setPermanent, setPlace, touch } from '../core/desk.svelte';
+  import { deskName } from '../core/desks.svelte';
   import { snap } from '../core/util';
   import { ask, toast } from '../ui/dialogs.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -11,6 +12,9 @@
   let { widget }: { widget: WidgetRec } = $props();
   const def = $derived(getDef(widget.type));
   const min = $derived(def?.min ?? { w: 180, h: 120 });
+  /** Posição nesta mesa (um permanente fora da origem tem o ajuste próprio de cada mesa). */
+  const p = $derived(placeOf(widget));
+  const away = $derived(awayFromOrigin(widget));
 
   let dragging = $state(false);
   let renaming = $state(false);
@@ -38,7 +42,7 @@
     const handle = ev.currentTarget as HTMLElement;
     const sx = ev.clientX;
     const sy = ev.clientY;
-    const o = { x: widget.x, y: widget.y, w: widget.w, h: widget.h };
+    const o = { x: p.x, y: p.y, w: p.w, h: p.h };
     let moved = false;
     try {
       handle.setPointerCapture(ev.pointerId);
@@ -62,17 +66,15 @@
   const moveBy: Move = (o, dx, dy) => {
     const x = Math.max(0, snap(o.x + dx));
     const y = Math.max(0, snap(o.y + dy));
-    if (x === widget.x && y === widget.y) return false;
-    widget.x = x;
-    widget.y = y;
+    if (x === p.x && y === p.y) return false;
+    setPlace(widget, { x, y });
     return true;
   };
   const resizeBy: Move = (o, dx, dy) => {
     const w = Math.max(min.w, snap(o.w + dx));
     const h = Math.max(min.h, snap(o.h + dy));
-    if (w === widget.w && h === widget.h) return false;
-    widget.w = w;
-    widget.h = h;
+    if (w === p.w && h === p.h) return false;
+    setPlace(widget, { w, h });
     return true;
   };
 
@@ -100,6 +102,11 @@
    */
   async function close() {
     const kind = def?.name ?? widget.type;
+    if (away) {
+      hideHere(widget.id);
+      toast(`“${widget.title}” oculto nesta mesa. Ele continua nas outras; reabra pelo menu “+”, em ${kind}.`);
+      return;
+    }
     if (widget.kept) {
       closeAndSave(widget.id);
       toast(`“${widget.title}” guardado. Reabra pelo menu “+”, em ${kind}.`);
@@ -125,6 +132,23 @@
   }
 
   const badge = $derived(def?.badge?.(widget.data) ?? null);
+
+  function togglePermanent() {
+    if (away) {
+      toast(`“${widget.title}” é permanente da mesa “${deskName(deskOf(widget))}”. Para mudar isso, abra aquela mesa.`);
+      return;
+    }
+    const on = !widget.permanent;
+    setPermanent(widget.id, on);
+    toast(on ? `“${widget.title}” agora aparece em todas as mesas.` : `“${widget.title}” voltou a ficar só nesta mesa.`);
+  }
+  const pinTitle = $derived(
+    away
+      ? `Permanente, da mesa “${deskName(deskOf(widget))}”`
+      : widget.permanent
+        ? 'Permanente: aparece em todas as mesas (clique para deixar só nesta)'
+        : 'Tornar permanente (aparece em todas as mesas)'
+  );
 
   /* ---- copiar o conteúdo como WhatsApp, Markdown ou com formatação ---- */
   let copyOpen = $state(false);
@@ -190,6 +214,7 @@
       return;
     }
     if (ev.key !== 'PageUp' && ev.key !== 'PageDown') return;
+    if (ev.ctrlKey || ev.altKey || ev.metaKey) return; // atalhos da mesa (trocar de mesa)
     ev.preventDefault();
     const dir = ev.key === 'PageDown' ? 1 : -1;
     const root = ev.currentTarget as HTMLElement;
@@ -211,8 +236,9 @@
 <section
   class="w w-{widget.type}"
   class:dragging
+  class:perm={widget.permanent}
   data-id={widget.id}
-  style="left:{widget.x}px;top:{widget.y}px;width:{widget.w}px;height:{widget.h}px;z-index:{widget.z || 1};{def?.frameStyle?.(widget.data) ?? ''}"
+  style="left:{p.x}px;top:{p.y}px;width:{p.w}px;height:{p.h}px;z-index:{p.z || 1};{def?.frameStyle?.(widget.data) ?? ''}"
   onpointerdowncapture={() => bringToFront(widget.id)}
   onkeydown={pageKeys}
   role="group"
@@ -236,6 +262,7 @@
     {#if def?.toHtml}
       <button class="hb" type="button" aria-label="Copiar conteúdo" title="Copiar como WhatsApp ou Markdown" aria-haspopup="menu" aria-expanded={copyOpen} onclick={() => (copyOpen = !copyOpen)}><Icon name="copy" /></button>
     {/if}
+    <button class="hb pin" class:on={widget.permanent} type="button" aria-label={widget.permanent ? 'Permanente' : 'Tornar permanente'} aria-pressed={widget.permanent} title={pinTitle} onclick={togglePermanent}><Icon name="pin" /></button>
     <button class="hb" type="button" aria-label="Enviar para trás" title="Enviar para trás" onclick={() => sendToBack(widget.id)}><Icon name="back" /></button>
     <button class="hb" type="button" aria-label="Duplicar" title="Duplicar" onclick={() => duplicateWidget(widget.id)}><Icon name="dup" /></button>
     <button class="hb" type="button" aria-label="Fechar" title="Fechar" onclick={close}><Icon name="x" /></button>

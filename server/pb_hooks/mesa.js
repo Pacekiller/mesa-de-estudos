@@ -10,6 +10,7 @@ const LIMITS = {
   dataLimited: 16000,  // dados por widget enquanto a extensão não foi aprovada
   dataFull: 200000,    // dados por widget de extensão aprovada
   openLimited: 2,      // widgets abertos enquanto a extensão não foi aprovada
+  desks: 50,           // mesas por conta
 };
 
 function isStaff(auth) {

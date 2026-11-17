@@ -1,12 +1,14 @@
 import type { WidgetRec } from './types';
 import { getDef } from './registry.svelte';
 import { FILLS, uid } from './util';
+import { MAIN_DESK } from './types';
 
 /** Widgets de exemplo da primeira abertura. Todos marcados como exemplo no título. */
 export function seedWidgets(): WidgetRec[] {
   let z = 0;
   const mk = (type: string, title: string, x: number, y: number, w: number, h: number, data: any): WidgetRec => ({
-    id: uid(), type, title, x, y, w, h, z: ++z, closed: false, kept: false, data, updatedAt: Date.now()
+    id: uid(), type, title, x, y, w, h, z: ++z, closed: false, kept: false, data, updatedAt: Date.now(),
+    desk: MAIN_DESK, permanent: false, hiddenIn: [], places: {}
   });
   const list = [
     mk('sticky', 'Nota (exemplo)', 24, 24, 216, 204, {

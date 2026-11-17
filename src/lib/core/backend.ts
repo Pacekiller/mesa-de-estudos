@@ -1,11 +1,25 @@
 import type PocketBase from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
-import type { Backend, WidgetRec } from './types';
+import { MAIN_DESK, type Backend, type Place, type WidgetRec } from './types';
 import { localStore } from './localstore';
 
 /** Completa campos que registros antigos não têm. */
 export function normalize(w: WidgetRec): WidgetRec {
-  return { ...w, closed: !!w.closed, kept: w.kept ?? !!w.closed };
+  const places: Record<string, Place> = {};
+  if (w.places && typeof w.places === 'object' && !Array.isArray(w.places)) {
+    for (const [k, p] of Object.entries(w.places)) {
+      if (p && typeof p === 'object') places[k] = { x: +p.x || 0, y: +p.y || 0, w: +p.w || 300, h: +p.h || 240, z: +p.z || 1 };
+    }
+  }
+  return {
+    ...w,
+    closed: !!w.closed,
+    kept: w.kept ?? !!w.closed,
+    desk: typeof w.desk === 'string' && w.desk ? w.desk : MAIN_DESK,
+    permanent: !!w.permanent,
+    hiddenIn: Array.isArray(w.hiddenIn) ? w.hiddenIn.filter((k) => typeof k === 'string') : [],
+    places
+  };
 }
 
 /** Guarda a mesa no próprio dispositivo (navegador ou app instalado). */
@@ -52,7 +66,11 @@ export function toRec(r: any): WidgetRec {
     closed: !!r.closed,
     kept: r.kept,
     data: r.data ?? {},
-    updatedAt: r.clientUpdated || 0
+    updatedAt: r.clientUpdated || 0,
+    desk: r.desk,
+    permanent: !!r.permanent,
+    hiddenIn: r.hiddenIn,
+    places: r.places
   });
 }
 
@@ -109,7 +127,11 @@ export class PocketBackend implements Backend {
       closed: w.closed,
       kept: w.kept,
       data: w.data,
-      clientUpdated: w.updatedAt
+      clientUpdated: w.updatedAt,
+      desk: w.desk,
+      permanent: w.permanent,
+      hiddenIn: w.hiddenIn,
+      places: w.places
     };
     const col = this.pb.collection('widgets');
     const { key: _key, owner: _owner, ...changes } = body;

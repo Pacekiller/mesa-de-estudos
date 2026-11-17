@@ -18,6 +18,9 @@
     trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M6.8 7v4M9.2 7v4"/>',
     image: '<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><circle cx="5.8" cy="6" r="1.2"/><path d="m2.5 12 3.8-3.6 2.4 2.2 2-1.8 2.8 2.7"/>',
     copy: '<rect x="5.5" y="2" width="8.5" height="10" rx="1.5"/><path d="M3.5 5v8.5a1 1 0 0 0 1 1H11"/>',
+    pin: '<path d="M5.5 2h5l-.6 4.200L12.500 9h-9L6.100 6.200z"/><path d="M8 9v5"/>',
+    edit: '<path d="M10.500 2.500 13.500 5.500 6 13H3v-3z"/><path d="m9 4 3 3"/>',
+    desk: '<rect x="2" y="3" width="12" height="8" rx="1.200"/><path d="M5 14h6M8 11v3"/>',
     user: '<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.6-2.4 2.6-3.5 5-3.5s4.400 1.100 5 3.500"/>'
   };
   let { name }: { name: string } = $props();

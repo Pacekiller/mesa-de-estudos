@@ -70,8 +70,36 @@ O painel do PocketBase fica em `http://127.0.0.1:8090/_/` (crie o superusuário 
 
 ```bash
 npm run check          # tipos (svelte-check + tsc)
-npm run test:server    # 126 conferências das regras de acesso, num banco temporário
+npm run test:server    # 149 conferências das regras de acesso, num banco temporário
 ```
+
+## Etapa 4, fase 4: organização (parte 1, mesas e permanentes)
+
+- **Várias mesas, uma aberta por vez.** O seletor ao lado do nome do app (ou Ctrl+Alt+M)
+  troca, cria, renomeia, duplica e exclui mesas. Ctrl+Alt+PageUp e Ctrl+Alt+PageDown passam
+  para a mesa anterior e a próxima. Cada dispositivo lembra a última mesa aberta.
+- **Mesa principal.** Tem a chave fixa `principal` e não pode ser excluída (o servidor
+  confere). Widgets anteriores à fase 4 ficam nela, e um widget de mesa que não existe mais
+  aparece nela.
+- **Excluir uma mesa** leva os widgets dela, abertos e salvos. Os permanentes criados nela
+  continuam: a origem passa para a mesa principal (quando as menções chegarem, para a mesa
+  que mais os menciona). Se o permanente já tinha um ajuste na mesa nova, esse ajuste vira a
+  posição de origem.
+- **Duplicar uma mesa** copia os widgets dela. Os permanentes não são copiados, mas a cópia
+  herda o ajuste e a ocultação que eles tinham na mesa original.
+- **Widget permanente.** O pino na moldura (aparece ao passar o mouse) faz o widget aparecer
+  em todas as mesas, na posição da mesa de origem. Mover ou redimensionar em outra mesa
+  guarda um ajuste só daquela mesa. Fora da origem, fechar só oculta ali (reabre pelo menu
+  "+") e não há exclusão definitiva; ligar e desligar o pino também só na origem. Desligar
+  descarta os ajustes e as ocultações.
+- **Sincronização.** As mesas usam um módulo genérico de coleção (`coll.svelte.ts`), com
+  pendências sem rede, cópia local e tempo real; Gaveta, tags e mapa global vão usar o mesmo
+  módulo. O tempo real dos widgets acompanha só a mesa aberta e os permanentes; ao trocar
+  de mesa, os widgets dela são conferidos com o servidor.
+- **Backup** na versão 2, com as mesas. Um backup antigo (sem mesas) é importado inteiro na
+  mesa principal.
+- **Servidor.** Coleção `desks` (dona, chave, nome, ordem), no máximo 50 por conta. Em
+  `widgets`: `desk`, `permanent`, `hiddenIn` e `places`.
 
 ## Etapa 4, fase 3: imagens
 
@@ -213,7 +241,9 @@ src/
   lib/core/
     types.ts               WidgetRec, WidgetDef, papéis, Backend
     registry.svelte.ts     tipos de widget registrados
-    desk.svelte.ts         estado da mesa, ações e gravação agrupada
+    desk.svelte.ts         estado da mesa aberta, permanentes, ações e gravação agrupada
+    desks.svelte.ts        várias mesas: criar, renomear, duplicar, excluir e trocar
+    coll.svelte.ts         coleção pequena da conta sincronizada (mesas; depois Gaveta e mapa)
     backend.ts             LocalBackend (dispositivo) e PocketBackend (servidor)
     session.svelte.ts      servidor, login, papel da conta, opções e convites
     shortcuts.svelte.ts    atalhos de teclado personalizáveis
@@ -241,6 +271,7 @@ server/
     admin.pb.js            configuração pública e geração de convites
     extensoes.pb.js        rotas /api/mesa/ext e limites dos widgets de extensão
     arquivos.pb.js         imagens: tamanho real e cota no envio, uso da conta, limpeza diária
+    mesas.pb.js            mesas: e-mail confirmado (se exigido) e limite por conta
     mesa.js                funções compartilhadas pelos hooks
 kit-extensao/              projeto modelo para escrever uma extensão em Svelte
 src-tauri/                 casca do app instalável
@@ -289,6 +320,11 @@ conta só lê e altera os próprios widgets.
 - Widgets de extensão não se atualizam ao vivo enquanto abertos em dois dispositivos;
   atualizam ao reabrir. Um texto rico com o cursor dentro recebe a alteração do outro
   dispositivo quando perde o foco (se não houver nada local por gravar).
+- O tempo real só acompanha a mesa aberta e os permanentes: o que muda numa mesa fechada,
+  em outro dispositivo, chega ao abrir aquela mesa.
+- Um app anterior à fase 4 aberto em outro computador não conhece as mesas: ele mostra
+  todos os widgets juntos e, ao gravar, não apaga a mesa de cada um. Atualize todos os
+  dispositivos juntos.
 - Um app da fase 1 ainda aberto em outro computador não entende as notas e os cards
   convertidos para texto rico: atualize todos os dispositivos juntos.
 - O backup (JSON) leva os widgets, não as imagens: elas continuam na conta ou no

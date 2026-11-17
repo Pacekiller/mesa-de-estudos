@@ -1,6 +1,8 @@
 <script lang="ts">
   import { registry } from '../core/registry.svelte';
-  import { addWidget, desk, removeWidget, reopen, savedOf, tidy } from '../core/desk.svelte';
+  import { addWidget, awayFromOrigin, desk, deskOf, removeWidget, reopen, savedIn, savedOf, tidy } from '../core/desk.svelte';
+  import { deskList, deskName, switchDesk } from '../core/desks.svelte';
+  import DeskMenu from './DeskMenu.svelte';
   import { goToLogin, logout, session } from '../core/session.svelte';
   import { GROUP_LABEL, ROLE_LABEL, type WidgetDef, type WidgetGroup } from '../core/types';
   import { isTauri } from '../core/util';
@@ -22,6 +24,7 @@
   let plusPos = $state({ top: 0, left: 0 });
   let expanded = $state<string | null>(null);
   let acctOpen = $state(false);
+  let desksOpen = $state(false);
   let lookOpen = $state(false);
   let lookPos = $state({ top: 0, right: 0 });
   let hex = $state(look.bg ?? '');
@@ -43,7 +46,14 @@
   const groups = $derived(
     ORDER.map((g) => ({ g, defs: registry.defs.filter((d) => (d.group ?? 'organizacao') === g) })).filter((x) => x.defs.length)
   );
-  const totalSaved = $derived(Object.values(desk.widgets).filter((w) => w.closed).length);
+  const totalSaved = $derived(Object.values(desk.widgets).filter((w) => savedIn(w)).length);
+
+  function step(dir: 1 | -1) {
+    const list = deskList();
+    if (list.length < 2) return;
+    const i = list.findIndex((d) => d.id === desk.current);
+    switchDesk(list[(i + dir + list.length) % list.length].id);
+  }
 
   function togglePlus() {
     if (plusOpen) {
@@ -95,16 +105,23 @@
 
   function keys(ev: KeyboardEvent) {
     if (ev.key === 'Escape') {
-      plusOpen = lookOpen = acctOpen = false;
+      plusOpen = lookOpen = acctOpen = desksOpen = false;
       return;
     }
     if (keysUi.open) return;
     // Atalhos da mesa (personalizáveis). Sem Ctrl ou Alt, só valem fora de campos de texto.
-    for (const id of ['desk.add', 'desk.help']) {
+    for (const id of ['desk.add', 'desk.help', 'desk.menu', 'desk.next', 'desk.prev']) {
       if (!matches(ev, id)) continue;
       if (!/^(Ctrl|Alt)\+/.test(comboFor(id)) && typing(ev.target)) return;
       ev.preventDefault();
-      if (id === 'desk.add') togglePlus();
+      if (id === 'desk.add') {
+        desksOpen = false;
+        togglePlus();
+      } else if (id === 'desk.menu') {
+        plusOpen = lookOpen = acctOpen = false;
+        desksOpen = !desksOpen;
+      } else if (id === 'desk.next') step(1);
+      else if (id === 'desk.prev') step(-1);
       else {
         plusOpen = lookOpen = acctOpen = false;
         keysUi.open = true;
@@ -118,6 +135,7 @@
 
 <header class="bar">
   <div class="brand">Mesa de Estudos<small>Arraste pelo título, redimensione pelo canto</small></div>
+  <DeskMenu bind:open={desksOpen} />
   <button class="btn pri plus" type="button" bind:this={plusBtn} aria-haspopup="menu" aria-expanded={plusOpen} title="Acrescentar widget{comboFor('desk.add') ? ` (${comboFor('desk.add')})` : ''}" onclick={togglePlus}>
     <span aria-hidden="true">+</span> Widget
     {#if totalSaved}<span class="cnt" aria-label="{totalSaved} salvos">{totalSaved}</span>{/if}
@@ -156,8 +174,12 @@
           <div class="pm-list">
             {#each saved as w (w.id)}
               <div class="mi">
-                <button class="mi-b" type="button" role="menuitem" title="Reabrir" onclick={() => { reopen(w.id); plusOpen = false; }}>{w.title}</button>
-                <button class="hb" type="button" aria-label="Excluir {w.title}" title="Excluir de vez" onclick={() => trash(w.id)}><Icon name="trash" /></button>
+                <button class="mi-b" type="button" role="menuitem" title={w.permanent ? `Reabrir nesta mesa (permanente, da mesa “${deskName(deskOf(w))}”)` : 'Reabrir'} onclick={() => { reopen(w.id); plusOpen = false; }}>{#if w.permanent}<Icon name="pin" />{/if}{w.title}</button>
+                {#if awayFromOrigin(w)}
+                  <span class="hb-gap" title="Excluir de vez só na mesa de origem (“{deskName(deskOf(w))}”)"></span>
+                {:else}
+                  <button class="hb" type="button" aria-label="Excluir {w.title}" title="Excluir de vez" onclick={() => trash(w.id)}><Icon name="trash" /></button>
+                {/if}
               </div>
             {/each}
           </div>

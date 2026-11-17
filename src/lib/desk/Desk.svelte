@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { desk, openWidgets } from '../core/desk.svelte';
+  import { desk, openWidgets, placeOf } from '../core/desk.svelte';
   import WidgetFrame from './WidgetFrame.svelte';
 
   let { scroller = $bindable() }: { scroller?: HTMLElement } = $props();
 
   const open = $derived(openWidgets());
-  const extent = $derived({
-    w: Math.max(0, ...open.map((w) => w.x + w.w)) + 240,
-    h: Math.max(0, ...open.map((w) => w.y + w.h)) + 240
+  const extent = $derived.by(() => {
+    const ps = open.map(placeOf);
+    return { w: Math.max(0, ...ps.map((p) => p.x + p.w)) + 240, h: Math.max(0, ...ps.map((p) => p.y + p.h)) + 240 };
   });
 </script>
 

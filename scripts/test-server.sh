@@ -212,5 +212,37 @@ expect "a limpeza apaga só a imagem sem uso" "$(field 'd["removed"]')" 1
 expect "a imagem citada continua" "$(code "$F/$FID" -H "Authorization: $TC")" 200
 expect "a imagem sem uso foi apagada" "$(code "$F/$FSOLTA" -H "Authorization: $TC")" 404
 
+# Mesas (etapa 4, fase 4)
+D="$B/collections/desks/records"
+desk() { echo "{\"key\":\"$1\",\"owner\":\"$2\",\"name\":\"${3:-Mesa}\",\"order\":1,\"clientUpdated\":1}"; }
+expect "usuária cria a mesa principal" "$(code -X POST "$D" -H "Authorization: $TB" -d "$(desk principal "$BI" Principal)")" 200
+DP="$(field 'd["id"]')"
+expect "usuária cria outra mesa" "$(code -X POST "$D" -H "Authorization: $TB" -d "$(desk provas01 "$BI" Provas)")" 200
+DX="$(field 'd["id"]')"
+expect "chave de mesa repetida é recusada" "$(code -X POST "$D" -H "Authorization: $TB" -d "$(desk provas01 "$BI")")" 400
+expect "não cria mesa em nome de outra conta" "$(code -X POST "$D" -H "Authorization: $TB" -d "$(desk alheia01 "$A")")" 400
+expect "mesa sem nome é recusada" "$(code -X POST "$D" -H "Authorization: $TB" -d "{\"key\":\"semnome1\",\"owner\":\"$BI\",\"name\":\"\"}")" 400
+expect "outra conta não vê a mesa" "$(code "$D/$DX" -H "Authorization: $TA")" 404
+code "$D" -H "Authorization: $TA" >/dev/null
+expect "outra conta não a vê na lista" "$(field 'd["totalItems"]')" 0
+expect "outra conta não renomeia a mesa" "$(code -X PATCH "$D/$DX" -H "Authorization: $TA" -d '{"name":"x"}')" 404
+expect "dona renomeia a mesa" "$(code -X PATCH "$D/$DX" -H "Authorization: $TB" -d '{"name":"Provas finais"}')" 200
+expect "dona não troca a chave da mesa" "$(code -X PATCH "$D/$DX" -H "Authorization: $TB" -d '{"key":"outra001"}')" 404
+expect "dona não transfere a mesa" "$(code -X PATCH "$D/$DX" -H "Authorization: $TB" -d "{\"owner\":\"$A\"}")" 404
+expect "widget permanente com ajuste por mesa" "$(code -X PATCH "$R/dddddddddddddd1" -H "Authorization: $TC" -d '{"desk":"provas01","permanent":true,"hiddenIn":["principal"],"places":{"principal":{"x":1,"y":2,"w":3,"h":4,"z":5}}}')" 200
+expect "o ajuste por mesa fica guardado" "$(field 'd["places"]["principal"]["z"]')" 5
+expect "chave de mesa inválida no widget é recusada" "$(code -X PATCH "$R/dddddddddddddd1" -H "Authorization: $TC" -d '{"desk":"Mesa X"}')" 400
+expect "a mesa principal não pode ser excluída" "$(code -X DELETE "$D/$DP" -H "Authorization: $TB")" 404
+expect "outra conta não exclui a mesa" "$(code -X DELETE "$D/$DX" -H "Authorization: $TA")" 404
+expect "admin torna a usuária leitora" "$(code -X PATCH "$U/$BI" -H "Authorization: $TA" -d '{"role":"reader"}')" 200
+expect "leitora não cria mesa" "$(code -X POST "$D" -H "Authorization: $TB" -d "$(desk leitora1 "$BI")")" 400
+expect "leitora não exclui mesa" "$(code -X DELETE "$D/$DX" -H "Authorization: $TB")" 404
+expect "admin devolve o papel" "$(code -X PATCH "$U/$BI" -H "Authorization: $TA" -d '{"role":"user"}')" 200
+expect "dona exclui outra mesa" "$(code -X DELETE "$D/$DX" -H "Authorization: $TB")" 204
+OK=1; for i in $(seq 1 49); do c="$(code -X POST "$D" -H "Authorization: $TC" -d "$(desk "lim$(printf %05d $i)" "$CI")")"; [ "$c" = 200 ] || OK=0; done
+expect "cabem 49 mesas além da principal" "$OK" 1
+code -X POST "$D" -H "Authorization: $TC" -d "$(desk lim00050 "$CI")" >/dev/null
+expect "a 51ª mesa é recusada" "$(code -X POST "$D" -H "Authorization: $TC" -d "$(desk lim00051 "$CI")")" 400
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

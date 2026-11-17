@@ -1,7 +1,7 @@
 import type PocketBase from 'pocketbase';
 import { PocketBackend, toRec } from './backend';
 import { applyRemote, applyRemoteDelete, desk, isPending, setPersist, type Pending } from './desk.svelte';
-import type { WidgetRec } from './types';
+import { MAIN_DESK, type WidgetRec } from './types';
 import { localStore } from './localstore';
 
 /**
@@ -13,10 +13,21 @@ import { localStore } from './localstore';
  * - Ao vivo: alterações feitas em outro dispositivo da mesma conta chegam por tempo real.
  *
  * Conflitos se resolvem por widget: vale a alteração mais recente (updatedAt).
+ *
+ * O tempo real só acompanha a mesa aberta e os permanentes. Ao trocar de mesa, os widgets
+ * da mesa nova são conferidos com o servidor e o filtro do tempo real muda.
  */
 interface Outbox {
   widgets: Record<string, WidgetRec>;
   deleted: string[];
+}
+
+/** Cancela uma assinatura do tempo real sem deixar erro solto (sem rede, a promessa falha). */
+export function quiet(off: (() => unknown) | null | undefined) {
+  if (!off) return;
+  try {
+    void Promise.resolve(off()).catch(() => {});
+  } catch {}
 }
 
 export class ServerSync {
@@ -25,6 +36,8 @@ export class ServerSync {
   /** Gravações locais em fila, uma de cada vez, na ordem em que foram pedidas. */
   private writes: Promise<void> = Promise.resolve();
   private unsubscribe: (() => void)[] = [];
+  private offWidgets: (() => void) | null = null;
+  private listening = false;
   private retry: ReturnType<typeof setInterval> | undefined;
   private connects = 0;
   private closed = false;
@@ -111,29 +124,80 @@ export class ServerSync {
     }, 10000);
   }
 
+  /** Filtro da mesa aberta: os widgets dela e os permanentes. */
+  private deskFilter(key: string) {
+    const extra = key === MAIN_DESK ? ' || desk = ""' : '';
+    return this.pb.filter(`desk = {:d}${extra} || permanent = true`, { d: key });
+  }
+
   private async listen() {
     try {
       const offConnect = await this.pb.realtime.subscribe('PB_CONNECT', () => {
         // Reconexão: pode ter perdido eventos enquanto esteve fora.
         if (this.connects++ > 0) void this.refresh().catch(() => {});
       });
-      const offWidgets = await this.pb.collection('widgets').subscribe('*', (e) => {
-        if (this.closed) return;
-        const w = toRec(e.record);
-        const id = w.id;
-        if (e.action === 'delete') this.remote.forget(id);
-        else this.remote.remember(e.record);
-        if (isPending(id)) return; // a alteração local ainda vai subir e é mais nova
-        if (e.action === 'delete') {
-          if (desk.widgets[id]) applyRemoteDelete(id);
-          return;
-        }
-        const cur = desk.widgets[id];
-        if (!cur || w.updatedAt > cur.updatedAt) applyRemote(w);
-      });
-      this.unsubscribe.push(offConnect, offWidgets);
+      this.unsubscribe.push(offConnect);
+      this.listening = true;
+      await this.watchDesk(desk.current);
     } catch {
       // Sem tempo real (proxy sem SSE, por exemplo): a mesa segue funcionando sem ele.
+    }
+  }
+
+  private async watchDesk(key: string) {
+    const old = this.offWidgets;
+    this.offWidgets = null;
+    quiet(old);
+    if (this.closed || !this.listening) return;
+    try {
+      this.offWidgets = await this.pb.collection('widgets').subscribe(
+        '*',
+        (e) => {
+          if (this.closed) return;
+          const w = toRec(e.record);
+          const id = w.id;
+          if (e.action === 'delete') this.remote.forget(id);
+          else this.remote.remember(e.record);
+          if (isPending(id)) return; // a alteração local ainda vai subir e é mais nova
+          if (e.action === 'delete') {
+            if (desk.widgets[id]) applyRemoteDelete(id);
+            return;
+          }
+          const cur = desk.widgets[id];
+          if (!cur || w.updatedAt > cur.updatedAt) applyRemote(w);
+        },
+        { filter: this.deskFilter(key) }
+      );
+    } catch {}
+  }
+
+  /**
+   * Troca de mesa: confere os widgets da mesa nova com o servidor (o tempo real não os
+   * acompanhava) e passa a ouvir só ela e os permanentes.
+   */
+  async switchDesk(key: string) {
+    if (this.closed) return;
+    void this.watchDesk(key);
+    try {
+      const rows = await this.pb
+        .collection('widgets')
+        .getFullList({ filter: this.deskFilter(key), requestKey: null });
+      if (this.closed || desk.current !== key) return;
+      const seen = new Set<string>();
+      for (const r of rows) {
+        this.remote.remember(r);
+        const w = toRec(r);
+        seen.add(w.id);
+        if (isPending(w.id)) continue;
+        const cur = desk.widgets[w.id];
+        if (!cur || w.updatedAt > cur.updatedAt) applyRemote(w);
+      }
+      // Algum widget daqui sumiu do filtro (excluído, ou mudou de mesa em outro dispositivo):
+      // a conferência completa decide qual dos dois.
+      const gone = Object.values(desk.widgets).some((w) => (w.permanent || w.desk === key) && !seen.has(w.id) && !isPending(w.id));
+      if (gone) await this.refresh();
+    } catch {
+      // Sem rede: fica com o que já está na memória; a reconexão faz a conferência completa.
     }
   }
 
@@ -152,11 +216,9 @@ export class ServerSync {
   close() {
     this.closed = true;
     clearInterval(this.retry);
-    this.unsubscribe.forEach((off) => {
-      try {
-        off();
-      } catch {}
-    });
+    quiet(this.offWidgets);
+    this.offWidgets = null;
+    this.unsubscribe.forEach(quiet);
     this.unsubscribe = [];
     setPersist(null);
   }

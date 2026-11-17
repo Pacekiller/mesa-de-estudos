@@ -492,3 +492,24 @@ dialog.wide{width:min(720px,calc(100vw - 32px))}
 .im-text:hover .im-text-grip,.im-text:hover .im-text-del,.im-text:focus-within .im-text-grip,.im-text:focus-within .im-text-del,.im-text.active .im-text-grip,.im-text.active .im-text-del{display:grid}
 .im-text-w{position:absolute;right:-5px;top:20%;bottom:20%;width:8px;cursor:ew-resize;touch-action:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Seletor de mesas (etapa 4, fase 4) */
+.desk-btn{display:inline-flex;align-items:center;gap:6px;max-width:240px}
+.desk-btn .dm-cur{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.desk-menu{position:fixed;z-index:99998;width:min(320px,calc(100vw - 16px));max-height:min(70vh,560px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px}
+.desk-menu .menu-h{border-top:0;margin-top:0}
+.dm-row{display:flex;align-items:center;gap:2px;border-radius:8px}
+.dm-row.on{background:var(--panel-2)}
+.dm-go{flex:1;min-width:0;display:flex;align-items:center;gap:6px;text-align:left;border:0;background:transparent;padding:7px 8px;border-radius:8px;cursor:pointer}
+.dm-go:hover,.dm-go:focus-visible{background:var(--panel-2)}
+.dm-row.on .dm-name{font-weight:600}
+.dm-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dm-tag{font-size:11px;color:var(--muted);white-space:nowrap}
+.dm-edit{flex:1;min-width:0;margin:3px 0}
+.hb-gap{width:24px;flex:none}
+.dm-new{display:flex;gap:6px;padding:8px 2px 2px;border-top:1px solid var(--line);margin-top:4px}
+.dm-new .inp{flex:1;min-width:0}
+.hb.pin.on{opacity:1;color:var(--accent)}
+.w.perm{box-shadow:var(--shadow),0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent)}
+/* O pino só aparece ao passar o mouse ou com o foco no widget, a não ser que ele já seja permanente. */
+.w:not(:hover):not(:focus-within) .hb.pin:not(.on){display:none}

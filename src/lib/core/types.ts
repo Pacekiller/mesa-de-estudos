@@ -19,7 +19,35 @@ export interface WidgetRec<T = any> {
   kept: boolean;
   data: T;
   updatedAt: number;
+  /** Chave da mesa do widget. Para um permanente, a mesa de origem. */
+  desk: string;
+  /** Aparece em todas as mesas (na posição da origem, ou no ajuste de cada mesa). */
+  permanent: boolean;
+  /** Permanente: mesas onde foi fechado e por isso fica oculto. */
+  hiddenIn: string[];
+  /** Permanente: posição e tamanho próprios em cada mesa que não é a de origem. */
+  places: Record<string, Place>;
 }
+
+/** Posição, tamanho e ordem de empilhamento de um widget numa mesa. */
+export interface Place {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  z: number;
+}
+
+/** Uma mesa. `id` é a chave da mesa dentro da conta. */
+export interface DeskRec {
+  id: string;
+  name: string;
+  order: number;
+  updatedAt: number;
+}
+
+/** Chave fixa da mesa principal, que não pode ser excluída. */
+export const MAIN_DESK = 'principal';
 
 /** Definição de um tipo de widget. Registrar um tipo novo é chamar registerWidget(def). */
 export interface WidgetDef<T = any> {

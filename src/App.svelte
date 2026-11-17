@@ -20,6 +20,9 @@
   import { adoptAccountKeys } from './lib/core/shortcuts.svelte';
   import { adoptLocalFiles, cleanupLocal, setFileScope } from './lib/core/files.svelte';
   import StorageBar from './lib/desk/StorageBar.svelte';
+  import { desks, onDeskSwitch, openDesks } from './lib/core/desks.svelte';
+  import { localStore } from './lib/core/localstore';
+  import type { DeskRec } from './lib/core/types';
 
   let scroller = $state<HTMLElement>();
   let dialog = $state<'' | 'backup' | 'users' | 'server'>('');
@@ -31,7 +34,9 @@
     const leave = () => {
       Probe.live(false);
       flushNow();
+      desks.flushNow();
     };
+    onDeskSwitch((key) => void sync?.switchDesk(key));
     window.addEventListener('pagehide', leave);
     return () => window.removeEventListener('pagehide', leave);
   });
@@ -67,6 +72,7 @@
     const pb = client();
     const openLocal = async () => {
       await setFileScope('local');
+      await openDesks(null, null);
       const first = await LocalBackend.isFirstRun();
       await initDesk(local);
       if (first) {
@@ -88,9 +94,15 @@
     }
     sync = s;
     await setFileScope('server', user.id);
+    await openDesks(pb, user.id);
     if (!got.offline && !got.rows.length && !got.dirty.length) {
       // Conta nova: adota a mesa que já existe neste dispositivo, ou começa pelos exemplos.
       const mine = (await LocalBackend.isFirstRun()) ? [] : (await local.load()).map((w) => ({ ...w, id: uid() }));
+      // As mesas vão junto, com as mesmas chaves (que só precisam ser únicas dentro da conta).
+      if (mine.length) {
+        const localDesks = (await (await localStore()).widgets('local#desks')) as unknown as DeskRec[];
+        for (const d of localDesks) desks.put({ ...d, updatedAt: Date.now() });
+      }
       // As imagens vão antes dos widgets, para que já estejam no lugar quando eles abrirem.
       if (mine.length) await adoptLocalFiles();
       await initDesk(remote, mine.length ? mine : seedWidgets());

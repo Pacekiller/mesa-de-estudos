@@ -1,4 +1,4 @@
-import type { Backend, WidgetRec } from './types';
+import { MAIN_DESK, type Backend, type Place, type WidgetRec } from './types';
 import { getDef } from './registry.svelte';
 import { clone, snap, uid } from './util';
 import { toast } from '../ui/dialogs.svelte';
@@ -13,8 +13,52 @@ export type SaveStatus = 'loading' | 'saving' | 'local' | 'server' | 'offline' |
 export const desk = $state({
   widgets: {} as Record<string, WidgetRec>,
   status: 'loading' as SaveStatus,
-  loaded: false
+  loaded: false,
+  /** Chave da mesa aberta. */
+  current: MAIN_DESK
 });
+
+/* ---------------------------- mesas e permanentes ---------------------------- */
+
+let deskExists: (key: string) => boolean = () => true;
+/** O módulo de mesas informa quais chaves existem (widget de mesa desconhecida vai para a principal). */
+export function setDeskCheck(fn: (key: string) => boolean) {
+  deskExists = fn;
+}
+
+/** Mesa do widget (a de origem, para um permanente). Mesa que não existe mais vale a principal. */
+export const deskOf = (w: WidgetRec) => (w.desk && deskExists(w.desk) ? w.desk : MAIN_DESK);
+
+/** Permanente visto numa mesa que não é a de origem. */
+export const awayFromOrigin = (w: WidgetRec, cur = desk.current) => w.permanent && deskOf(w) !== cur;
+
+/** O widget aparece aberto na mesa. */
+export function shownIn(w: WidgetRec, cur = desk.current): boolean {
+  if (w.closed) return false;
+  if (w.permanent) return !w.hiddenIn.includes(cur);
+  return deskOf(w) === cur;
+}
+
+/** O widget aparece no menu de salvos da mesa (fechado nela, ou permanente oculto nela). */
+export function savedIn(w: WidgetRec, cur = desk.current): boolean {
+  if (w.permanent) return w.closed || w.hiddenIn.includes(cur);
+  return w.closed && deskOf(w) === cur;
+}
+
+/** Posição do widget na mesa aberta: o ajuste da mesa, para um permanente fora da origem. */
+export function placeOf(w: WidgetRec): Place {
+  if (awayFromOrigin(w)) {
+    const p = w.places?.[desk.current];
+    if (p) return p;
+  }
+  return { x: w.x, y: w.y, w: w.w, h: w.h, z: w.z };
+}
+
+/** Muda a posição na mesa aberta (fora da origem, um permanente guarda o ajuste só desta mesa). */
+export function setPlace(w: WidgetRec, patch: Partial<Place>) {
+  if (awayFromOrigin(w)) w.places[desk.current] = { ...placeOf(w), ...patch };
+  else Object.assign(w, patch);
+}
 
 let backend: Backend | null = null;
 const dirty = new Set<string>();
@@ -93,10 +137,11 @@ export function markDirty(ids: string[]) {
   schedule();
 }
 
-export const openWidgets = () => Object.values(desk.widgets).filter((w) => !w.closed);
+/** Widgets abertos na mesa aberta (os dela e os permanentes que não estão ocultos nela). */
+export const openWidgets = () => Object.values(desk.widgets).filter((w) => shownIn(w));
 export const savedOf = (type: string) =>
-  Object.values(desk.widgets).filter((w) => w.closed && w.type === type);
-const topZ = () => Math.max(0, ...Object.values(desk.widgets).map((w) => w.z || 0));
+  Object.values(desk.widgets).filter((w) => w.type === type && savedIn(w));
+const topZ = () => Math.max(0, ...openWidgets().map((w) => placeOf(w).z || 0));
 
 export async function initDesk(b: Backend, initial?: WidgetRec[]) {
   clearTimeout(timer);
@@ -204,6 +249,10 @@ export function addWidget(type: string, at = { x: 0, y: 0 }, preset: Partial<Wid
   if (overLimit(type)) return null;
   const n = openWidgets().length;
   const w: WidgetRec = {
+    desk: desk.current,
+    permanent: false,
+    hiddenIn: [],
+    places: {},
     id: uid(),
     type,
     title: def.name,
@@ -226,12 +275,13 @@ export function addWidget(type: string, at = { x: 0, y: 0 }, preset: Partial<Wid
 export function duplicateWidget(id: string) {
   const w = desk.widgets[id];
   if (!w) return;
+  const p = placeOf(w);
   addWidget(w.type, { x: 0, y: 0 }, {
     title: w.title,
-    x: w.x + 24,
-    y: w.y + 24,
-    w: w.w,
-    h: w.h,
+    x: p.x + 24,
+    y: p.y + 24,
+    w: p.w,
+    h: p.h,
     kept: false,
     data: clone($state.snapshot(w.data))
   });
@@ -266,7 +316,47 @@ export function reopen(id: string) {
   if (!w) return;
   if (overLimit(w.type)) return;
   w.closed = false;
-  w.z = topZ() + 1;
+  if (w.permanent) w.hiddenIn = w.hiddenIn.filter((k) => k !== desk.current);
+  setPlace(w, { z: topZ() + 1 });
+  touch(id);
+}
+
+/** Permanente fora da origem: fechar só oculta nesta mesa. */
+export function hideHere(id: string) {
+  const w = desk.widgets[id];
+  if (!w || !w.permanent || w.hiddenIn.includes(desk.current)) return;
+  w.hiddenIn = [...w.hiddenIn, desk.current];
+  touch(id);
+}
+
+/**
+ * Liga ou desliga "permanente". Só na mesa de origem; ao desligar, os ajustes e as
+ * ocultações das outras mesas são descartados.
+ */
+export function setPermanent(id: string, on: boolean) {
+  const w = desk.widgets[id];
+  if (!w || w.permanent === on || awayFromOrigin(w)) return;
+  w.permanent = on;
+  if (!on) {
+    w.places = {};
+    w.hiddenIn = [];
+  }
+  touch(id);
+}
+
+/**
+ * Passa a origem de um permanente para outra mesa (a anterior foi excluída). Se ele já tinha
+ * um ajuste na mesa nova, esse ajuste vira a posição de origem.
+ */
+export function moveOrigin(id: string, to: string) {
+  const w = desk.widgets[id];
+  if (!w) return;
+  const p = w.places[to];
+  if (p) Object.assign(w, { x: p.x, y: p.y, w: p.w, h: p.h, z: p.z });
+  const { [to]: _gone, ...rest } = w.places;
+  w.places = rest;
+  w.hiddenIn = w.hiddenIn.filter((k) => k !== to);
+  w.desk = to;
   touch(id);
 }
 
@@ -290,21 +380,21 @@ export function bringToFront(id: string) {
   const w = desk.widgets[id];
   if (!w) return;
   const top = topZ();
-  const alone = Object.values(desk.widgets).filter((o) => (o.z || 0) === top).length === 1;
-  if ((w.z || 0) >= top && alone) return;
-  w.z = top + 1;
+  const alone = openWidgets().filter((o) => (placeOf(o).z || 0) === top).length === 1;
+  if ((placeOf(w).z || 0) >= top && alone) return;
+  setPlace(w, { z: top + 1 });
   touch(id);
 }
 
 export function sendToBack(id: string) {
   const w = desk.widgets[id];
   if (!w) return;
-  const rest = Object.values(desk.widgets)
+  const rest = openWidgets()
     .filter((o) => o.id !== id)
-    .sort((a, b) => (a.z || 0) - (b.z || 0));
+    .sort((a, b) => (placeOf(a).z || 0) - (placeOf(b).z || 0));
   [w, ...rest].forEach((o, i) => {
-    if (o.z !== i + 1) {
-      o.z = i + 1;
+    if (placeOf(o).z !== i + 1) {
+      setPlace(o, { z: i + 1 });
       touch(o.id);
     }
   });
@@ -317,19 +407,19 @@ export function tidy(width: number) {
   let x = gap;
   let y = gap;
   let rowH = 0;
-  for (const w of openWidgets().sort((a, b) => a.y - b.y || a.x - b.x)) {
-    if (x > gap && x + w.w > maxW) {
+  const list = openWidgets().map((w) => ({ w, p: placeOf(w) }));
+  for (const { w, p } of list.sort((a, b) => a.p.y - b.p.y || a.p.x - b.p.x)) {
+    if (x > gap && x + p.w > maxW) {
       x = gap;
       y += rowH + gap;
       rowH = 0;
     }
-    if (w.x !== x || w.y !== y) {
-      w.x = x;
-      w.y = y;
+    if (p.x !== x || p.y !== y) {
+      setPlace(w, { x, y });
       touch(w.id);
     }
-    x += w.w + gap;
-    rowH = Math.max(rowH, w.h);
+    x += p.w + gap;
+    rowH = Math.max(rowH, p.h);
   }
 }
 
