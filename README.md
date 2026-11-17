@@ -70,8 +70,29 @@ O painel do PocketBase fica em `http://127.0.0.1:8090/_/` (crie o superusuário 
 
 ```bash
 npm run check          # tipos (svelte-check + tsc)
-npm run test:server    # 176 conferências das regras de acesso, num banco temporário
+npm run test:server    # 238 conferências das regras de acesso, num banco temporário
 ```
+
+## Etapa 4, fase 5: amigos e mesas compartilhadas (parte 1)
+
+- **Amigos.** Conta → Amigos: pedido pelo e-mail de quem já tem conta no servidor; a outra
+  pessoa aceita ou recusa; qualquer um dos dois desfaz. Se os dois pedem, a amizade vale.
+- **Compartilhar uma mesa** (botão de compartilhar no seletor de mesas): escolhe-se o amigo e
+  a validade (1, 7 ou 30 dias, uma data ou permanente). A dona vê com quem está
+  compartilhada, revoga quando quiser e vê o histórico. Desfazer a amizade revoga tudo
+  entre os dois; excluir a mesa também.
+- **Quem recebe** vê a mesa em "Compartilhadas comigo", no seletor, com uma faixa de
+  somente leitura: sem mover, editar, fechar ou exportar. Atualiza ao vivo. Pode sair do
+  compartilhamento. Menções a widgets de outras mesas aparecem como "não compartilhado";
+  widget de extensão que o amigo não tem aparece como aviso; extensões em avaliação, widgets
+  salvos e permanentes de outras mesas ficam de fora.
+- **Servidor.** Coleções `friendships`, `desk_shares` e `share_audit` (só o servidor
+  escreve). As regras de leitura de `widgets`, `desks` e `files` não mudaram: o amigo lê a
+  mesa pelas rotas `/api/mesa/shared/{id}` e `/api/mesa/shared/{id}/file/{chave}`, que
+  conferem amizade aceita, validade e o que pode aparecer, e respondem 404 em qualquer
+  outro caso. O "ao vivo" é um aviso pelo tempo real (tópico `mesa_share`) mandado só para
+  as conexões do amigo; o app então busca a mesa de novo. Vencidos saem a cada 10 minutos
+  (e a leitura já os recusa na hora).
 
 ## Etapa 4, fase 4: organização (parte 3, notas, Gaveta e mapa global)
 
@@ -293,6 +314,7 @@ src/
     mentiontext.ts         menções no texto guardado (cálculo do campo mentions)
     account.svelte.ts      listas da conta: ideias, tags e mapa global
     notestack.ts           incorporar e desagrupar notas adesivas
+    social.svelte.ts       amigos, compartilhamentos e a mesa compartilhada aberta
     backend.ts             LocalBackend (dispositivo) e PocketBackend (servidor)
     session.svelte.ts      servidor, login, papel da conta, opções e convites
     shortcuts.svelte.ts    atalhos de teclado personalizáveis
@@ -322,6 +344,8 @@ server/
     arquivos.pb.js         imagens: tamanho real e cota no envio, uso da conta, limpeza diária
     mesas.pb.js            mesas: e-mail confirmado (se exigido) e limite por conta
     conta.pb.js            ideias, tags e mapa global: limites, tag fixa, chaves válidas
+    amigos.pb.js           amigos, compartilhamentos, leitura da mesa compartilhada, avisos
+    compartilhar.js        conferências do compartilhamento (amizade, validade, o que aparece)
     mesa.js                funções compartilhadas pelos hooks
 kit-extensao/              projeto modelo para escrever uma extensão em Svelte
 src-tauri/                 casca do app instalável
@@ -373,6 +397,8 @@ conta só lê e altera os próprios widgets.
 - Na edição dentro do balão do Mapa mental o @ não abre a lista (as menções existentes são
   preservadas); para citar, use o formulário "+ Item".
 - Widgets de extensão não recebem a lista do @ no próprio conteúdo (rodam isolados).
+- Na mesa compartilhada, as imagens vêm na versão de tela quando ela já foi gerada; senão,
+  no tamanho original.
 - O tempo real só acompanha a mesa aberta e os permanentes: o que muda numa mesa fechada,
   em outro dispositivo, chega ao abrir aquela mesa.
 - Um app anterior à fase 4 aberto em outro computador não conhece as mesas: ele mostra

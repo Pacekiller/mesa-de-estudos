@@ -282,5 +282,85 @@ expect "admin torna a usuária leitora" "$(code -X PATCH "$U/$BI" -H "Authorizat
 expect "leitora não cria ideia" "$(code -X POST "$C/ideas/records" -H "Authorization: $TB" -d "{\"key\":\"ideia0002\",\"owner\":\"$BI\",\"text\":\"x\"}")" 400
 expect "admin devolve o papel" "$(code -X PATCH "$U/$BI" -H "Authorization: $TA" -d '{"role":"user"}')" 200
 
+# ------------------- amigos e mesas compartilhadas (fase 5) -------------------
+FR="$B/mesa/friends"; SH="$B/mesa/shares"
+expect "pedido de amizade pelo e-mail" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"Caio@ex.org"}')" 200
+FBC="$(field 'd["id"]')"
+expect "o pedido fica pendente" "$(field 'd["status"]')" pending
+expect "pedido repetido é recusado" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"caio@ex.org"}')" 400
+expect "e-mail sem conta é recusado" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"ninguem@ex.org"}')" 404
+expect "pedir amizade a si mesma é recusado" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"bia@ex.org"}')" 400
+expect "ninguém cria amizade direto pela API" "$(code -X POST "$C/friendships/records" -H "Authorization: $TB" -d "{\"from\":\"$BI\",\"to\":\"$CI\",\"status\":\"accepted\"}")" 403
+expect "ninguém aceita pela API de registros" "$(code -X PATCH "$C/friendships/records/$FBC" -H "Authorization: $TC" -d '{"status":"accepted"}')" 403
+code "$FR" -H "Authorization: $TC" >/dev/null
+expect "quem recebe vê o pedido com o nome" "$(field 'd[0]["name"]+"/"+str(d[0]["outgoing"])')" "Bia B/False"
+expect "terceira pessoa não aceita o pedido" "$(code -X POST "$FR/$FBC/accept" -H "Authorization: $TA")" 404
+expect "quem pediu não aceita o próprio pedido" "$(code -X POST "$FR/$FBC/accept" -H "Authorization: $TB")" 404
+SW() { echo "{\"key\":\"$1\",\"owner\":\"$BI\",\"type\":\"${4:-sticky}\",\"title\":\"$1\",\"x\":1,\"y\":2,\"w\":3,\"h\":4,\"z\":1,\"closed\":${3:-false},\"desk\":\"${2:-compart1}\",\"data\":${5:-{\"html\":\"oi\"}},\"clientUpdated\":1}"; }
+expect "mesa para compartilhar" "$(code -X POST "$D" -H "Authorization: $TB" -d "$(desk compart1 "$BI" Compartilhada)")" 200
+expect "imagem citada na mesa" "$(up "$TB" "$BI" imgshr0001 "$TMP/a.png")" 200
+expect "imagem não citada" "$(up "$TB" "$BI" imgshr0002 "$TMP/a.png")" 200
+code -X POST "$R" -H "Authorization: $TB" -d "$(SW sh000001 compart1 false sticky '{"html":"<img data-file=\"imgshr0001\">"}')" >/dev/null
+expect "widget aberto da mesa" "$(field 'd["key"]')" sh000001
+expect "widget salvo da mesa" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(SW sh000002 compart1 true)")" 200
+expect "permanente de outra mesa" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(SW sh000003 principal)" >/dev/null; code -X PATCH "$R/$(field 'd["id"]')" -H "Authorization: $TB" -d '{"permanent":true}')" 200
+expect "permanente da mesa, oculto nela" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(SW sh000004)" >/dev/null; code -X PATCH "$R/$(field 'd["id"]')" -H "Authorization: $TB" -d '{"permanent":true,"hiddenIn":["compart1"]}')" 200
+expect "extensão em avaliação aberta na mesa" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(SW sh000005 compart1 false "ext:$EP" '{}')")" 200
+expect "removido ainda citado na mesa" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(SW sh000006)" >/dev/null; code -X PATCH "$R/$(field 'd["id"]')" -H "Authorization: $TB" -d '{"gone":true,"closed":true,"data":{}}')" 200
+expect "não compartilha antes de aceitar a amizade" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"compart1\",\"friend\":\"$CI\",\"days\":7}")" 400
+expect "quem recebeu aceita" "$(code -X POST "$FR/$FBC/accept" -H "Authorization: $TC")" 200
+expect "aceitar de novo é recusado" "$(code -X POST "$FR/$FBC/accept" -H "Authorization: $TC")" 400
+expect "não compartilha mesa que não existe" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"naoexiste\",\"friend\":\"$CI\",\"days\":7}")" 404
+expect "não compartilha com quem não é amigo" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"compart1\",\"friend\":\"$A\",\"days\":7}")" 400
+expect "validade no passado é recusada" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"compart1\",\"friend\":\"$CI\",\"until\":\"2020-01-01T00:00:00Z\"}")" 400
+expect "ninguém cria compartilhamento direto pela API" "$(code -X POST "$C/desk_shares/records" -H "Authorization: $TB" -d "{\"owner\":\"$BI\",\"friend\":\"$CI\",\"desk\":\"compart1\"}")" 403
+expect "dona compartilha com o amigo por 7 dias" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"compart1\",\"friend\":\"$CI\",\"days\":7}")" 200
+SID="$(field 'd["id"]')"
+expect "o compartilhamento tem validade" "$(field 'd["expires"] > ""')" True
+expect "amigo lê a mesa compartilhada" "$(code "$B/mesa/shared/$SID" -H "Authorization: $TC")" 200
+expect "só os abertos da própria mesa; sem extensão em avaliação" "$(field '",".join(sorted(w["id"] for w in d["widgets"]))')" "sh000001,sh000006"
+expect "o removido vem só com o nome" "$(field '[w for w in d["widgets"] if w["id"]=="sh000006"][0]["data"]')" "{}"
+expect "vem o nome da mesa e da dona" "$(field 'd["deskName"]+"/"+d["ownerName"]')" "Compartilhada/Bia B"
+expect "terceira pessoa não lê a mesa" "$(code "$B/mesa/shared/$SID" -H "Authorization: $TA")" 404
+expect "nem a dona lê pela rota do amigo" "$(code "$B/mesa/shared/$SID" -H "Authorization: $TB")" 404
+WID="$(code "$R?filter=(key='sh000001')" -H "Authorization: $TB" >/dev/null; field 'd["items"][0]["id"]')"
+expect "as regras dos widgets não mudam para o amigo" "$(code "$R/$WID" -H "Authorization: $TC")" 404
+expect "amigo baixa a imagem citada" "$(code "$B/mesa/shared/$SID/file/imgshr0001" -H "Authorization: $TC")" 200
+expect "amigo não baixa imagem não citada" "$(code "$B/mesa/shared/$SID/file/imgshr0002" -H "Authorization: $TC")" 404
+expect "terceira pessoa não baixa a imagem" "$(code "$B/mesa/shared/$SID/file/imgshr0001" -H "Authorization: $TA")" 404
+code "$C/desk_shares/records" -H "Authorization: $TC" >/dev/null
+expect "amigo vê o compartilhamento na lista" "$(field 'd["totalItems"]')" 1
+code "$SH" -H "Authorization: $TC" >/dev/null
+expect "a lista do amigo traz mesa e dona" "$(field 'd["withMe"][0]["deskName"]+"/"+d["withMe"][0]["ownerName"]+"/"+str(len(d["mine"]))')" "Compartilhada/Bia B/0"
+code "$SH" -H "Authorization: $TB" >/dev/null
+expect "a lista da dona traz o amigo" "$(field 'd["mine"][0]["friendName"]+"/"+str(len(d["withMe"]))')" "Caio/0"
+expect "compartilhar de novo muda a validade" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"compart1\",\"friend\":\"$CI\",\"permanent\":true}" >/dev/null; field 'd["event"]+"/"+d["expires"]')" "extended/"
+expect "mesa principal por 1 dia" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"principal\",\"friend\":\"$CI\",\"days\":1}")" 200
+SP="$(field 'd["id"]')"
+expect "usuária não roda a expiração" "$(code -X POST "$SH/expire" -H "Authorization: $TB" -d '{}')" 403
+expect "dois dias depois, o de 1 dia vence" "$(code -X POST "$SH/expire" -H "Authorization: $TA" -d "{\"at\":\"$(python3 -c 'import datetime;print((datetime.datetime.utcnow()+datetime.timedelta(days=2)).isoformat()+"Z")')\"}" >/dev/null; field 'd["expired"]')" 1
+expect "o vencido não se lê mais" "$(code "$B/mesa/shared/$SP" -H "Authorization: $TC")" 404
+expect "o permanente continua" "$(code "$B/mesa/shared/$SID" -H "Authorization: $TC")" 200
+expect "amigo sai do compartilhamento" "$(code -X DELETE "$C/desk_shares/records/$SID" -H "Authorization: $TC")" 204
+expect "dona compartilha de novo" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"compart1\",\"friend\":\"$CI\",\"days\":3}")" 200
+SID="$(field 'd["id"]')"
+expect "terceira pessoa não revoga" "$(code -X DELETE "$C/desk_shares/records/$SID" -H "Authorization: $TA")" 404
+expect "dona revoga" "$(code -X DELETE "$C/desk_shares/records/$SID" -H "Authorization: $TB")" 204
+expect "revogado não se lê mais" "$(code "$B/mesa/shared/$SID" -H "Authorization: $TC")" 404
+expect "compartilha de novo para desfazer a amizade" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"compart1\",\"friend\":\"$CI\",\"days\":3}")" 200
+SID="$(field 'd["id"]')"
+expect "terceira pessoa não desfaz a amizade" "$(code -X DELETE "$C/friendships/records/$FBC" -H "Authorization: $TA")" 404
+expect "qualquer um dos dois desfaz a amizade" "$(code -X DELETE "$C/friendships/records/$FBC" -H "Authorization: $TC")" 204
+code "$C/desk_shares/records" -H "Authorization: $TB" >/dev/null
+expect "desfazer a amizade revoga os compartilhamentos" "$(field 'd["totalItems"]')" 0
+expect "e a mesa não se lê mais" "$(code "$B/mesa/shared/$SID" -H "Authorization: $TC")" 404
+code "$C/share_audit/records?perPage=100" -H "Authorization: $TB" >/dev/null
+expect "a dona vê o histórico completo" "$(field '",".join(sorted(set(i["event"] for i in d["items"])))')" "created,expired,extended,left,revoked,unfriended"
+code "$C/share_audit/records?perPage=100" -H "Authorization: $TA" >/dev/null
+expect "admin vê o histórico" "$(field 'd["totalItems"] >= 7')" True
+expect "ninguém escreve no histórico pela API" "$(code -X POST "$C/share_audit/records" -H "Authorization: $TA" -d '{"event":"created"}')" 403
+expect "pedido pendente para a admin" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"ana@ex.org"}')" 200
+expect "pedido cruzado vira amizade aceita" "$(code -X POST "$FR" -H "Authorization: $TA" -d '{"email":"bia@ex.org"}' >/dev/null; field 'd["status"]')" accepted
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

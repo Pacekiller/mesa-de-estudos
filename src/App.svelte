@@ -25,6 +25,9 @@
   import { adoptLocalAccount, flushAccount, openAccount } from './lib/core/account.svelte';
   import { mapView } from './lib/desk/mapview.svelte';
   import GlobalMap from './lib/desk/GlobalMap.svelte';
+  import SharedDesk from './lib/desk/SharedDesk.svelte';
+  import SocialDialogs from './lib/desk/SocialDialogs.svelte';
+  import { closeShared, dropShare, shared, socialUi, startSocial, stopSocial } from './lib/core/social.svelte';
   import { localStore } from './lib/core/localstore';
   import type { DeskRec } from './lib/core/types';
 
@@ -75,6 +78,9 @@
     sync = null;
     const local = new LocalBackend();
     const pb = client();
+    // Amigos e mesas compartilhadas: com conta e servidor no ar (mesmo para contas de leitura).
+    if (mode === 'server' && user && pb && !session.offline) void startSocial(pb);
+    else stopSocial();
     const openLocal = async () => {
       await setFileScope('local');
       await openDesks(null, null);
@@ -124,6 +130,15 @@
     s.start(got.offline);
   }
 
+  async function leaveShared() {
+    const s = shared.open;
+    if (!s) return;
+    const r = await ask(`Sair da mesa “${s.deskName}”?`, `Ela deixa de aparecer para você. Para voltar, ${s.ownerName} precisa compartilhá-la de novo.`, [['y', 'Sair', 'danger'], ['', 'Cancelar']]);
+    if (r !== 'y') return;
+    closeShared();
+    await dropShare(s.id).catch(() => {});
+  }
+
   let verifyNote = $state('');
   async function resend() {
     verifyNote = (await resendVerification()) ? 'E-mail de confirmação reenviado.' : 'Não foi possível enviar agora. O servidor pode estar sem envio de e-mails configurado.';
@@ -144,7 +159,15 @@
       <span>{verifyNote}</span>
     </div>
   {/if}
-  {#if desk.loaded && mapView.open}
+  {#if shared.open}
+    <div class="notice shared-bar" role="status">
+      <span>Mesa <b>“{shared.open.deskName}”</b>, de {shared.open.ownerName} · somente leitura{shared.open.expires ? ` · até ${new Date(shared.open.expires.replace(' ', 'T')).toLocaleDateString('pt-BR')}` : ''}</span>
+      <button class="btn" type="button" onclick={closeShared}>Voltar às minhas mesas</button>
+      <button class="btn" type="button" onclick={leaveShared}>Sair do compartilhamento</button>
+    </div>
+    <SharedDesk />
+    <StorageBar />
+  {:else if desk.loaded && mapView.open}
     <GlobalMap />
     <StorageBar />
   {:else if desk.loaded}
@@ -158,3 +181,4 @@
 <ExtManager bind:open={extsOpen} />
 <AskHost />
 <MentionPicker />
+<SocialDialogs bind:which={socialUi.which} />

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { getContext, onMount, untrack } from 'svelte';
   import type { Editor } from '@tiptap/core';
   import { hint } from '../core/shortcuts.svelte';
   import { sanitize } from './convert';
@@ -45,6 +45,10 @@
     cls?: string;
   } = $props();
 
+  /** Dentro da mesa compartilhada (somente leitura): sem edição e sem barra. */
+  const readonly = getContext<boolean>('mesa:readonly') === true;
+  const bar = $derived(readonly ? 'none' : toolbar);
+
   let host: HTMLDivElement;
   let lib = $state<Lib | null>(null);
   let ed = $state<Editor | null>(null);
@@ -73,6 +77,7 @@
         placeholder,
         label,
         images: images ? imgHost : undefined,
+        editable: !readonly,
         mentions: mentionApi,
         onChange: (h) => {
           last = h;
@@ -130,8 +135,8 @@
   };
 </script>
 
-<div class="rt rt-{toolbar} {cls}">
-  {#if toolbar !== 'none'}
+<div class="rt rt-{bar} {cls}">
+  {#if bar !== 'none'}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="rt-bar" role="toolbar" aria-label="Formatação" tabindex="-1" onmousedown={keep}>
       <button class="btn" type="button" title={hint('ed.bold')} aria-label="Negrito" aria-pressed={on('bold')} onclick={() => act('ed.bold')}><b>N</b></button>

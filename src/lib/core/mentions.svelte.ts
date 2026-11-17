@@ -8,6 +8,7 @@ import { outOfMentions, TOKEN, tokenOf } from './mentiontext';
 import { ask, toast } from '../ui/dialogs.svelte';
 import { esc } from '../rich/convert';
 import { mapView } from '../desk/mapview.svelte';
+import { shared } from './social.svelte';
 
 /**
  * Menções entre widgets:  @widget:[Mesa]:[Tipo]:[Nome]:[linha opcional].
@@ -26,8 +27,10 @@ const MAX_CHAIN = 8;
 
 /** Segue a herança de um removido até um widget que existe (ou nada). */
 export function resolve(id: string): WidgetRec | null {
-  let w: WidgetRec | undefined = desk.widgets[id];
-  for (let i = 0; w?.gone && i < MAX_CHAIN; i++) w = w.heir ? desk.widgets[w.heir] : undefined;
+  // Na mesa compartilhada, só os widgets dela (os do amigo, não os meus).
+  const pool = shared.open ? shared.open.widgets : desk.widgets;
+  let w: WidgetRec | undefined = pool[id];
+  for (let i = 0; w?.gone && i < MAX_CHAIN; i++) w = w.heir ? pool[w.heir] : undefined;
   return w && !w.gone ? w : null;
 }
 
@@ -35,8 +38,17 @@ const typeName = (w: WidgetRec) => getDef(w.type)?.name ?? (w.type.startsWith('e
 
 /** Texto da menção com os nomes atuais. Removido: "widget removido", e o herdeiro se houver. */
 export function labelOf(id: string, line?: number | string | null, depth = 0): string {
-  const w = desk.widgets[id];
   const ln = line ? `:[${line}]` : '';
+  const sh = shared.open;
+  if (sh) {
+    // Mesa compartilhada: o que não veio com ela é de outra mesa da dona e fica sem nome.
+    const s = sh.widgets[id];
+    if (!s) return '@widget não compartilhado';
+    if (!s.gone) return `@widget:[${sh.deskName}]:[${typeName(s)}]:[${s.title}]${ln}`;
+    const next = s.heir && depth < MAX_CHAIN ? ` → ${labelOf(s.heir, null, depth + 1)}` : '';
+    return `@widget removido “${s.title}”${next}`;
+  }
+  const w = desk.widgets[id];
   if (w && !w.gone) return `@widget:[${deskName(deskOf(w))}]:[${typeName(w)}]:[${w.title}]${ln}`;
   if (!w) return '@widget removido';
   const next = w.heir && desk.widgets[w.heir] && depth < MAX_CHAIN ? ` → ${labelOf(w.heir, null, depth + 1)}` : '';
@@ -140,6 +152,21 @@ setHeirRule((w, gone) => {
 
 /** Abre a mesa do widget citado e o destaca (seguindo a herança, se ele foi removido). */
 export async function goTo(id: string, line?: number) {
+  if (shared.open) {
+    const s = resolve(id);
+    const el = s && document.querySelector<HTMLElement>(`section.w[data-id="${s.id}"]`);
+    if (!el) {
+      toast('Este widget não está compartilhado com você.');
+      return;
+    }
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 1800);
+    if (line && line > 0) showLine(el, line);
+    return;
+  }
   const w = resolve(id);
   if (!w) {
     toast('Este widget foi removido.');

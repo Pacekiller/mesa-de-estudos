@@ -7,6 +7,7 @@
   import { incorporate, stackable } from '../core/notestack';
   import { toast } from '../ui/dialogs.svelte';
   import { mapView } from './mapview.svelte';
+  import { closeShared, shared, social, socialUi } from '../core/social.svelte';
   import { goToLogin, logout, session } from '../core/session.svelte';
   import { GROUP_LABEL, ROLE_LABEL, type WidgetDef, type WidgetGroup } from '../core/types';
   import { isTauri } from '../core/util';
@@ -53,6 +54,7 @@
   const totalSaved = $derived(Object.values(desk.widgets).filter((w) => savedIn(w)).length);
 
   function step(dir: 1 | -1) {
+    closeShared();
     const list = deskList();
     if (list.length < 2) return;
     const i = list.findIndex((d) => d.id === desk.current);
@@ -75,6 +77,7 @@
   function create(d: WidgetDef) {
     plusOpen = false;
     mapView.open = false;
+    closeShared();
     if (d.type === 'notestack') {
       const st = incorporate();
       toast(st ? `${st.data.notes.length} notas adesivas incorporadas em “${st.title}”.` : 'Para incorporar, deixe ao menos duas notas adesivas abertas nesta mesa (permanentes não entram).');
@@ -157,8 +160,8 @@
   <span class="sp"></span>
   <div class="bar-right">
     <span class="save" data-s={statusKind}>{STATUS[desk.status]}</span>
-    <button class="btn" type="button" aria-pressed={mapView.open} title="Mapa mental global, com widgets de todas as mesas{comboFor('desk.map') ? ` (${comboFor('desk.map')})` : ''}" onclick={() => (mapView.open = !mapView.open)}>Mapa global</button>
-    {#if !mapView.open}<button class="btn" type="button" onclick={() => tidy(scroller?.clientWidth ?? 1200)}>Organizar</button>{/if}
+    <button class="btn" type="button" aria-pressed={mapView.open} onclickcapture={() => closeShared()} title="Mapa mental global, com widgets de todas as mesas{comboFor('desk.map') ? ` (${comboFor('desk.map')})` : ''}" onclick={() => (mapView.open = !mapView.open)}>Mapa global</button>
+    {#if !mapView.open && !shared.open}<button class="btn" type="button" onclick={() => tidy(scroller?.clientWidth ?? 1200)}>Organizar</button>{/if}
     <button class="btn" type="button" onclick={onexts}>Extensões</button>
     <button class="btn look-btn" type="button" bind:this={lookBtn} aria-haspopup="dialog" aria-expanded={lookOpen} onclick={toggleLook}>Aparência</button>
     <button class="btn" type="button" onclick={onbackup}>Backup</button>
@@ -228,6 +231,9 @@
   <div class="menu right" role="menu" style="top:52px">
     {#if session.user}
       <div class="who"><b>{session.user.name || session.user.email}</b>{session.user.email} · {ROLE_LABEL[session.user.role]}</div>
+      {#if social.ready}
+        <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; socialUi.which = 'friends'; }}>Amigos{social.friends.some((f) => f.status === 'pending' && !f.outgoing) ? ' (pedido novo)' : ''}</button></div>
+      {/if}
       {#if session.user.role === 'admin'}
         <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; onusers(); }}>Administração</button></div>
       {/if}

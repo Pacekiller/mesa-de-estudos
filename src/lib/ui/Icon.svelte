@@ -22,6 +22,7 @@
     stack: '<rect x="2" y="5" width="9" height="9" rx="1"/><path d="M5 5V3h9v9h-3"/>',
     drawer: '<rect x="2" y="2.500" width="12" height="11" rx="1.200"/><path d="M2 8h12M6.500 5.200h3M6.500 10.700h3"/>',
     globe: '<circle cx="8" cy="8" r="2"/><circle cx="3" cy="4" r="1.300"/><circle cx="13" cy="4" r="1.300"/><circle cx="3.500" cy="12.500" r="1.300"/><circle cx="12.500" cy="12.500" r="1.300"/><path d="M4.200 4.800 6.300 6.800M11.800 4.800 9.700 6.800M4.600 11.600 6.400 9.400M11.400 11.600 9.600 9.400" stroke-dasharray="1.500 1.500"/>',
+    share: '<circle cx="12" cy="3.500" r="1.800"/><circle cx="4" cy="8" r="1.800"/><circle cx="12" cy="12.500" r="1.800"/><path d="M5.600 7.100 10.400 4.400M5.600 8.900l4.800 2.700"/>',
     edit: '<path d="M10.500 2.500 13.500 5.500 6 13H3v-3z"/><path d="m9 4 3 3"/>',
     desk: '<rect x="2" y="3" width="12" height="8" rx="1.200"/><path d="M5 14h6M8 11v3"/>',
     user: '<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.6-2.4 2.6-3.5 5-3.5s4.400 1.100 5 3.500"/>'

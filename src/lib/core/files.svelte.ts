@@ -152,7 +152,14 @@ export async function addImage(input: Blob, name = ''): Promise<{ key: string; w
  * Endereço local (blob:) da imagem. `full` pede o original (para exportar); sem ele, basta
  * a versão de tela. Devolve null se a imagem ainda não chegou ao servidor ou não há rede.
  */
+/** Outra origem para as imagens (a mesa compartilhada aberta, que é de outra conta). */
+let override: ((key: string) => Promise<string | null>) | null = null;
+export function setImageOverride(fn: typeof override) {
+  override = fn;
+}
+
 export function imageUrl(key: string, full = false): Promise<string | null> {
+  if (override) return override(key);
   const have = urls.get(key);
   if (have && (!full || have.full)) return Promise.resolve(have.url);
   const id = key + (full ? ':f' : '');

@@ -7,6 +7,8 @@
   import Icon from '../ui/Icon.svelte';
   import { offerHeirs } from '../core/mentions.svelte';
   import { mapView } from './mapview.svelte';
+  import { closeShared, openShared, shared, social, socialUi } from '../core/social.svelte';
+  import { canStore } from '../core/session.svelte';
 
   /**
    * Seletor de mesas na barra: trocar, criar, renomear, duplicar e excluir.
@@ -21,7 +23,8 @@
   let fresh = $state('');
 
   const list = $derived(deskList());
-  const current = $derived(deskName(desk.current));
+  const current = $derived(shared.open ? `${shared.open.deskName} · ${shared.open.ownerName}` : deskName(desk.current));
+  const canShare = $derived(social.ready && canStore());
 
   $effect(() => {
     if (!open || !btn) return;
@@ -34,6 +37,7 @@
 
   function go(key: string) {
     mapView.open = false;
+    closeShared();
     switchDesk(key);
     open = false;
   }
@@ -108,7 +112,7 @@
   <div class="desk-menu" role="menu" aria-label="Mesas" style="top:{pos.top}px;left:{pos.left}px">
     <div class="menu-h">Mesas</div>
     {#each list as d (d.id)}
-      <div class="dm-row" class:on={d.id === desk.current}>
+      <div class="dm-row" class:on={!shared.open && d.id === desk.current}>
         {#if editing === d.id}
           <input
             class="inp dm-edit"
@@ -125,6 +129,9 @@
             {#if d.id === MAIN_DESK}<span class="dm-tag">principal</span>{/if}
             {#if d.id === desk.current}<span class="dm-tag">{openWidgets().length} abertos</span>{/if}
           </button>
+          {#if canShare}
+            <button class="hb" type="button" aria-label="Compartilhar {d.name}" title="Compartilhar com amigos, em somente leitura" onclick={() => { open = false; socialUi.which = `share:${d.id}`; }}><Icon name="share" /></button>
+          {/if}
           <button class="hb" type="button" aria-label="Renomear {d.name}" title="Renomear" onclick={() => startEdit(d.id)}><Icon name="edit" /></button>
           <button class="hb" type="button" aria-label="Duplicar {d.name}" title="Duplicar a mesa com os widgets dela" onclick={() => duplicate(d.id)}><Icon name="dup" /></button>
           {#if d.id !== MAIN_DESK}
@@ -135,6 +142,17 @@
         {/if}
       </div>
     {/each}
+    {#if social.withMe.length}
+      <div class="menu-h">Compartilhadas comigo</div>
+      {#each social.withMe as s (s.id)}
+        <div class="dm-row dm-shared" class:on={shared.open?.id === s.id}>
+          <button class="dm-go" type="button" role="menuitemradio" aria-checked={shared.open?.id === s.id} onclick={() => { mapView.open = false; open = false; void openShared(s.id); }}>
+            <span class="dm-name">{s.deskName} <small>· {s.ownerName}</small></span>
+            <span class="dm-tag">só leitura</span>
+          </button>
+        </div>
+      {/each}
+    {/if}
     <form class="dm-new" onsubmit={(e) => { e.preventDefault(); create(); }}>
       <input class="inp" type="text" maxlength={NAME_MAX} placeholder="Nome da mesa nova" aria-label="Nome da mesa nova" bind:value={fresh} />
       <button class="btn pri" type="submit" disabled={!fresh.trim()}>Criar</button>

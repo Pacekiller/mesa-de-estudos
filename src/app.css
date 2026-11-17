@@ -595,3 +595,20 @@ dialog.wide{width:min(720px,calc(100vw - 32px))}
 .gm-tag input[type=color]{width:22px;height:22px;padding:0;border:0;background:transparent}
 .gm-grp{width:96px;padding:2px 6px;font-size:12px}
 .gm-tags form .inp:first-child{flex:1;min-width:0}
+/* Amigos e mesas compartilhadas (etapa 4, fase 5) */
+dialog.social{width:min(520px,calc(100vw - 24px))}
+dialog.social h3{font-size:13px;margin:14px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.so-row{display:flex;align-items:center;gap:6px;padding:4px 0}
+.so-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.so-row small{color:var(--muted)}
+.so-share{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.so-share label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+.so-hist{margin:0;padding-left:18px;font-size:12px;color:var(--muted);max-height:140px;overflow:auto}
+.shared-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.shared-bar b{font-weight:600}
+.w.ro .w-head{cursor:default}
+fieldset.w-body{border:0;margin:0;padding:0;min-width:0}
+fieldset.w-body:disabled{opacity:1}
+.dm-shared .dm-name small{color:var(--muted);font-size:11px}
+.w.ro .mesa-img-size{display:none}
+.w.ro .mesa-img-wrap,.w.ro .mesa-img-wrap.sel{outline:none;box-shadow:none}
