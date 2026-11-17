@@ -13,8 +13,9 @@ com servidor para vários usuários, cada um com a sua mesa, sem leitura cruzada
 ## Etapa 1 (este código)
 
 - Mesa com posição livre, empilhamento, organizar, backup em arquivo.
-- Sete widgets: nota adesiva, cards de leitura rápida, mapa mental, caderno pautado,
-  cronômetro/alarme, tarefas e progresso de leitura.
+- Onze widgets: nota adesiva, cards de leitura rápida, mapa mental, caderno pautado,
+  cronômetro/alarme, tarefas, progresso de leitura, repetição espaçada, notas Cornell,
+  calendário de revisões e kanban.
 - Fechar perguntando se salva; widgets salvos reabrem pelo menu do seu tipo.
 - Três modos de uso: sem conta (dados no dispositivo), com conta (dados no servidor) e
   app instalado apontando ou não para um servidor.
@@ -69,8 +70,41 @@ O painel do PocketBase fica em `http://127.0.0.1:8090/_/` (crie o superusuário 
 
 ```bash
 npm run check          # tipos (svelte-check + tsc)
-npm run test:server    # 68 conferências das regras de acesso, num banco temporário
+npm run test:server    # 87 conferências das regras de acesso, num banco temporário
 ```
+
+## Etapa 3: sincronização, administração e distribuição
+
+**Sincronização**
+
+- O que ainda não chegou ao servidor fica guardado no dispositivo e sobe quando a rede
+  volta, mesmo depois de fechar e reabrir a aplicação.
+- A última mesa conhecida fica em cópia local: o app instalado abre a mesa da conta sem rede.
+- Alterações feitas em outro dispositivo da mesma conta aparecem ao vivo. Em caso de
+  conflito no mesmo widget, vale a alteração mais recente.
+
+**Administração** (Conta > Administração, só o Administrador)
+
+- Cadastro aberto, só com convite ou fechado. Convites valem 7 dias e servem uma vez.
+- Exigir e-mail confirmado para gravar. Requer o envio de e-mails configurado no painel do
+  PocketBase (Settings > Mail settings).
+- Cotas por conta: número de widgets (padrão 300) e total de dados (padrão 50 MB).
+- Backup automático diário do banco às 03:00, mantendo os 7 últimos, em
+  `server/pb_data/backups`. Ajuste ou envie para S3 no painel (Settings > Backups).
+
+**Distribuição**
+
+- `.github/workflows/ci.yml`: tipos, build e teste das regras do servidor a cada push.
+- `.github/workflows/release.yml`: ao empurrar uma tag `v*`, gera instaladores para Linux e
+  Windows e cria um rascunho de release.
+
+```bash
+npm version 0.3.1          # atualiza package.json e cria a tag v0.3.1
+git push --follow-tags
+```
+
+A versão do app instalável vem de `package.json`. Para commits e tags assinados, use
+`npm version --sign-git-tag` com `commit.gpgsign` ligado.
 
 ## Publicar na web
 
@@ -106,7 +140,8 @@ src/
     registry.svelte.ts     tipos de widget registrados
     desk.svelte.ts         estado da mesa, ações e gravação agrupada
     backend.ts             LocalBackend (dispositivo) e PocketBackend (servidor)
-    session.svelte.ts      servidor, login, papel da conta
+    session.svelte.ts      servidor, login, papel da conta, opções e convites
+    sync.ts                pendências sem rede, cópia local e atualização ao vivo
     seed.ts                widgets de exemplo da primeira abertura
   lib/desk/                barra, superfície e moldura dos widgets
   lib/widgets/             um componente por tipo + index.ts com os registros
@@ -120,7 +155,8 @@ src/
 server/
   pb_migrations/           papéis, widgets, extensões, instalações e auditoria
   pb_hooks/
-    papeis.pb.js           primeira conta vira Administrador
+    papeis.pb.js           cadastro: primeira conta Administrador, convites, cadastro fechado
+    admin.pb.js            configuração pública e geração de convites
     extensoes.pb.js        rotas /api/mesa/ext e limites dos widgets de extensão
     mesa.js                funções compartilhadas pelos hooks
 kit-extensao/              projeto modelo para escrever uma extensão em Svelte
@@ -150,18 +186,20 @@ registerWidget({
 | Leitor | Usar a mesa só no próprio dispositivo; o servidor recusa gravações |
 | Usuário | Guardar a própria mesa no servidor |
 | Avaliador | Como Usuário, e ainda ler a fila, aprovar, recusar e retirar extensões do catálogo |
-| Administrador | Como Avaliador, e ainda definir papéis (Conta > Usuários e papéis) e ver a auditoria |
+| Administrador | Como Avaliador, e ainda definir papéis, opções do servidor e convites (Conta > Administração) e ver a auditoria |
 
 As regras ficam no servidor (`server/pb_migrations`): ninguém muda o próprio papel, e cada
 conta só lê e altera os próprios widgets.
 
 ## Limites conhecidos
 
-- Com conta, a mesa precisa de conexão: não há fila de alterações feitas sem rede.
-- A mesma conta aberta em dois dispositivos ao mesmo tempo não se atualiza ao vivo;
-  vale a última gravação de cada widget.
-- O cadastro é aberto e não exige confirmação de e-mail. Para restringir, ajuste a regra
-  de criação de `users` ou configure o envio de e-mails no painel do PocketBase.
+- Na web, abrir a aplicação sem rede não é possível (ela é servida pelo servidor); a fila de
+  pendências cobre a queda de rede com a página aberta. No app instalado, abre sem rede.
+- A cópia local da mesa usa o armazenamento do navegador (cerca de 5 MB). Mesas maiores
+  que isso não abrem sem rede, mas as pendências continuam guardadas.
+- Widgets de extensão e o caderno em edição não se atualizam ao vivo enquanto abertos em
+  dois dispositivos; atualizam ao reabrir.
+- Os fluxos do GitHub Actions ainda não rodaram: confira o primeiro resultado na aba Actions.
 - O identificador do app (`io.github.pacekiller.mesa-de-estudos`) é provisório.
 - Extensões no app instalado: a política de segurança do Tauri foi ajustada para permitir o
   iframe isolado (`script-src 'unsafe-inline'`), mas isso ainda não foi validado num build

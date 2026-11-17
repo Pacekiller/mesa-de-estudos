@@ -34,6 +34,12 @@
   });
 
   let pending = false;
+  // Conteúdo alterado em outro dispositivo: atualiza a folha, a não ser que se esteja escrevendo nela.
+  $effect(() => {
+    const html = clean(data.html);
+    if (ed && !pending && document.activeElement !== ed && html !== ed.innerHTML) ed.innerHTML = html;
+  });
+
   const changed = () => {
     pending = true;
     clearTimeout(timer);

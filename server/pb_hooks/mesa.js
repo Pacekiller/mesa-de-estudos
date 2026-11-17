@@ -105,4 +105,40 @@ function checkWidget(app, record) {
   }
 }
 
-module.exports = { LIMITS, isStaff, canWrite, parseHeader, lint, audit, inCatalog, checkWidget };
+/** Opções do servidor (registro único de mesa_settings), com padrões seguros se faltar. */
+function settings(app) {
+  const d = { signup: "open", requireVerified: false, maxWidgets: 300, maxDataMB: 50 };
+  try {
+    const r = app.findRecordById("mesa_settings", "mesasettings000");
+    d.signup = r.getString("signup") || d.signup;
+    d.requireVerified = r.getBool("requireVerified");
+    d.maxWidgets = r.getInt("maxWidgets") || d.maxWidgets;
+    d.maxDataMB = r.getInt("maxDataMB") || d.maxDataMB;
+  } catch (_) {}
+  return d;
+}
+
+/** Com a opção ligada, só contas com e-mail confirmado gravam (o Administrador sempre grava). */
+function requireActive(app, auth) {
+  if (!auth) return;
+  if (settings(app).requireVerified && !auth.getBool("verified") && auth.getString("role") !== "admin") {
+    throw new ForbiddenError("Confirme seu e-mail para gravar no servidor.");
+  }
+}
+
+/** Cotas por conta: número de widgets e total de dados guardados. */
+function checkQuota(app, record, isNew) {
+  const cfg = settings(app);
+  const owner = record.getString("owner");
+  if (isNew) {
+    const n = app.countRecords("widgets", $dbx.hashExp({ owner: owner }));
+    if (n >= cfg.maxWidgets) throw new BadRequestError("Limite de " + cfg.maxWidgets + " widgets por conta atingido. Exclua widgets salvos que não usa mais.");
+  }
+  const r = new DynamicModel({ total: 0 });
+  app.db().newQuery("SELECT COALESCE(SUM(LENGTH(data)),0) as total FROM widgets WHERE owner = {:o} AND id != {:i}")
+    .bind({ o: owner, i: record.id }).one(r);
+  const total = r.total + record.getString("data").length;
+  if (total > cfg.maxDataMB * 1000000) throw new BadRequestError("Limite de " + cfg.maxDataMB + " MB de dados por conta atingido.");
+}
+
+module.exports = { LIMITS, isStaff, canWrite, parseHeader, lint, audit, inCatalog, checkWidget, settings, requireActive, checkQuota };

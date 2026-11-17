@@ -1,6 +1,9 @@
 <script lang="ts">
   import { desk, exportAll, replaceAll } from '../core/desk.svelte';
-  import { listAccounts, session, setRole, setServerUrl, type Account } from '../core/session.svelte';
+  import {
+    createInvite, deleteInvite, listAccounts, listInvites, loadSettings, saveSettings, session, setRole, setServerUrl,
+    type Account, type Invite, type ServerSettings
+  } from '../core/session.svelte';
   import { ROLE_HELP, ROLE_LABEL, type Role, type WidgetRec } from '../core/types';
   import { uid } from '../core/util';
 
@@ -9,6 +12,9 @@
   let dlg: HTMLDialogElement;
   let msg = $state('');
   let accounts = $state<Account[]>([]);
+  let settings = $state<ServerSettings | null>(null);
+  let invites = $state<Invite[]>([]);
+  let inviteNote = $state('');
   let url = $state('');
   let fileInput = $state<HTMLInputElement>();
   const ROLES: Role[] = ['reader', 'user', 'reviewer', 'admin'];
@@ -26,6 +32,8 @@
   async function loadUsers() {
     try {
       accounts = await listAccounts();
+      settings = await loadSettings();
+      invites = await listInvites();
     } catch {
       msg = 'Não foi possível listar as contas. Só o Administrador tem acesso.';
     }
@@ -39,6 +47,37 @@
     } catch {
       msg = 'O servidor recusou a mudança.';
       await loadUsers();
+    }
+  }
+
+  async function applySettings(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (!settings) return;
+    try {
+      await saveSettings($state.snapshot(settings));
+      msg = 'Opções do servidor salvas.';
+    } catch {
+      msg = 'O servidor recusou as opções. Confira os valores.';
+    }
+  }
+
+  async function newInvite() {
+    try {
+      const inv = await createInvite(inviteNote.trim(), 7);
+      invites = [inv, ...invites];
+      inviteNote = '';
+      msg = `Convite criado: ${inv.code} (vale por 7 dias).`;
+    } catch {
+      msg = 'Não foi possível criar o convite.';
+    }
+  }
+
+  async function dropInvite(inv: Invite) {
+    try {
+      await deleteInvite(inv.id);
+      invites = invites.filter((i) => i.id !== inv.id);
+    } catch {
+      msg = 'Não foi possível apagar o convite.';
     }
   }
 
@@ -108,7 +147,46 @@
       <input id="bk-file" type="file" accept=".json,application/json" bind:this={fileInput} onchange={importFile} hidden />
     </div>
   {:else if which === 'users'}
-    <h2>Usuários e papéis</h2>
+    <h2>Administração</h2>
+    <div class="adm">
+      {#if settings}
+        <h3>Opções do servidor</h3>
+        <form onsubmit={applySettings}>
+          <div class="grid form" style="padding:0">
+            <label for="ad-signup">Cadastro
+              <select id="ad-signup" bind:value={settings.signup}>
+                <option value="open">Aberto</option>
+                <option value="invite">Só com convite</option>
+                <option value="closed">Fechado</option>
+              </select>
+            </label>
+            <label for="ad-maxw">Widgets por conta<input class="inp" id="ad-maxw" type="number" min="1" max="5000" bind:value={settings.maxWidgets} /></label>
+            <label for="ad-maxd">Dados por conta (MB)<input class="inp" id="ad-maxd" type="number" min="1" max="2000" bind:value={settings.maxDataMB} /></label>
+          </div>
+          <label class="chk form" for="ad-ver" style="padding:8px 0;display:flex;flex-direction:row;gap:6px;align-items:center;font-size:13px;color:var(--ink)">
+            <input id="ad-ver" type="checkbox" bind:checked={settings.requireVerified} /> Exigir e-mail confirmado para gravar (requer envio de e-mails configurado no painel do PocketBase)
+          </label>
+          <button class="btn pri" type="submit">Salvar opções</button>
+        </form>
+
+        <h3>Convites</h3>
+        <div class="row">
+          <input class="inp" type="text" placeholder="Para quem é (opcional)" aria-label="Anotação do convite" maxlength="120" style="flex:1;min-width:0" bind:value={inviteNote} />
+          <button class="btn" type="button" onclick={newInvite}>Gerar convite</button>
+        </div>
+        <ul class="users" style="margin-top:6px;max-height:22vh">
+          {#each invites as inv (inv.id)}
+            <li>
+              <span class="em"><code>{inv.code}</code><small>{inv.note || 'sem anotação'} · {inv.usedBy ? 'usado' : `vale até ${inv.expires.slice(0, 10)}`}</small></span>
+              <button class="btn danger" type="button" onclick={() => dropInvite(inv)}>Apagar</button>
+            </li>
+          {:else}
+            <li><span class="em"><small>Nenhum convite gerado.</small></span></li>
+          {/each}
+        </ul>
+      {/if}
+      <h3>Usuários e papéis</h3>
+    </div>
     <p>O papel vale a partir do próximo acesso da pessoa.</p>
     <ul class="users">
       {#each accounts as a (a.id)}

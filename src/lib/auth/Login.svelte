@@ -6,13 +6,15 @@
   let name = $state('');
   let email = $state('');
   let password = $state('');
+  let invite = $state('');
+  const mode = $derived(session.config.signup);
   let error = $state('');
   let busy = $state(false);
 
   async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     busy = true;
-    error = creating ? await signup(name.trim(), email.trim(), password) : await login(email.trim(), password);
+    error = creating ? await signup(name.trim(), email.trim(), password, invite.trim()) : await login(email.trim(), password);
     busy = false;
   }
 </script>
@@ -20,8 +22,11 @@
 <div class="login">
   <div class="login-card">
     <h1>Mesa de Estudos</h1>
-    <p>{creating ? 'Crie sua conta para guardar a mesa no servidor.' : 'Entre para abrir a sua mesa em qualquer dispositivo.'}</p>
+    <p>{creating ? (session.config.firstRun ? 'Esta é a primeira conta do servidor: ela será o Administrador.' : 'Crie sua conta para guardar a mesa no servidor.') : 'Entre para abrir a sua mesa em qualquer dispositivo.'}</p>
     <form class="form" onsubmit={submit}>
+      {#if creating && mode === 'invite'}
+        <label for="lg-invite">Código de convite<input class="inp" id="lg-invite" type="text" autocomplete="off" bind:value={invite} required maxlength="40" /></label>
+      {/if}
       {#if creating}
         <label for="lg-name">Nome<input class="inp" id="lg-name" type="text" autocomplete="name" bind:value={name} required maxlength="80" /></label>
       {/if}
@@ -31,7 +36,11 @@
       <button class="btn pri" type="submit" disabled={busy}>{busy ? 'Aguarde…' : creating ? 'Criar conta' : 'Entrar'}</button>
     </form>
     <div class="row" style="justify-content:space-between">
-      <button class="linkbtn" type="button" onclick={() => { creating = !creating; error = ''; }}>{creating ? 'Já tenho conta' : 'Criar conta'}</button>
+      {#if mode !== 'closed' || creating}
+        <button class="linkbtn" type="button" onclick={() => { creating = !creating; error = ''; }}>{creating ? 'Já tenho conta' : mode === 'invite' ? 'Criar conta com convite' : 'Criar conta'}</button>
+      {:else}
+        <span class="sub" style="font-size:13px;color:var(--muted)">Cadastro fechado neste servidor</span>
+      {/if}
       <button class="linkbtn" type="button" onclick={useLocal}>Usar sem conta, só neste dispositivo</button>
     </div>
     <p>Servidor: {session.serverUrl} · <button class="linkbtn" type="button" onclick={onserver}>trocar</button></p>

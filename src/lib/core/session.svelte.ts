@@ -13,18 +13,51 @@ export interface Account {
   email: string;
   name: string;
   role: Role;
+  verified: boolean;
+}
+
+/** O que o servidor informa antes do login. */
+export interface ServerConfig {
+  signup: 'open' | 'invite' | 'closed';
+  requireVerified: boolean;
+  firstRun: boolean;
 }
 
 export const session = $state({
   mode: 'boot' as 'boot' | 'login' | 'local' | 'server',
   serverUrl: '',
   serverOk: false,
+  /** Há conta lembrada, mas o servidor não respondeu: a mesa abre da cópia local. */
+  offline: false,
+  config: { signup: 'open', requireVerified: false, firstRun: false } as ServerConfig,
   user: null as Account | null
 });
+
+/** A conta pode gravar no servidor (papel e, se exigido, e-mail confirmado). */
+export const canStore = () =>
+  !!session.user &&
+  session.user.role !== 'reader' &&
+  (!session.config.requireVerified || session.user.verified || session.user.role === 'admin');
 
 const URL_KEY = 'mesa:server';
 const LOCAL_KEY = 'mesa:preferLocal';
 let pb: PocketBase | null = null;
+let retry: ReturnType<typeof setInterval> | undefined;
+
+async function reconnect() {
+  if (!pb) return;
+  try {
+    await pb.health.check();
+    session.serverOk = true;
+    session.offline = false;
+    clearInterval(retry);
+    try {
+      session.config = await pb.send('/api/mesa/config', { method: 'GET' });
+      const auth = await pb.collection('users').authRefresh();
+      session.user = toAccount(auth.record);
+    } catch {}
+  } catch {}
+}
 
 export const client = () => pb;
 
@@ -42,7 +75,7 @@ function resolveUrl(): string {
 
 function toAccount(r: any): Account {
   const role = (['reader', 'user', 'reviewer', 'admin'] as Role[]).includes(r.role) ? r.role : 'user';
-  return { id: r.id, email: r.email ?? '', name: r.name ?? '', role };
+  return { id: r.id, email: r.email ?? '', name: r.name ?? '', role, verified: !!r.verified };
 }
 
 export async function boot() {
@@ -60,10 +93,23 @@ export async function boot() {
       session.serverOk = false;
     }
   }
+  session.offline = false;
+  clearInterval(retry);
   if (!session.serverOk || !pb) {
+    // Sem resposta do servidor, mas com conta lembrada: abre a mesa da conta pela cópia local.
+    if (pb?.authStore.isValid && pb.authStore.record) {
+      session.user = toAccount(pb.authStore.record);
+      session.offline = true;
+      session.mode = 'server';
+      retry = setInterval(reconnect, 15000);
+      return;
+    }
     session.mode = 'local';
     return;
   }
+  try {
+    session.config = await pb.send('/api/mesa/config', { method: 'GET' });
+  } catch {}
   if (pb.authStore.isValid) {
     try {
       const auth = await pb.collection('users').authRefresh();
@@ -108,14 +154,17 @@ export async function login(email: string, password: string): Promise<string> {
   }
 }
 
-export async function signup(name: string, email: string, password: string): Promise<string> {
+export async function signup(name: string, email: string, password: string, invite = ''): Promise<string> {
   if (!pb) return 'Nenhum servidor configurado.';
   try {
     // emailVisibility: quem pode ver o registro (a própria pessoa e o Administrador) vê também o e-mail.
-    await pb.collection('users').create({ name, email, password, passwordConfirm: password, role: 'user', emailVisibility: true });
-  } catch (e) {
+    await pb.collection('users').create({ name, email, password, passwordConfirm: password, role: 'user', emailVisibility: true, invite });
+  } catch (e: any) {
+    const msg = e?.response?.message;
+    if (e?.status === 403 || (msg && !e?.response?.data?.email && !e?.response?.data?.password && msg !== 'Failed to create record.')) return msg;
     return explain(e);
   }
+  if (session.config.requireVerified) void pb.collection('users').requestVerification(email).catch(() => {});
   return login(email, password);
 }
 
@@ -150,6 +199,60 @@ export async function setServerUrl(url: string) {
   } catch {}
   session.mode = 'boot';
   await boot();
+}
+
+/** Reenvia o e-mail de confirmação da conta atual. */
+export async function resendVerification(): Promise<boolean> {
+  if (!pb || !session.user) return false;
+  try {
+    await pb.collection('users').requestVerification(session.user.email);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Confere de novo a conta (ex.: depois de confirmar o e-mail em outra aba). */
+export async function refreshAccount() {
+  if (!pb) return;
+  try {
+    const auth = await pb.collection('users').authRefresh();
+    session.user = toAccount(auth.record);
+  } catch {}
+}
+
+/* ---- opções do servidor e convites (somente Administrador; o servidor confere) ---- */
+export interface ServerSettings {
+  signup: 'open' | 'invite' | 'closed';
+  requireVerified: boolean;
+  maxWidgets: number;
+  maxDataMB: number;
+}
+export interface Invite {
+  id: string;
+  code: string;
+  note: string;
+  usedBy: string;
+  expires: string;
+}
+const SETTINGS_ID = 'mesasettings000';
+
+export async function loadSettings(): Promise<ServerSettings> {
+  const r = await pb!.collection('mesa_settings').getOne(SETTINGS_ID);
+  return { signup: r.signup, requireVerified: !!r.requireVerified, maxWidgets: r.maxWidgets, maxDataMB: r.maxDataMB };
+}
+export async function saveSettings(s: ServerSettings) {
+  await pb!.collection('mesa_settings').update(SETTINGS_ID, s);
+  session.config = { ...session.config, signup: s.signup, requireVerified: s.requireVerified };
+}
+export async function listInvites(): Promise<Invite[]> {
+  return (await pb!.collection('invites').getFullList({ sort: '-created' })) as unknown as Invite[];
+}
+export async function createInvite(note: string, days: number): Promise<Invite> {
+  return pb!.send('/api/mesa/invites', { method: 'POST', body: { note, days } });
+}
+export async function deleteInvite(id: string) {
+  await pb!.collection('invites').delete(id);
 }
 
 /* ---- administração de papéis (somente Administrador; o servidor confere) ---- */

@@ -119,5 +119,31 @@ expect "removida: o código sai do servidor" "$(field 'd["code"]')" ""
 code "$AU&filter=(ext='$EX')" -H "Authorization: $TB" >/dev/null
 expect "removida: o histórico permanece" "$(field 'd["totalItems"] >= 8')" True
 
+
+# ------------------------------ administração ------------------------------
+S="$B/collections/mesa_settings/records/mesasettings000"
+code "$B/mesa/config" >/dev/null
+expect "configuração pública informa o modo de cadastro" "$(field 'd["signup"]')" open
+expect "usuária não lê as opções do servidor" "$(code "$S" -H "Authorization: $TB")" 404
+expect "usuária não altera as opções do servidor" "$(code -X PATCH "$S" -H "Authorization: $TB" -d '{"signup":"open"}')" 404
+expect "usuária não gera convite" "$(code -X POST "$B/mesa/invites" -H "Authorization: $TB" -d '{}')" 403
+expect "admin fecha o cadastro" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"signup":"closed"}')" 200
+expect "cadastro fechado recusa conta nova" "$(signup dani@ex.org Dani)" 403
+expect "admin muda para cadastro por convite" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"signup":"invite"}')" 200
+expect "sem convite o cadastro é recusado" "$(signup dani@ex.org Dani)" 400
+expect "admin gera convite" "$(code -X POST "$B/mesa/invites" -H "Authorization: $TA" -d '{"note":"Dani","days":3}')" 200
+INV="$(field 'd["code"]')"
+inv() { code -X POST "$U" -d "{\"email\":\"$1\",\"password\":\"senha12345\",\"passwordConfirm\":\"senha12345\",\"name\":\"x\",\"role\":\"user\",\"invite\":\"$2\"}"; }
+expect "convite inválido é recusado" "$(inv dani@ex.org errado)" 400
+expect "convite válido cria a conta" "$(inv dani@ex.org "$INV")" 200
+expect "convite usado não vale de novo" "$(inv eva@ex.org "$INV")" 400
+expect "admin exige e-mail confirmado" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"signup":"open","requireVerified":true}')" 200
+expect "sem e-mail confirmado não grava widget" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(widget ${W}5 "$BI")")" 403
+expect "sem e-mail confirmado não envia extensão" "$(code -X POST "$X" -H "Authorization: $TB" -d "$(payload '//v9' 0 '')")" 403
+expect "admin grava mesmo sem confirmar" "$(code -X POST "$R" -H "Authorization: $TA" -d "$(widget ${W}6 "$A")")" 200
+expect "admin reduz a cota para 1 widget" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"requireVerified":false,"maxWidgets":1}')" 200
+expect "acima da cota de widgets é recusado" "$(code -X POST "$R" -H "Authorization: $TA" -d "$(widget ${W}7 "$A")")" 400
+expect "dentro da cota, atualizar continua valendo" "$(code -X PATCH "$R/${W}6" -H "Authorization: $TA" -d '{"title":"ok"}')" 200
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

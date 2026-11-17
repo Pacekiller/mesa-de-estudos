@@ -41,6 +41,23 @@ export class LocalBackend implements Backend {
   }
 }
 
+/** Converte um registro da coleção `widgets` no formato usado pela mesa. */
+export function toRec(r: any): WidgetRec {
+  return {
+    id: r.id,
+    type: r.type,
+    title: r.title,
+    x: r.x,
+    y: r.y,
+    w: r.w,
+    h: r.h,
+    z: r.z,
+    closed: !!r.closed,
+    data: r.data ?? {},
+    updatedAt: r.clientUpdated || 0
+  };
+}
+
 /** Guarda a mesa na conta do usuário, no servidor PocketBase. */
 export class PocketBackend implements Backend {
   kind = 'server' as const;
@@ -54,19 +71,7 @@ export class PocketBackend implements Backend {
   async load(): Promise<WidgetRec[]> {
     const rows = await this.pb.collection('widgets').getFullList({ requestKey: null });
     this.known = new Set(rows.map((r) => r.id));
-    return rows.map((r) => ({
-      id: r.id,
-      type: r.type,
-      title: r.title,
-      x: r.x,
-      y: r.y,
-      w: r.w,
-      h: r.h,
-      z: r.z,
-      closed: !!r.closed,
-      data: r.data ?? {},
-      updatedAt: r.clientUpdated || 0
-    }));
+    return rows.map(toRec);
   }
 
   async save(w: WidgetRec) {
@@ -84,16 +89,25 @@ export class PocketBackend implements Backend {
       clientUpdated: w.updatedAt
     };
     const col = this.pb.collection('widgets');
+    // `known` pode estar incompleto quando a mesa abriu sem rede: tenta o outro caminho.
     if (this.known.has(w.id)) {
-      await col.update(w.id, body, { requestKey: null });
-    } else {
-      await col.create({ id: w.id, ...body }, { requestKey: null });
-      this.known.add(w.id);
+      try {
+        await col.update(w.id, body, { requestKey: null });
+        return;
+      } catch (e: any) {
+        if (e?.status !== 404) throw e;
+      }
     }
+    try {
+      await col.create({ id: w.id, ...body }, { requestKey: null });
+    } catch (e: any) {
+      if (e?.status !== 400 || this.known.has(w.id)) throw e;
+      await col.update(w.id, body, { requestKey: null });
+    }
+    this.known.add(w.id);
   }
 
   async remove(id: string) {
-    if (!this.known.has(id)) return;
     try {
       await this.pb.collection('widgets').delete(id, { requestKey: null });
     } catch (e: any) {

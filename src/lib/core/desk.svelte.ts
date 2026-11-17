@@ -7,7 +7,7 @@ import { toast } from '../ui/dialogs.svelte';
  * Estado da mesa e gravação. Os componentes alteram os registros diretamente
  * (são reativos) e chamam touch(id); a gravação é agrupada e feita um widget por vez.
  */
-export type SaveStatus = 'loading' | 'saving' | 'local' | 'server' | 'error';
+export type SaveStatus = 'loading' | 'saving' | 'local' | 'server' | 'offline' | 'error';
 
 export const desk = $state({
   widgets: {} as Record<string, WidgetRec>,
@@ -21,6 +21,61 @@ const inflight = new Set<string>();
 let failed = false;
 let timer: ReturnType<typeof setTimeout>;
 
+/** Pendências a guardar no dispositivo, para sobreviver a fechar a página sem rede. */
+export interface Pending {
+  dirty: WidgetRec[];
+  deleted: string[];
+  /** Mesa inteira, enviada só quando não há nada pendente (cópia para abrir sem rede). */
+  all: WidgetRec[] | null;
+}
+let persist: ((p: Pending) => void) | null = null;
+let persistTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function setPersist(fn: typeof persist) {
+  persist = fn;
+}
+
+function savePending(withAll = false) {
+  clearTimeout(persistTimer);
+  persistTimer = undefined;
+  if (!persist) return;
+  const ids = [...new Set([...dirty, ...inflight])];
+  persist({
+    dirty: ids.filter((id) => desk.widgets[id]).map((id) => $state.snapshot(desk.widgets[id]) as WidgetRec),
+    deleted: ids.filter((id) => !desk.widgets[id]),
+    all: withAll && !ids.length ? (Object.values($state.snapshot(desk.widgets)) as WidgetRec[]) : null
+  });
+}
+
+/* ---- alterações vindas de outro dispositivo ---- */
+const remoteJson = new Map<string, string>();
+
+export const isPending = (id: string) => dirty.has(id) || inflight.has(id);
+
+/** Aplica um widget recebido do servidor sem marcá-lo como alteração local. */
+export function applyRemote(w: WidgetRec) {
+  remoteJson.set(w.id, JSON.stringify([w.data, w.title]));
+  const cur = desk.widgets[w.id];
+  if (cur) Object.assign(cur, w);
+  else desk.widgets[w.id] = w;
+}
+
+export function applyRemoteDelete(id: string) {
+  remoteJson.delete(id);
+  delete desk.widgets[id];
+}
+
+/** true quando o conteúdo atual é exatamente o que veio do servidor (não regravar). */
+export const isRemoteEcho = (id: string, data: unknown, title: string) =>
+  remoteJson.get(id) === JSON.stringify([data, title]);
+
+/** Marca ids como pendentes sem mexer na data de alteração (pendências de uma sessão anterior). */
+export function markDirty(ids: string[]) {
+  if (!ids.length) return;
+  ids.forEach((id) => dirty.add(id));
+  schedule();
+}
+
 export const openWidgets = () => Object.values(desk.widgets).filter((w) => !w.closed);
 export const savedOf = (type: string) =>
   Object.values(desk.widgets).filter((w) => w.closed && w.type === type);
@@ -29,6 +84,7 @@ const topZ = () => Math.max(0, ...Object.values(desk.widgets).map((w) => w.z || 
 export async function initDesk(b: Backend, initial?: WidgetRec[]) {
   clearTimeout(timer);
   dirty.clear();
+  remoteJson.clear();
   backend = b;
   desk.loaded = false;
   desk.status = 'loading';
@@ -56,14 +112,16 @@ function schedule(ms = 700) {
   desk.status = 'saving';
   clearTimeout(timer);
   timer = setTimeout(flush, ms);
+  if (persist && !persistTimer) persistTimer = setTimeout(savePending, 400);
 }
 
 async function flush() {
   if (!backend) return;
   failed = false;
   await Promise.all([...dirty].map(push));
+  savePending(true);
   if (failed) {
-    desk.status = 'error';
+    desk.status = backend.kind === 'server' ? 'offline' : 'error';
     clearTimeout(timer);
     timer = setTimeout(flush, 5000);
   } else if (!dirty.size && !inflight.size) {
@@ -79,9 +137,15 @@ async function push(id: string) {
     const w = desk.widgets[id];
     if (w) await backend.save($state.snapshot(w) as WidgetRec);
     else await backend.remove(id);
-  } catch {
-    failed = true;
-    dirty.add(id);
+  } catch (e: any) {
+    const status = Number(e?.status) || 0;
+    if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
+      // O servidor recusou (cota, limite de extensão, permissão): repetir não adianta.
+      toast(`“${desk.widgets[id]?.title ?? 'Widget'}” não foi salvo na conta: ${e?.response?.message || 'o servidor recusou a gravação.'}`);
+    } else {
+      failed = true;
+      dirty.add(id);
+    }
   }
   inflight.delete(id);
   if (dirty.has(id) && !failed) schedule();
@@ -89,6 +153,7 @@ async function push(id: string) {
 
 /** Grava o que estiver pendente agora (ao sair da página). */
 export function flushNow() {
+  savePending();
   clearTimeout(timer);
   void flush();
 }

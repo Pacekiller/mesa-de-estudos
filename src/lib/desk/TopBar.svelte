@@ -25,9 +25,10 @@
     saving: 'Salvando…',
     local: 'Salvo neste dispositivo',
     server: 'Salvo na sua conta',
-    error: 'Sem conexão: tentando salvar de novo'
+    offline: 'Sem conexão: alterações guardadas neste dispositivo',
+    error: 'Não foi possível salvar: tentando de novo'
   };
-  const statusKind = $derived(desk.status === 'error' ? 'none' : desk.status === 'server' ? 'cloud' : desk.status);
+  const statusKind = $derived(desk.status === 'error' || desk.status === 'offline' ? 'none' : desk.status === 'server' ? 'cloud' : desk.status);
   const at = () => ({ x: scroller?.scrollLeft ?? 0, y: scroller?.scrollTop ?? 0 });
 
   function pick(ev: MouseEvent, type: string) {
@@ -111,7 +112,7 @@
     {#if session.user}
       <div class="who"><b>{session.user.name || session.user.email}</b>{session.user.email} · {ROLE_LABEL[session.user.role]}</div>
       {#if session.user.role === 'admin'}
-        <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; onusers(); }}>Usuários e papéis</button></div>
+        <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; onusers(); }}>Administração</button></div>
       {/if}
       <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; logout(); }}>Sair</button></div>
     {:else}

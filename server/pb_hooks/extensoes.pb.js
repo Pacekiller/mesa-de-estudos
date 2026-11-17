@@ -15,6 +15,7 @@
 
 routerAdd("POST", "/api/mesa/ext", (e) => {
   const m = require(`${__hooks}/mesa.js`);
+  m.requireActive(e.app, e.auth);
   if (!m.canWrite(e.auth)) throw new ForbiddenError("Seu papel não permite enviar extensões.");
   const body = e.requestInfo().body;
   const code = typeof body.code === "string" ? body.code : "";
@@ -123,6 +124,7 @@ routerAdd("POST", "/api/mesa/ext/{id}/decide", (e) => {
 
 routerAdd("POST", "/api/mesa/ext/{id}/install", (e) => {
   const m = require(`${__hooks}/mesa.js`);
+  m.requireActive(e.app, e.auth);
   if (!m.canWrite(e.auth)) throw new ForbiddenError("Seu papel não permite instalar extensões no servidor.");
   const ext = e.app.findRecordById("extensions", e.request.pathValue("id"));
   if (!m.inCatalog(ext)) throw new NotFoundError("Esta extensão não está no catálogo.");
@@ -149,13 +151,19 @@ routerAdd("POST", "/api/mesa/ext/{id}/strike", (e) => {
   return e.json(200, { ok: true });
 }, $apis.requireAuth());
 
-/* Limites dos widgets de extensão, conferidos a cada gravação. */
+/* A cada gravação de widget: e-mail confirmado (se exigido), cotas da conta e limites de extensão. */
 onRecordCreateRequest((e) => {
-  require(`${__hooks}/mesa.js`).checkWidget(e.app, e.record);
+  const m = require(`${__hooks}/mesa.js`);
+  m.requireActive(e.app, e.auth);
+  m.checkQuota(e.app, e.record, true);
+  m.checkWidget(e.app, e.record);
   e.next();
 }, "widgets");
 
 onRecordUpdateRequest((e) => {
-  require(`${__hooks}/mesa.js`).checkWidget(e.app, e.record);
+  const m = require(`${__hooks}/mesa.js`);
+  m.requireActive(e.app, e.auth);
+  m.checkQuota(e.app, e.record, false);
+  m.checkWidget(e.app, e.record);
   e.next();
 }, "widgets");

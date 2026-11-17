@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import type { WidgetRec } from '../core/types';
   import { getDef } from '../core/registry.svelte';
-  import { bringToFront, closeAndSave, duplicateWidget, removeWidget, restoreWidget, sendToBack, touch } from '../core/desk.svelte';
+  import { bringToFront, closeAndSave, duplicateWidget, isRemoteEcho, removeWidget, restoreWidget, sendToBack, touch } from '../core/desk.svelte';
   import { snap } from '../core/util';
   import { ask, toast } from '../ui/dialogs.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -18,12 +18,14 @@
   // Grava sozinho: qualquer mudança nos dados ou no título do widget marca-o como pendente.
   let first = true;
   $effect(() => {
-    $state.snapshot(widget.data);
-    widget.title;
+    const snap = $state.snapshot(widget.data);
+    const title = widget.title;
     if (first) {
       first = false;
       return;
     }
+    // O que acabou de chegar de outro dispositivo não é alteração local.
+    if (isRemoteEcho(widget.id, snap, title)) return;
     untrack(() => touch(widget.id));
   });
 

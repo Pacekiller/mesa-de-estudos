@@ -7,6 +7,10 @@ import Notebook from './Notebook.svelte';
 import Timer from './Timer.svelte';
 import Tasks from './Tasks.svelte';
 import Reading from './Reading.svelte';
+import Srs from './Srs.svelte';
+import Cornell from './Cornell.svelte';
+import Calendar from './Calendar.svelte';
+import Kanban from './Kanban.svelte';
 
 /**
  * Tipos de widget que vêm com a aplicação.
@@ -60,4 +64,34 @@ registerWidget({
   size: { w: 276, h: 204 }, min: { w: 216, h: 180 },
   create: () => ({ book: '', total: 200, page: 0 }),
   component: Reading
+});
+registerWidget({
+  type: 'srs', name: 'Repetição espaçada', icon: 'repeat',
+  size: { w: 324, h: 300 }, min: { w: 264, h: 228 },
+  create: () => ({ cards: [] }),
+  component: Srs
+});
+registerWidget({
+  type: 'cornell', name: 'Notas Cornell', icon: 'cornell',
+  size: { w: 528, h: 420 }, min: { w: 336, h: 300 },
+  create: () => ({ topic: '', cues: '', notes: '', summary: '' }),
+  component: Cornell
+});
+registerWidget({
+  type: 'calendar', name: 'Calendário', icon: 'calendar',
+  size: { w: 324, h: 468 }, min: { w: 276, h: 396 },
+  create: () => ({ events: [] }),
+  component: Calendar
+});
+registerWidget({
+  type: 'kanban', name: 'Kanban', icon: 'kanban',
+  size: { w: 600, h: 336 }, min: { w: 384, h: 228 },
+  create: () => ({
+    cols: [
+      { id: 'todo', name: 'A fazer', cards: [] },
+      { id: 'doing', name: 'Fazendo', cards: [] },
+      { id: 'done', name: 'Feito', cards: [] }
+    ]
+  }),
+  component: Kanban
 });

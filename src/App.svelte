@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { LocalBackend, PocketBackend } from './lib/core/backend';
-  import { desk, flushNow, initDesk, touchAll } from './lib/core/desk.svelte';
+  import { desk, flushNow, initDesk, markDirty, touchAll } from './lib/core/desk.svelte';
+  import { ServerSync } from './lib/core/sync';
   import { seedWidgets } from './lib/core/seed';
-  import { boot, client, session } from './lib/core/session.svelte';
+  import { boot, canStore, client, refreshAccount, resendVerification, session } from './lib/core/session.svelte';
   import Login from './lib/auth/Login.svelte';
   import Dialogs from './lib/auth/Dialogs.svelte';
   import Desk from './lib/desk/Desk.svelte';
@@ -35,7 +36,7 @@
   $effect(() => {
     const mode = session.mode;
     const user = session.user;
-    const key = mode === 'server' && user ? `server:${user.id}:${user.role}` : mode;
+    const key = mode === 'server' && user ? `server:${user.id}:${user.role}:${canStore()}` : mode;
     if (key === opened || (mode !== 'local' && mode !== 'server')) return;
     opened = key;
     void loadExts()
@@ -46,29 +47,47 @@
       });
   });
 
+  let sync: ServerSync | null = null;
+
   async function openDesk(mode: 'local' | 'server', user: typeof session.user) {
+    sync?.close();
+    sync = null;
     const local = new LocalBackend();
     const pb = client();
-    // Leitor: o servidor não aceita gravações, então a mesa fica no dispositivo.
-    if (mode === 'local' || !user || !pb || user.role === 'reader') {
+    const openLocal = async () => {
       const first = LocalBackend.isFirstRun();
       await initDesk(local);
       if (first) { await initDesk(local, seedWidgets()); touchAll(); }
+    };
+    // Leitor, ou e-mail ainda não confirmado: o servidor não aceita gravações.
+    if (mode === 'local' || !user || !pb || !canStore()) return openLocal();
+
+    const remote = new PocketBackend(pb, user.id);
+    const s = new ServerSync(pb, user.id, remote, (online) => { if (online) toast('Conexão restabelecida. A mesa foi sincronizada.'); });
+    const got = await s.open();
+    if (!got) {
+      await openLocal();
+      toast('Sem conexão e sem cópia local da mesa da conta. Mostrando a deste dispositivo.');
       return;
     }
-    const remote = new PocketBackend(pb, user.id);
-    try {
-      const rows = await remote.load();
-      if (rows.length) { await initDesk(remote, rows); return; }
+    sync = s;
+    if (!got.offline && !got.rows.length && !got.dirty.length) {
       // Conta nova: adota a mesa que já existe neste dispositivo, ou começa pelos exemplos.
       const mine = LocalBackend.isFirstRun() ? [] : (await local.load()).map((w) => ({ ...w, id: uid() }));
       await initDesk(remote, mine.length ? mine : seedWidgets());
       touchAll();
       if (mine.length) toast('A mesa deste dispositivo foi levada para a sua conta.');
-    } catch {
-      await initDesk(local);
-      toast('Não foi possível abrir a mesa da conta. Mostrando a deste dispositivo.');
+    } else {
+      await initDesk(remote, got.rows);
+      markDirty(got.dirty);
+      if (got.offline) toast('Sem conexão: a mesa abriu da cópia local e será sincronizada quando a rede voltar.');
     }
+    s.start(got.offline);
+  }
+
+  let verifyNote = $state('');
+  async function resend() {
+    verifyNote = (await resendVerification()) ? 'E-mail de confirmação reenviado.' : 'Não foi possível enviar agora. O servidor pode estar sem envio de e-mails configurado.';
   }
 </script>
 
@@ -78,6 +97,14 @@
   <Login onserver={() => (dialog = 'server')} />
 {:else}
   <TopBar {scroller} onbackup={() => (dialog = 'backup')} onusers={() => (dialog = 'users')} onserver={() => (dialog = 'server')} onexts={() => (extsOpen = true)} />
+  {#if session.user && session.user.role !== 'reader' && !canStore()}
+    <div class="notice" role="status">
+      <span>Confirme seu e-mail ({session.user.email}) para guardar a mesa na conta. Até lá, ela fica só neste dispositivo.</span>
+      <button class="btn" type="button" onclick={resend}>Reenviar e-mail</button>
+      <button class="btn" type="button" onclick={refreshAccount}>Já confirmei</button>
+      <span>{verifyNote}</span>
+    </div>
+  {/if}
   {#if desk.loaded}
     <Desk bind:scroller />
   {:else}
