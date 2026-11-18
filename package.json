@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
     "tauri": "tauri",
-    "server:get": "bash scripts/get-pocketbase.sh",
-    "server": "./server/pocketbase serve --dir server/pb_data --migrationsDir server/pb_migrations --hooksDir server/pb_hooks --publicDir dist",
+    "server:get": "node scripts/get-pocketbase.js",
+    "server": "node scripts/server.js",
     "test:server": "bash scripts/test-server.sh"
   },
   "devDependencies": {
@@ -43,5 +43,8 @@
     "perfect-freehand": "^1.2.3",
     "pocketbase": "^0.29.0"
   },
-  "description": "Mesa de Estudos: dashboard de estudos modular (Svelte + Tauri + PocketBase)"
+  "description": "Mesa de Estudos: dashboard de estudos modular (Svelte + Tauri + PocketBase)",
+  "allowScripts": {
+    "core-js@3.51.0": true
+  }
 }

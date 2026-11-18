@@ -46,7 +46,7 @@ dispositivo, sempre em uso limitado.
 ## Requisitos
 
 - Node.js 20 ou mais recente.
-- Para o servidor: `curl` e `unzip` (o script baixa o PocketBase).
+- Para o servidor: `npm run server:get` baixa o PocketBase (usa `unzip` no Linux/macOS e PowerShell no Windows).
 - Para o app instalável: Rust e as dependências de sistema do Tauri 2
   (no Linux, entre outras, `webkit2gtk-4.1`). Veja https://tauri.app/start/prerequisites/
 
