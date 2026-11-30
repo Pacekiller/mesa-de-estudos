@@ -5,6 +5,7 @@ import { desks, NAME_MAX } from './desks.svelte';
 import { exportAccount, ideas, mapItems, mapLinks, tags, type IdeaRec, type MapItem, type MapLink, type TagRec } from './account.svelte';
 import { citedImageKeys, imageBlob, importImage } from './files.svelte';
 import { clone, uid } from './util';
+import { localStore } from './localstore';
 
 /**
  * Backup e importação com merge.
@@ -115,6 +116,45 @@ export function parseBackup(text: string): Backup {
   return { desks: deskRows, widgets, ideas: rows(p.ideas), tags: rows(p.tags), mapItems: rows(p.mapItems), mapLinks: rows(p.mapLinks), images };
 }
 
+/* ------------------------------------------------- mesa sem conta → conta */
+
+/**
+ * O que está guardado neste dispositivo no modo sem conta (todas as mesas, os widgets de
+ * todas elas, a Gaveta e o mapa global), no formato do backup. As imagens não entram aqui:
+ * elas sobem pela fila de envio (adoptLocalFiles), com as mesmas chaves.
+ * Devolve null quando não há nada guardado sem conta.
+ */
+export async function localBackup(): Promise<Backup | null> {
+  const store = await localStore();
+  if (!(await store.get('local:started'))) return null;
+  const raw = (await store.widgets('local')) as WidgetRec[];
+  if (!raw.length) return null;
+  const list = async (name: string) => await store.widgets(`local#${name}`);
+  // Passa pela mesma validação do backup em arquivo.
+  return parseBackup(
+    JSON.stringify({
+      desks: await list('desks'),
+      widgets: raw,
+      ideas: await list('ideas'),
+      tags: await list('tags'),
+      mapItems: await list('map_items'),
+      mapLinks: await list('map_links'),
+      images: []
+    })
+  );
+}
+
+/** Há algo a levar: mesas, widgets ou conflitos (o que já está igual na conta não conta). */
+export const planHasWork = (p: Plan) => p.newDesks.length > 0 || p.add.length > 0 || p.conflicts.length > 0;
+
+/** Assinatura do conteúdo sem conta, para não perguntar de novo pelo mesmo conteúdo. */
+export function localSignature(b: Backup): string {
+  const parts = [...b.desks.map((d) => `d${d.id}:${d.name}`), ...b.widgets.map((w) => `w${w.id}:${w.updatedAt}`)].sort();
+  let h = 0;
+  for (const ch of parts.join('|')) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
+  return `${parts.length}:${h >>> 0}`;
+}
+
 /* ------------------------------------------------------------------ planejar */
 
 export type Choice = 'cur' | 'imp' | 'both';
@@ -133,7 +173,17 @@ export interface Plan {
   conflicts: Conflict[];
 }
 
-const content = (w: WidgetRec) => JSON.stringify([w.type, w.title, w.data]);
+/** JSON com as chaves em ordem: o servidor devolve os objetos com as chaves reordenadas. */
+const canon = (v: unknown): string =>
+  Array.isArray(v)
+    ? `[${v.map(canon).join(',')}]`
+    : v && typeof v === 'object'
+      ? `{${Object.keys(v as object)
+          .sort()
+          .map((k) => `${JSON.stringify(k)}:${canon((v as Record<string, unknown>)[k])}`)
+          .join(',')}}`
+      : JSON.stringify(v ?? null);
+const content = (w: WidgetRec) => canon([w.type, w.title, w.data]);
 
 export function planImport(b: Backup): Plan {
   const newDesks = b.desks.filter((d) => !desks.items[d.id] && d.id !== MAIN_DESK);
@@ -152,9 +202,9 @@ export function planImport(b: Backup): Plan {
       else conflicts.push({ cur: mine, imp: w, reason: 'same-id', choice: w.updatedAt > mine.updatedAt ? 'imp' : 'cur' });
       continue;
     }
-    // Mesmo tipo e título: de preferência na mesma mesa.
+    // Mesmo tipo e título: de preferência um idêntico, depois um da mesma mesa.
     const twins = live.filter((o) => o.type === w.type && o.title === w.title && !taken.has(o.id));
-    const twin = twins.find((o) => deskOf(o) === w.desk) ?? twins[0];
+    const twin = twins.find((o) => content(o) === content(w)) ?? twins.find((o) => deskOf(o) === w.desk) ?? twins[0];
     if (twin) {
       taken.add(twin.id);
       if (content(twin) === content(w)) same++;

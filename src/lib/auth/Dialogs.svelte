@@ -10,7 +10,16 @@
   import { applyImport, buildBackup, parseBackup, planImport, type Plan } from '../core/importer';
   import MergeReview from './MergeReview.svelte';
 
-  let { which = $bindable() }: { which: '' | 'backup' | 'users' | 'server' } = $props();
+  let {
+    which = $bindable(),
+    incoming = $bindable(null),
+    onimported
+  }: {
+    which: '' | 'backup' | 'users' | 'server';
+    /** Importação já planejada por fora (mesas deste dispositivo levadas para a conta) com conflitos a revisar. */
+    incoming?: Plan | null;
+    onimported?: () => void;
+  } = $props();
 
   let dlg: HTMLDialogElement;
   let msg = $state('');
@@ -21,6 +30,14 @@
   let url = $state('');
   let fileInput = $state<HTMLInputElement>();
   const ROLES: Role[] = ['reader', 'user', 'reviewer', 'admin'];
+
+  $effect(() => {
+    if (incoming) {
+      plan = incoming;
+      incoming = null;
+      which = 'backup';
+    }
+  });
 
   $effect(() => {
     if (which && !dlg.open) {
@@ -136,6 +153,7 @@
       s.mapItems ? n(s.mapItems, 'item do mapa global', 'itens do mapa global') : ''
     ].filter(Boolean);
     msg = `Importação concluída: ${parts.join(', ')}. Nada que já existia foi apagado.`;
+    onimported?.();
   }
 
   async function saveServer() {

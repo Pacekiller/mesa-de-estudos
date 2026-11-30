@@ -11,7 +11,7 @@
   import TopBar from './lib/desk/TopBar.svelte';
   import AskHost from './lib/ui/AskHost.svelte';
   import { toast } from './lib/ui/dialogs.svelte';
-  import { uid } from './lib/core/util';
+  import { applyImport, localBackup, localSignature, planHasWork, planImport, type Plan } from './lib/core/importer';
   import ExtManager from './lib/ext/ExtManager.svelte';
   import { loadExts, recoverFromCrash } from './lib/ext/exts.svelte';
   import { Probe } from './lib/ext/sandbox';
@@ -110,7 +110,9 @@
     await openAccount(pb, user.id);
     if (!got.offline && !got.rows.length && !got.dirty.length) {
       // Conta nova: adota a mesa que já existe neste dispositivo, ou começa pelos exemplos.
-      const mine = (await LocalBackend.isFirstRun()) ? [] : (await local.load()).map((w) => ({ ...w, id: uid() }));
+      // As chaves dos widgets ficam as mesmas (só precisam ser únicas dentro da conta): assim as
+      // menções, os herdeiros e os itens do mapa global continuam apontando para eles.
+      const mine = (await LocalBackend.isFirstRun()) ? [] : await local.load();
       // As mesas vão junto, com as mesmas chaves (que só precisam ser únicas dentro da conta).
       if (mine.length) {
         const localDesks = (await (await localStore()).widgets('local#desks')) as unknown as DeskRec[];
@@ -128,6 +130,65 @@
       if (got.offline) toast('Sem conexão: a mesa abriu da cópia local e será sincronizada quando a rede voltar.');
     }
     s.start(got.offline);
+    // Conta que já tinha mesa: o que foi feito sem conta neste dispositivo não sobe sozinho.
+    if (!got.offline && (got.rows.length || got.dirty.length)) void offerLocalMerge(user.id);
+  }
+
+  /* ---- mesas feitas sem conta neste dispositivo → conta que já tinha mesa ---- */
+  let incoming = $state<Plan | null>(null);
+  let pendingSig: { key: string; sig: string } | null = null;
+
+  /**
+   * Oferece levar para a conta tudo o que está guardado sem conta neste dispositivo (todas as
+   * mesas, não só a aberta), com o mesmo merge da importação de backup: entra o que falta, o
+   * que já está igual é ignorado e os conflitos vão para a revisão. Pergunta uma vez por
+   * conteúdo: se nada mudou sem conta desde a última resposta, não pergunta de novo.
+   */
+  async function offerLocalMerge(userId: string) {
+    try {
+      const b = await localBackup();
+      if (!b) return;
+      const store = await localStore();
+      const key = `adopted:${userId}`;
+      const sig = localSignature(b);
+      if ((await store.get<string>(key)) === sig) return;
+      const plan = planImport(b);
+      if (!planHasWork(plan)) {
+        await store.set(key, sig);
+        return;
+      }
+      const n = (k: number, um: string, varios: string) => `${k} ${k === 1 ? um : varios}`;
+      const parts = [
+        plan.newDesks.length ? n(plan.newDesks.length, 'mesa', 'mesas') : '',
+        plan.add.length ? n(plan.add.length, 'widget', 'widgets') : '',
+        plan.conflicts.length ? n(plan.conflicts.length, 'widget diferente do que está na conta (você revisa um a um)', 'widgets diferentes dos que estão na conta (você revisa um a um)') : ''
+      ].filter(Boolean);
+      const r = await ask(
+        'Levar a mesa deste dispositivo para a conta?',
+        `Neste dispositivo há conteúdo feito sem conta que não está na sua conta: ${parts.join(', ')}. Levar não apaga nada do que já está na conta.`,
+        [['y', 'Levar para a conta', 'pri'], ['later', 'Agora não'], ['no', 'Não levar']]
+      );
+      if (r === 'no') await store.set(key, sig);
+      if (r !== 'y') return;
+      await adoptLocalFiles();
+      if (plan.conflicts.length) {
+        pendingSig = { key, sig };
+        incoming = plan;
+        return;
+      }
+      const sum = await applyImport(plan);
+      await store.set(key, sig);
+      toast(`A mesa deste dispositivo foi levada para a conta: ${[sum.desks ? n(sum.desks, 'mesa nova', 'mesas novas') : '', n(sum.added, 'widget', 'widgets')].filter(Boolean).join(', ')}.`);
+    } catch (e) {
+      console.warn('não foi possível comparar a mesa deste dispositivo com a conta', e);
+    }
+  }
+
+  async function localMergeDone() {
+    if (!pendingSig) return;
+    const { key, sig } = pendingSig;
+    pendingSig = null;
+    await (await localStore()).set(key, sig);
   }
 
   async function leaveShared() {
@@ -177,7 +238,7 @@
     <div class="boot">Abrindo a mesa…</div>
   {/if}
 {/if}
-<Dialogs bind:which={dialog} />
+<Dialogs bind:which={dialog} bind:incoming onimported={localMergeDone} />
 <ExtManager bind:open={extsOpen} />
 <AskHost />
 <MentionPicker />
