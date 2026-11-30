@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Baixa o PocketBase para server/pocketbase (Linux e macOS; no Windows, baixe o .zip
-# em https://github.com/pocketbase/pocketbase/releases e extraia pocketbase.exe em server/).
+# Baixa o PocketBase para server/pocketbase (alternativa para Unix).
+# O script do npm usa scripts/get-pocketbase.js, que também funciona no Windows.
 set -euo pipefail
 VERSION="${POCKETBASE_VERSION:-0.40.6}"
 case "$(uname -s)" in
