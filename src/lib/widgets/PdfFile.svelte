@@ -122,8 +122,10 @@
       return;
     }
     // No app instalado, abrir em outra janela nem sempre é possível: baixa o arquivo.
-    const win = isTauri() ? null : window.open(url, '_blank', 'noopener');
-    if (!win) await download();
+    // Sem 'noopener': com ele, window.open sempre devolve null e o PDF seria baixado também.
+    const win = isTauri() ? null : window.open(url, '_blank');
+    if (win) win.opener = null;
+    else await download();
   }
 
   async function download() {

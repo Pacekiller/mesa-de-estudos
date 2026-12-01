@@ -140,6 +140,22 @@ function sharedWidgets(app, share) {
       updated: w.getInt("clientUpdated"),
     });
   }
+  // Bibliografia: a biblioteca é da conta, não do widget. Vão as fichas (sem os arquivos:
+  // os PDFs ficam na conta ou no Google Drive de quem compartilhou).
+  if (out.some((w) => w.type === "bib" && !w.gone)) {
+    const refs = app.findRecordsByFilter("refs", "owner = {:o}", "-addedAt", 5000, 0, { o: owner }).map((r) => ({
+      id: r.getString("key"),
+      citekey: r.getString("citekey"),
+      type: r.getString("type"),
+      fields: json(r, "fields", {}),
+      tags: json(r, "tags", []),
+      hasFile: !!r.getString("file"),
+      comment: r.getString("comment"),
+      addedAt: r.getInt("addedAt"),
+    }));
+    const groups = app.findRecordsByFilter("tags", "owner = {:o} && scope = 'bib'", "name", 300, 0, { o: owner }).map((t) => ({ id: t.getString("key"), name: t.getString("name") }));
+    for (const w of out) if (w.type === "bib" && !w.gone) w.data = Object.assign({}, w.data, { shared: { refs: refs, groups: groups } });
+  }
   return out;
 }
 

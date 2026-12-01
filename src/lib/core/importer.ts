@@ -2,7 +2,7 @@ import { MAIN_DESK, type DeskRec, type WidgetRec } from './types';
 import { normalize } from './backend';
 import { desk, deskOf, exportAll, restoreWidget, touch } from './desk.svelte';
 import { desks, NAME_MAX } from './desks.svelte';
-import { exportAccount, ideas, mapItems, mapLinks, tags, type IdeaRec, type MapItem, type MapLink, type TagRec } from './account.svelte';
+import { exportAccount, ideas, mapItems, mapLinks, refs, tags, type IdeaRec, type MapItem, type MapLink, type RefRec, type TagRec } from './account.svelte';
 import { citedImageKeys, imageBlob, importImage } from './files.svelte';
 import { clone, uid } from './util';
 import { localStore } from './localstore';
@@ -34,6 +34,8 @@ export interface Backup {
   tags: TagRec[] | null;
   mapItems: MapItem[] | null;
   mapLinks: MapLink[] | null;
+  /** Bibliografia (fase 4). Os PDFs não vão no backup: ficam na conta ou no Google Drive. */
+  refs: RefRec[] | null;
   images: BackupImage[];
 }
 
@@ -114,7 +116,7 @@ export function parseBackup(text: string): Backup {
   const images = (Array.isArray(p?.images) ? p.images : []).filter(
     (i: any) => i && okKey(i.key) && typeof i.data === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(i.data)
   ) as BackupImage[];
-  return { desks: deskRows, widgets, ideas: rows(p.ideas), tags: rows(p.tags), mapItems: rows(p.mapItems), mapLinks: rows(p.mapLinks), images };
+  return { desks: deskRows, widgets, ideas: rows(p.ideas), tags: rows(p.tags), mapItems: rows(p.mapItems), mapLinks: rows(p.mapLinks), refs: rows(p.refs), images };
 }
 
 /* ------------------------------------------------- mesa sem conta → conta */
@@ -140,13 +142,15 @@ export async function localBackup(): Promise<Backup | null> {
       tags: await list('tags'),
       mapItems: await list('map_items'),
       mapLinks: await list('map_links'),
+      refs: await list('refs'),
       images: []
     })
   );
 }
 
 /** Há algo a levar: mesas, widgets ou conflitos (o que já está igual na conta não conta). */
-export const planHasWork = (p: Plan) => p.newDesks.length > 0 || p.add.length > 0 || p.conflicts.length > 0;
+export const planHasWork = (p: Plan) =>
+  p.newDesks.length > 0 || p.add.length > 0 || p.conflicts.length > 0 || (p.backup.refs ?? []).some((r) => !refs.items[r.id]);
 
 /** Assinatura do conteúdo sem conta, para não perguntar de novo pelo mesmo conteúdo. */
 export function localSignature(b: Backup): string {
@@ -229,6 +233,7 @@ export interface Summary {
   images: number;
   ideas: number;
   mapItems: number;
+  refs: number;
 }
 
 /** Lista da conta: entra o que falta; com a mesma chave, vale a alteração mais recente. */
@@ -248,7 +253,7 @@ function mergeList<T extends { id: string; updatedAt: number }>(coll: { items: R
 
 export async function applyImport(plan: Plan): Promise<Summary> {
   const b = plan.backup;
-  const sum: Summary = { desks: 0, added: 0, replaced: 0, both: 0, kept: 0, same: plan.same, images: 0, ideas: 0, mapItems: 0 };
+  const sum: Summary = { desks: 0, added: 0, replaced: 0, both: 0, kept: 0, same: plan.same, images: 0, ideas: 0, mapItems: 0, refs: 0 };
   // Imagens antes dos widgets, para já estarem no lugar quando eles abrirem.
   for (const img of b.images) {
     try {
@@ -294,5 +299,7 @@ export async function applyImport(plan: Plan): Promise<Summary> {
   const onMap = new Set(mapItems.list.map((i) => i.widget));
   sum.mapItems = mergeList(mapItems, b.mapItems ?? [], (i) => (onMap.has(i.widget) && !mapItems.items[i.id] ? null : { ...i, tags: mapTags(i.tags) }));
   mergeList(mapLinks, b.mapLinks ?? [], (l) => (mapItems.items[l.a] && mapItems.items[l.b] ? l : null));
+  // Referências: entram com os grupos trocados; o PDF só fica se o arquivo existe aqui.
+  sum.refs = mergeList(refs, b.refs ?? [], (r) => ({ ...r, tags: mapTags(r.tags) }));
   return sum;
 }

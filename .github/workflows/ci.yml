@@ -19,6 +19,8 @@ jobs:
         run: npm run check
       - name: Build da interface
         run: npm run build
+      - name: Leitor de BibTeX
+        run: npm run test:bib
       - name: Regras do servidor
         run: |
           npm run server:get

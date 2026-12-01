@@ -150,7 +150,8 @@
       s.desks ? n(s.desks, 'mesa nova', 'mesas novas') : '',
       s.images ? n(s.images, 'imagem', 'imagens') : '',
       s.ideas ? n(s.ideas, 'ideia', 'ideias') : '',
-      s.mapItems ? n(s.mapItems, 'item do mapa global', 'itens do mapa global') : ''
+      s.mapItems ? n(s.mapItems, 'item do mapa global', 'itens do mapa global') : '',
+      s.refs ? n(s.refs, 'referência', 'referências') : ''
     ].filter(Boolean);
     msg = `Importação concluída: ${parts.join(', ')}. Nada que já existia foi apagado.`;
     onimported?.();

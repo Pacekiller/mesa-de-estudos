@@ -11,7 +11,8 @@
     "tauri": "tauri",
     "server:get": "node scripts/get-pocketbase.js",
     "server": "node scripts/server.js",
-    "test:server": "bash scripts/test-server.sh"
+    "test:server": "bash scripts/test-server.sh",
+    "test:bib": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/test-bibtex.mts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",

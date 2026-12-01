@@ -362,5 +362,18 @@ expect "ninguém escreve no histórico pela API" "$(code -X POST "$C/share_audit
 expect "pedido pendente para a admin" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"ana@ex.org"}')" 200
 expect "pedido cruzado vira amizade aceita" "$(code -X POST "$FR" -H "Authorization: $TA" -d '{"email":"bia@ex.org"}' >/dev/null; field 'd["status"]')" accepted
 
+
+# ------------------------------- bibliografia (fase 5.4) -------------------------------
+RF="$C/refs/records"
+expect "cria a própria referência" "$(code -X POST "$RF" -H "Authorization: $TB" -d "{\"owner\":\"$BI\",\"key\":\"refbia0001\",\"citekey\":\"Silva2020\",\"type\":\"article\",\"fields\":{\"title\":\"T\"},\"tags\":[]}")" 200
+RID="$(field 'd["id"]')"
+expect "campos que não são objeto viram {}" "$(code -X POST "$RF" -H "Authorization: $TB" -d "{\"owner\":\"$BI\",\"key\":\"refbia0002\",\"fields\":[1,2]}" >/dev/null; field 'd["fields"]')" "{}"
+expect "não cria referência em nome de outra conta" "$(code -X POST "$RF" -H "Authorization: $TB" -d "{\"owner\":\"$A\",\"key\":\"refbia0003\"}")" 400
+expect "outra conta não lê a referência" "$(code "$RF/$RID" -H "Authorization: $TA")" 404
+expect "outra conta não altera a referência" "$(code -X PATCH "$RF/$RID" -H "Authorization: $TA" -d '{"citekey":"x"}')" 404
+expect "arquivo com chave inválida é recusado" "$(code -X PATCH "$RF/$RID" -H "Authorization: $TB" -d '{"file":"../x"}')" 400
+expect "grupo da bibliografia (tag bib)" "$(code -X POST "$C/tags/records" -H "Authorization: $TB" -d "{\"owner\":\"$BI\",\"key\":\"grupobib01\",\"name\":\"Tese\",\"scope\":\"bib\"}")" 200
+expect "dona apaga a referência" "$(code -X DELETE "$RF/$RID" -H "Authorization: $TB")" 204
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

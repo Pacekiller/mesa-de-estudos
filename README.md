@@ -73,6 +73,41 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:server    # 238 conferências das regras de acesso, num banco temporário
 ```
 
+## Etapa 5, fase 4: bibliografia
+
+- **Widget Bibliografia** (menu + Widget → Escrita), inspirado no JabRef. A biblioteca é da
+  conta (coleção `refs`): todo widget Bibliografia, em qualquer mesa, mostra as mesmas
+  referências; o widget guarda só a vista (colunas, ordem, grupo, seleção).
+- **Tabela**: colunas escolhidas em "Colunas" (Arquivo, Chave, Autor(es), Título, Ano,
+  Periódico/evento, Tipo, DOI, Grupos, Adicionada), ordenação por clique no cabeçalho, busca,
+  setas para navegar e Enter (ou duplo clique) para editar.
+- **Coluna de arquivo**: `PDF` (verde: com cópia neste dispositivo; tracejado: baixa ao abrir),
+  `Drive`, `+` (sem arquivo: clique ou solte um PDF na linha) e `!` (vínculo perdido).
+  Clicar abre o PDF.
+- **Grupos** à esquerda (tags com scope `bib`), mais as vistas Todas, Sem arquivo,
+  Incompletas (faltam campos obrigatórios do tipo, marcadas na tabela) e Sem grupo.
+  Duplo clique renomeia um grupo.
+- **Editor** em abas: Principal (tipo, chave, campos do tipo, outros campos, grupos,
+  "Completar pelo DOI"), Arquivos e links, Comentários e BibTeX (editar o código e aplicar).
+- **Entrada**: "Importar BibTeX" (colar uma citação ou escolher um `.bib`) mostra o que foi
+  lido, marca o que já existe ou se repete no mesmo texto (mesmo DOI, chave, ou título e
+  ano) e as entradas com erro; depois pede o PDF de cada referência importada, uma a uma.
+  "Por DOI" cria a referência com os dados da Crossref.
+- **Nome do PDF**: com DOI, o próprio DOI com os caracteres proibidos trocados por `_`
+  (`10.1038/s41586-020-2649-2` → `10.1038_s41586-020-2649-2.pdf`). Sem DOI, o app procura
+  um nos metadados e no texto não comprimido do PDF; se achar, ele entra na referência. Se
+  não achar, sugere `Sobrenome_Ano_PalavraDoTitulo.pdf`, que você confirma ou edita.
+- Os PDFs vão para o Google Drive ou para o servidor, como no widget PDF (fase 3).
+- **Vínculo perdido**: se o PDF sumiu do Drive, o app pergunta se você quer vincular de novo
+  ou manter a referência sem arquivo; ela continua, com as citações.
+- **Mesa compartilhada**: quem vê a mesa vê as fichas, só para leitura, com o aviso de que
+  os PDFs ficam na conta ou no Drive de quem compartilhou (o app não compartilha arquivos).
+- "Exportar .bib" exporta a vista atual. O backup leva as referências (sem os PDFs).
+- A limpeza diária de arquivos do servidor passa a respeitar os PDFs ligados a referências.
+- `npm run test:bib` testa o leitor e a escrita de BibTeX (também no CI).
+- Correções: o botão "Abrir" do widget PDF baixava o arquivo além de abrir a aba; e a mesa
+  compartilhada quebrava ao abrir se tivesse um widget de Tarefas.
+
 ## Etapa 5, fase 3: conexão com o Google (Drive)
 
 - **Menu da conta → Google Drive e Agenda**: cada pessoa conecta a própria conta Google.
@@ -549,6 +584,10 @@ conta só lê e altera os próprios widgets.
   não acontece, um laço infinito congela a aba; ao recarregar, a mesa fecha e salva os
   widgets de extensão que estavam abertos.
 - A verificação estática do código gera avisos; não prova que uma extensão termina.
+- O DOI dentro do PDF só é encontrado nos metadados ou em texto não comprimido; a leitura do
+  texto das páginas chega com o leitor de PDF (fase 5).
+- A Crossref é consultada direto do navegador; sem rede, "Por DOI" e "Completar pelo DOI"
+  não funcionam.
 - Enviar um PDF ao Google Drive precisa de rede na hora (não entra na fila sem rede, como o
   envio ao servidor). Sem rede, escolha "No servidor da Mesa" no diálogo do Google.
 - Na web, a autorização do Google dura cerca de 1 hora e só vive na aba; renovar pede um

@@ -299,6 +299,66 @@ export async function fileStatus(key: string): Promise<FileStatus> {
   return { where: 'missing', name: '', size: 0, mime: '', storage: files.account ? 'server' : 'device' };
 }
 
+/** Estado resumido de um arquivo, para listas (a coluna de arquivo da bibliografia). */
+export interface FileBrief {
+  /** drive: Google Drive · server: servidor da Mesa · device: só neste dispositivo (sem conta) */
+  storage: 'drive' | 'server' | 'device';
+  /** Há cópia (ou o original) neste dispositivo: abre sem rede. */
+  here: boolean;
+  /** Ainda na fila para subir à conta. */
+  pending: boolean;
+  /** Não existe mais no Drive. */
+  broken: boolean;
+  /** Não está aqui nem na conta (ou sem rede para conferir). */
+  missing: boolean;
+}
+
+/** Estado de vários arquivos de uma vez: uma leitura local e, com conta, uma consulta ao servidor. */
+export async function fileIndex(keys: string[]): Promise<Record<string, FileBrief>> {
+  const want = new Set(keys.filter(Boolean));
+  const out: Record<string, FileBrief> = {};
+  if (!want.size) return out;
+  for (const f of await (await localStore()).fileInfos(files.scope)) {
+    if (!want.has(f.key)) continue;
+    out[f.key] = {
+      storage: (f as { driveId?: string }).driveId ? 'drive' : files.account ? 'server' : 'device',
+      here: true, pending: f.state === 'pending', broken: !!files.broken[f.key], missing: false
+    };
+  }
+  const pb = client();
+  let remote: Map<string, string> | null = null;
+  if (files.account && pb) {
+    try {
+      remote = new Map(
+        (await pb.collection('files').getFullList({ fields: 'key,storage', filter: 'kind = "doc"', requestKey: null })).map((r) => [r.key as string, r.storage as string])
+      );
+    } catch {}
+  }
+  for (const k of want) {
+    if (out[k]) continue;
+    const st = remote?.get(k);
+    out[k] = st
+      ? { storage: st === 'drive' ? 'drive' : 'server', here: false, pending: false, broken: !!files.broken[k], missing: false }
+      : { storage: files.account ? 'server' : 'device', here: false, pending: false, broken: !!files.broken[k], missing: remote !== null || !files.account };
+  }
+  return out;
+}
+
+/**
+ * Abre o arquivo numa aba (no app instalado, baixa). Devolve '' se abriu, 'broken' se o
+ * arquivo sumiu do Drive, ou a mensagem do problema.
+ */
+export async function openFile(key: string, name = ''): Promise<string> {
+  const url = await fileUrl(key);
+  if (!url) return files.broken[key] ? 'broken' : files.googleError[key] || 'O PDF ainda não está neste dispositivo e não foi possível baixá-lo agora (sem rede?).';
+  const isApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+  // Sem 'noopener': com ele, window.open sempre devolve null e não daria para saber se abriu.
+  const win = isApp ? null : window.open(url, '_blank');
+  if (win) win.opener = null;
+  else if (!(await downloadFile(key, name))) return 'Não foi possível abrir o PDF.';
+  return '';
+}
+
 /** Baixa o arquivo para o computador, com o nome guardado. */
 export async function downloadFile(key: string, name = ''): Promise<boolean> {
   const got = await imageBlob(key);

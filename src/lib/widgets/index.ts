@@ -11,6 +11,9 @@ import Srs from './Srs.svelte';
 import Cornell from './Cornell.svelte';
 import Calendar from './Calendar.svelte';
 import PdfFile from './PdfFile.svelte';
+import Bibliography from '../bib/BibLazy.svelte';
+import { refs } from '../core/account.svelte';
+import { authorsShort } from '../bib/bibtex';
 import Kanban from './Kanban.svelte';
 import ImageWidget from './image/ImageWidget.svelte';
 import NoteStack from './NoteStack.svelte';
@@ -200,6 +203,18 @@ registerWidget({
     d.cols
       .map((c: { name: string; cards: { text: string }[] }) => `<p><strong>${esc(c.name)}</strong></p>${ul(c.cards.map((k) => k.text))}`)
       .join('')
+});
+registerWidget({
+  type: 'bib', group: 'escrita', name: 'Bibliografia', icon: 'book',
+  size: { w: 1000, h: 560 }, min: { w: 520, h: 320 },
+  create: () => ({ cols: ['file', 'author', 'title', 'year', 'venue'], sort: { key: 'added', dir: -1 }, group: '', sel: '' }),
+  component: Bibliography,
+  toHtml: () =>
+    `<ol>${refs.list
+      .slice()
+      .sort((a, b) => (a.fields.author ?? '').localeCompare(b.fields.author ?? ''))
+      .map((r) => `<li>${esc([authorsShort(r.fields.author || r.fields.editor || '', 6), r.fields.year && `(${r.fields.year})`, r.fields.title, r.fields.journal || r.fields.booktitle || r.fields.publisher || r.fields.school || r.fields.institution].filter(Boolean).join('. '))}</li>`)
+      .join('')}</ol>`
 });
 registerWidget({
   type: 'pdf', group: 'escrita', name: 'PDF', icon: 'pdf',

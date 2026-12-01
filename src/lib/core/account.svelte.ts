@@ -22,7 +22,8 @@ export interface IdeaRec {
 export interface TagRec {
   id: string;
   name: string;
-  scope: 'gaveta' | 'mapa';
+  /** gaveta: Gaveta de ideias · mapa: mapa global · bib: grupos da bibliografia */
+  scope: 'gaveta' | 'mapa' | 'bib';
   /** Tags do mapa podem ser agrupadas. */
   groupName: string;
   color: string;
@@ -44,6 +45,25 @@ export interface MapLink {
   id: string;
   a: string;
   b: string;
+  updatedAt: number;
+}
+
+/** Referência da bibliografia (etapa 5, fase 4). */
+export interface RefRec {
+  id: string;
+  citekey: string;
+  /** Tipo BibTeX: article, book, inproceedings… */
+  type: string;
+  /** Campos BibTeX em texto Unicode (author, title, year, journal, doi…). */
+  fields: Record<string, string>;
+  /** Chave do PDF na coleção de arquivos ('' = sem arquivo). */
+  file: string;
+  /** O PDF sumiu do Drive e a pessoa manteve a referência sem arquivo. */
+  lost: boolean;
+  /** Grupos (tags com scope "bib"). */
+  tags: string[];
+  comment: string;
+  addedAt: number;
   updatedAt: number;
 }
 
@@ -72,7 +92,7 @@ export const tags = new Coll<TagRec>(
   (r) => ({
     id: String(r.id),
     name: String(r.name || 'tag').slice(0, 40),
-    scope: r.scope === 'mapa' ? 'mapa' : 'gaveta',
+    scope: r.scope === 'mapa' || r.scope === 'bib' ? r.scope : 'gaveta',
     groupName: String(r.groupName ?? '').slice(0, 40),
     color: /^#[0-9a-f]{3,8}$/i.test(r.color ?? '') ? r.color : '',
     fixed: !!r.fixed,
@@ -102,7 +122,37 @@ export const mapLinks = new Coll<MapLink>(
   }
 );
 
-const ALL = [ideas, tags, mapItems, mapLinks] as const;
+const fieldsOf = (v: unknown): Record<string, string> => {
+  const out: Record<string, string> = {};
+  if (v && typeof v === 'object' && !Array.isArray(v))
+    for (const [k, x] of Object.entries(v)) if (typeof x === 'string' || typeof x === 'number') out[k.toLowerCase().slice(0, 40)] = String(x).slice(0, 20000);
+  return out;
+};
+
+export const refs = new Coll<RefRec>(
+  'refs',
+  (r) => ({
+    id: String(r.id),
+    citekey: String(r.citekey ?? '').slice(0, 120),
+    type: String(r.type || 'misc').toLowerCase().slice(0, 30),
+    fields: fieldsOf(r.fields),
+    file: typeof r.file === 'string' && /^[a-z0-9]{6,40}$/.test(r.file) ? r.file : '',
+    lost: !!r.lost,
+    tags: keys(r.tags),
+    comment: String(r.comment ?? '').slice(0, 8000),
+    addedAt: num(r.addedAt) || num(r.updatedAt),
+    updatedAt: num(r.updatedAt)
+  }),
+  {
+    toBody: (r) => ({ citekey: r.citekey, type: r.type, fields: r.fields, file: r.file, lost: r.lost, tags: r.tags, comment: r.comment, addedAt: r.addedAt }),
+    fromRow: (r) => ({
+      id: r.key, citekey: r.citekey, type: r.type, fields: r.fields, file: r.file, lost: r.lost, tags: r.tags,
+      comment: r.comment, addedAt: r.addedAt, updatedAt: r.clientUpdated || 0
+    })
+  }
+);
+
+const ALL = [ideas, tags, mapItems, mapLinks, refs] as const;
 
 /** Abre as listas da conta (ou do dispositivo, sem conta). */
 export async function openAccount(pb: PocketBase | null, owner: string | null) {
@@ -124,7 +174,7 @@ export function flushAccount() {
 
 /** Para o backup. */
 export function exportAccount() {
-  return { ideas: ideas.snapshot(), tags: tags.snapshot(), mapItems: mapItems.snapshot(), mapLinks: mapLinks.snapshot() };
+  return { ideas: ideas.snapshot(), tags: tags.snapshot(), mapItems: mapItems.snapshot(), mapLinks: mapLinks.snapshot(), refs: refs.snapshot() };
 }
 
 /** Tag pelo nome (sem diferenciar maiúsculas); cria se não existir. */

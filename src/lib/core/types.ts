@@ -65,7 +65,8 @@ export interface WidgetDef<T = any> {
   size: { w: number; h: number };
   min: { w: number; h: number };
   create(): T;
-  component: Component<{ data: T; widget: WidgetRec<T> }>;
+  /** `readonly`: numa mesa compartilhada comigo (só leitura). */
+  component: Component<{ data: T; widget: WidgetRec<T>; readonly?: boolean }>;
   /** Estilo extra aplicado à moldura (ex.: cor da nota adesiva). */
   frameStyle?(data: T): string;
   /** Extensão: código e metadados usados pelo ambiente isolado. */

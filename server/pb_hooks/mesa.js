@@ -15,6 +15,7 @@ const LIMITS = {
   tags: 300,           // tags por conta (Gaveta e mapa)
   map_items: 1000,     // itens do mapa global por conta
   map_links: 3000,     // ligações feitas à mão no mapa global
+  refs: 5000,          // referências da bibliografia por conta
 };
 
 function isStaff(auth) {
@@ -170,7 +171,12 @@ function checkAccountRecord(app, record, isNew) {
     const n = app.countRecords(name, $dbx.hashExp({ owner: record.getString("owner") }));
     if (n >= LIMITS[name]) throw new BadRequestError("Limite de " + LIMITS[name] + " registros desta lista por conta atingido.");
   }
-  if (name === "ideas" || name === "map_items") cleanKeys(record, "tags", 30);
+  if (name === "ideas" || name === "map_items" || name === "refs") cleanKeys(record, "tags", 30);
+  if (name === "refs") {
+    let f = null;
+    try { f = JSON.parse(record.getString("fields") || "{}"); } catch (_) {}
+    if (!f || typeof f !== "object" || Array.isArray(f)) record.set("fields", {});
+  }
   if (name === "map_links" && record.getString("a") === record.getString("b")) throw new BadRequestError("Uma ligação precisa de dois itens diferentes.");
   if (name === "tags" && !isNew && record.original().getBool("fixed") && !record.getBool("fixed")) throw new BadRequestError("Esta tag é fixa.");
 }
@@ -249,7 +255,8 @@ function cleanupFiles(app, days) {
   const lim = new Date(Date.now() - days * 86400000).toISOString().replace("T", " ");
   app.db().newQuery(
     "SELECT f.id FROM files f WHERE f.created <= {:lim} AND NOT EXISTS " +
-    "(SELECT 1 FROM widgets w WHERE w.owner = f.owner AND instr(w.data, f.key) > 0)"
+    "(SELECT 1 FROM widgets w WHERE w.owner = f.owner AND instr(w.data, f.key) > 0) AND NOT EXISTS " +
+    "(SELECT 1 FROM refs r WHERE r.owner = f.owner AND r.file = f.key)"
   ).bind({ lim: lim }).all(rows);
   let n = 0;
   for (const r of rows) {

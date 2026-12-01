@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { WidgetRec } from '../core/types';
   import { getDef } from '../core/registry.svelte';
+  import { untrack } from 'svelte';
   import { clone } from '../core/util';
   import Icon from '../ui/Icon.svelte';
 
@@ -10,7 +11,8 @@
    */
   let { widget }: { widget: WidgetRec } = $props();
   const def = $derived(getDef(widget.type));
-  let data = $state<any>({});
+  // Começa já com a cópia: um widget que lê os dados ao montar (ex.: Tarefas) quebrava com {}.
+  let data = $state<any>(untrack(() => clone($state.snapshot(widget.data))));
   $effect(() => {
     data = clone($state.snapshot(widget.data));
   });
@@ -29,7 +31,7 @@
   </header>
   <fieldset class="w-body" disabled>
     {#if def}
-      {#key widget.id}<def.component {data} {widget} />{/key}
+      {#key widget.id}<def.component {data} {widget} readonly />{/key}
     {:else}
       <p class="empty">{widget.type.startsWith('ext:') ? 'Widget de uma extensão que você não tem instalada.' : `Tipo de widget que este app não conhece: ${widget.type}.`}</p>
     {/if}
