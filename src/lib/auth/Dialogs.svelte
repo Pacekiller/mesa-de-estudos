@@ -211,9 +211,9 @@
             <label for="ad-gapp">Número do projeto<input class="inp" id="ad-gapp" type="text" inputmode="numeric" autocomplete="off" placeholder="123456789012" bind:value={settings.googleAppId} /></label>
           </div>
           <h3>Leitura em voz alta</h3>
-          <p class="muted" style="font-size:12px;margin:0 0 6px">A voz neural (Supertonic 3) roda no dispositivo de cada pessoa e baixa o modelo (~400 MB) uma vez, do Hugging Face. Para usar um espelho próprio, monte a pasta com <code>scripts/baixar-voz.sh</code>, publique-a (com CORS liberado) e informe o endereço.</p>
+          <p class="muted" style="font-size:12px;margin:0 0 6px">A voz neural (Phonon 40M, português e inglês) roda no dispositivo de cada pessoa, que copia os arquivos (~160 MB) uma vez. O jeito mais simples é o próprio servidor entregá-los: rode <code>scripts/baixar-voz.sh server/voz</code> (pede uma conta no Hugging Face; licença CC BY-NC 4.0, uso não comercial). Um espelho próprio, com CORS liberado, também serve: informe o endereço da pasta que contém <code>phonon/</code>.</p>
           <div class="grid form" style="padding:0">
-            <label for="ad-tts">Espelho do modelo de voz (opcional)<input class="inp" id="ad-tts" type="url" autocomplete="off" spellcheck="false" placeholder="https://…/supertonic-3/" bind:value={settings.ttsModelUrl} /></label>
+            <label for="ad-tts">Espelho do modelo de voz (opcional)<input class="inp" id="ad-tts" type="url" autocomplete="off" spellcheck="false" placeholder="https://…/pasta-com-phonon/" bind:value={settings.ttsModelUrl} /></label>
           </div>
           <button class="btn pri" type="submit">Salvar opções</button>
         </form>

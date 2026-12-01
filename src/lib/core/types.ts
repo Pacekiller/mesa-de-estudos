@@ -75,6 +75,8 @@ export interface WidgetDef<T = any> {
   maxOpen?: number;
   /** O tipo tem barra de ferramentas que pode ser escondida (botão no cabeçalho). */
   tools?: boolean;
+  /** Botão "Maximizar" no cabeçalho: ocupa a área visível da mesa (sem fixar o widget). */
+  maximizable?: boolean;
   /** Grupo no menu "+". */
   group?: WidgetGroup;
   /** Número mostrado num selo antes do título (ex.: tarefas abertas). null esconde o selo. */

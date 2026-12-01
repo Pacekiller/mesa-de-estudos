@@ -1,8 +1,7 @@
 <script lang="ts">
   import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-  import { VOICES } from './supertonic';
   import {
-    cancelDownload, checkModel, downloadModel, hasSystemVoice, model, MODEL_MB, modelBase, DEFAULT_MODEL_URL, narr, pause, removeModel,
+    cancelDownload, checkModel, defaultVoice, downloadModel, hasSystemVoice, importModel, model, MODEL_MB, modelSource, narr, pause, removeModel,
     resume, settingsChanged, skip, start, stop, systemVoices, voiceCfg, type Position
   } from './voice.svelte';
 
@@ -17,7 +16,12 @@
   const neural = $derived(voiceCfg.engine === 'neural');
   const needModel = $derived(neural && (model.state === 'missing' || model.state === 'downloading' || model.state === 'error' || model.state === 'unknown'));
   const pct = $derived(model.total ? Math.round((model.loaded / model.total) * 100) : 0);
-  const mirror = $derived(modelBase() !== DEFAULT_MODEL_URL);
+  const source = $derived(modelSource());
+  const ptVoices = $derived(model.voices.filter((v) => v.lang === 'pt'));
+  const enVoices = $derived(model.voices.filter((v) => v.lang === 'en'));
+  let picker = $state<HTMLInputElement>();
+  const voiceLabel = (v: { name: string; locale: string; gender: string }) =>
+    `${v.name}${v.locale && v.locale !== 'pt-br' ? ` (${v.locale.toUpperCase().replace('EN-', '')})` : ''}${v.gender ? ` · ${/^f/i.test(v.gender) ? 'feminina' : 'masculina'}` : ''}`;
 
   $effect(() => {
     void checkModel();
@@ -44,7 +48,6 @@
     voiceCfg.engine = 'system';
     change();
   }
-  const voiceName = (v: string) => `${v[0] === 'F' ? 'Feminina' : 'Masculina'} ${v.slice(1)}`;
 </script>
 
 <div class="vb" role="region" aria-label="Leitura em voz alta">
@@ -59,7 +62,7 @@
       {#if mine && narr.error}<span class="err">{narr.error}</span>
       {:else if neural && model.state === 'loading'}<span class="muted">Carregando o modelo de voz…</span>
       {:else if playing && narr.waiting && !narr.cur}<span class="muted">Preparando a voz…</span>
-      {:else if playing && narr.cur}<span class="muted">p. {narr.cur.page} ·</span> {narr.cur.text}{#if narr.waiting}<span class="muted"> (gerando…)</span>{/if}
+      {:else if playing && narr.cur}<span class="muted">p. {narr.cur.page} ·</span> {narr.cur.text}{#if narr.waiting && !narr.paused}<span class="muted"> (gerando…)</span>{/if}
       {:else}<span class="muted">Começa {hint}.</span>{/if}
     </span>
     <button class="btn" type="button" aria-expanded={cfgOpen} onclick={() => (cfgOpen = !cfgOpen)}>Voz…</button>
@@ -70,18 +73,21 @@
     <div class="box">
       {#if model.state === 'downloading'}
         <div class="row">
-          <progress max="100" value={pct} aria-label="Baixando o modelo de voz"></progress>
+          <progress max="100" value={pct} aria-label="Guardando a voz"></progress>
           <span class="muted">{pct}% de ~{MODEL_MB} MB</span>
           <button class="btn" type="button" onclick={cancelDownload}>Cancelar</button>
         </div>
       {:else}
-        <p>A voz neural (Supertonic 3, em português e inglês) roda neste dispositivo, sem enviar o texto para fora. Ela precisa baixar o modelo uma vez: cerca de {MODEL_MB} MB{mirror ? ', do espelho do servidor' : ', do Hugging Face'}.</p>
+        <p>A voz neural (Phonon 40M, em português e inglês) roda neste dispositivo, sem enviar o texto para fora. Ela precisa dos arquivos do modelo uma vez: cerca de {MODEL_MB} MB{source ? `, ${source.label}` : ''}.</p>
+        {#if !source}<p class="muted small">Sem servidor com a voz: baixe a pasta com <code>scripts/baixar-voz.sh</code> (veja "Como compilar") e importe a pasta <code>phonon</code>.</p>{/if}
         {#if model.error}<p class="err" role="alert">{model.error}</p>{/if}
         <div class="row">
-          <button class="btn pri" type="button" onclick={downloadModel}>Baixar o modelo</button>
+          {#if source}<button class="btn pri" type="button" onclick={downloadModel}>Baixar a voz</button>{/if}
+          <button class="btn" class:pri={!source} type="button" onclick={() => picker?.click()}>Importar do disco…</button>
           {#if hasSystemVoice()}<button class="btn" type="button" onclick={useSystem}>Usar a voz do sistema</button>{/if}
+          <input type="file" hidden webkitdirectory multiple bind:this={picker} aria-label="Pasta da voz" onchange={(e) => { const f = e.currentTarget.files; if (f?.length) void importModel(f); e.currentTarget.value = ''; }} />
         </div>
-        <p class="muted small">Modelo da Supertone sob a licença Open RAIL-M (uso pessoal permitido; não use para imitar a voz de alguém).</p>
+        <p class="muted small">Modelos Phonon da Gradium sob a licença CC BY-NC 4.0 (uso não comercial); vozes do catálogo da Gradium (Apache 2.0).</p>
       {/if}
     </div>
   {:else if neural && model.state === 'error'}
@@ -96,16 +102,16 @@
         <label class:off={!hasSystemVoice()}><input type="radio" name="vb-eng-{owner}" value="system" disabled={!hasSystemVoice()} bind:group={voiceCfg.engine} onchange={() => change()} /> Voz do sistema{hasSystemVoice() ? '' : ' (indisponível aqui)'}</label>
       </fieldset>
       {#if neural}
-        <label>Voz
-          <select class="btn" bind:value={voiceCfg.voice} onchange={() => change(true)}>
-            {#each VOICES as v (v)}<option value={v}>{voiceName(v)}</option>{/each}
+        <label>Voz em português
+          <select class="btn" bind:value={voiceCfg.voicePt} onchange={() => change(true)}>
+            <option value="">{defaultVoice('pt')?.name ?? 'Padrão do modelo'}</option>
+            {#each ptVoices as v (v.id)}<option value={v.id}>{voiceLabel(v)}</option>{/each}
           </select>
         </label>
-        <label title="Mais passos deixam a voz mais limpa, mas demoram mais para gerar">Qualidade
-          <select class="btn" bind:value={voiceCfg.steps} onchange={() => change()}>
-            <option value={4}>Rápida</option>
-            <option value={8}>Padrão</option>
-            <option value={12}>Melhor</option>
+        <label>Voz em inglês
+          <select class="btn" bind:value={voiceCfg.voiceEn} onchange={() => change(true)}>
+            <option value="">{defaultVoice('en')?.name ?? 'Padrão do modelo'}</option>
+            {#each enVoices as v (v.id)}<option value={v.id}>{voiceLabel(v)}</option>{/each}
           </select>
         </label>
       {:else}
@@ -133,7 +139,7 @@
       <label class="chk"><input type="checkbox" bind:checked={voiceCfg.follow} onchange={() => change()} /> Acompanhar a leitura no PDF</label>
       {#if neural && (model.state === 'stored' || model.state === 'ready')}
         <p class="muted small">
-          Modelo guardado neste dispositivo (~{MODEL_MB} MB){model.provider ? ` · rodando com ${model.provider === 'webgpu' ? 'WebGPU' : 'WebAssembly'}` : ''}.
+          Voz neural guardada neste dispositivo (~{MODEL_MB} MB){model.provider ? ` · rodando em ${model.provider}` : ''}.
           <button class="linkbtn" type="button" onclick={removeModel}>Remover do dispositivo</button>
         </p>
       {/if}
@@ -147,8 +153,9 @@
   .cap { flex: 1; min-width: 160px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
   .box { margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); display: flex; flex-direction: column; gap: 6px; }
   .box p { margin: 0; }
-  .cfg { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-items: center; gap: 8px 14px; }
-  .cfg label { display: flex; align-items: center; gap: 6px; }
+  .cfg { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: center; gap: 8px 14px; }
+  .cfg label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .cfg label select { flex: 1; min-width: 0; }
   .cfg fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; grid-column: 1 / -1; }
   .cfg legend { font-weight: 600; padding: 0; margin-bottom: 2px; }
   .cfg .small { grid-column: 1 / -1; }

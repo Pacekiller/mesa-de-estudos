@@ -119,6 +119,23 @@ No [Google Cloud Console](https://console.cloud.google.com/):
 
 Depois, cada pessoa conecta a própria conta em **menu da conta → Google Drive e Agenda**.
 
+## Instalar a voz neural (Administrador)
+
+A leitura em voz alta usa os modelos Phonon 40M da Gradium (português e inglês, ~160 MB com
+as vozes). Eles são restritos no Hugging Face e de uso não comercial (CC BY-NC 4.0), então o
+app não os baixa de lá: o servidor da Mesa os entrega às contas.
+
+1. Com a sua conta do Hugging Face, aceite os termos em
+   https://huggingface.co/gradium/phonon-40m-pt e https://huggingface.co/gradium/phonon-40m-en
+   e crie um token de leitura (https://huggingface.co/settings/tokens).
+2. No servidor, na pasta do projeto: `HF_TOKEN=hf_xxx scripts/baixar-voz.sh server/voz`.
+3. Pronto: em "Ouvir" → "Baixar a voz", cada dispositivo copia os arquivos de
+   `/api/mesa/voz/` (só contas autenticadas) e os guarda no próprio IndexedDB.
+
+Sem servidor (ou para não usar o dele), baixe a pasta com o mesmo script no computador e use
+"Importar do disco…" escolhendo a pasta `phonon`. Um espelho próprio também serve: em
+Administração → "Leitura em voz alta", informe o endereço da pasta que contém `phonon/`.
+
 ## Lançar uma versão
 
 `.github/workflows/release.yml`: ao empurrar uma tag `v*`, gera os instaladores para Linux
@@ -175,10 +192,8 @@ src/
   lib/bib/                 Bibliografia: BibTeX, biblioteca, tabela, editor, importação, PDFs
   lib/tts/
     text.ts                texto para ouvir: frases, hifenização, idioma
-    supertonic.ts          voz neural Supertonic 3 (ONNX Runtime)
-    tts.worker.ts          worker da síntese de voz
-    store.ts               arquivos do modelo no IndexedDB do dispositivo
-    voice.svelte.ts        download do modelo, narrador, voz do sistema
+    store.ts               arquivos da voz no IndexedDB do dispositivo
+    voice.svelte.ts        voz neural (Phonon 40M via phonon-tts), narrador, voz do sistema
     VoiceBar.svelte        barra "Ouvir" do leitor de PDF
   lib/calc/                calculadora flutuante e avaliador de expressões
   lib/auth/                login e diálogos (backup, usuários, servidor), revisão da importação
@@ -201,6 +216,7 @@ server/
     conta.pb.js            coleções da conta: limites, tag fixa, chaves válidas
     amigos.pb.js           amigos, compartilhamentos, leitura da mesa compartilhada, avisos
     compartilhar.js        o que vai na mesa compartilhada (amizade, validade, o que aparece)
+    voz.pb.js              entrega a voz neural (server/voz) às contas autenticadas
     mesa.js                funções compartilhadas pelos hooks
 kit-extensao/              projeto modelo para escrever uma extensão em Svelte
 src-tauri/                 casca do app instalável
@@ -212,7 +228,7 @@ scripts/
   test-bibtex.mts          leitor de BibTeX (npm run test:bib)
   test-tts.mts             texto da leitura em voz alta (npm run test:tts)
   test-calc.mts            calculadora (npm run test:calc)
-  baixar-voz.sh            baixa o modelo de voz (testes ou espelho)
+  baixar-voz.sh            baixa a voz neural Phonon 40M (para importar ou para server/voz)
 ```
 
 ## Criar um tipo de widget
@@ -296,9 +312,9 @@ conta só lê e altera os próprios widgets.
 - Na mesa compartilhada, os widgets PDF mostram só o nome: o arquivo é de quem compartilhou.
 - Leitura em voz alta: PDFs escaneados (sem camada de texto) não são lidos; tabelas e
   fórmulas são lidas como texto corrido. A voz neural roda no WebView do app instalado; no
-  WebKitGTK (sem WebGPU) ela usa WebAssembly com uma linha de execução, e pode demorar mais
-  para gerar cada frase do que no Chrome. A voz do sistema pode não existir no app instalado
-  no Linux.
+  WebKitGTK (sem WebGPU) ela usa a CPU com uma linha de execução. A voz do sistema pode não
+  existir no app instalado no Linux. Os modelos Phonon 40M são de uso não comercial
+  (CC BY-NC 4.0).
 - Google Agenda: sem rede não há eventos do Google (não ficam guardados no dispositivo);
   convites e eventos só podem ser respondidos ou editados no próprio Google Agenda.
 - O leitor no app instalado (Tauri) foi testado no navegador; confira no primeiro
@@ -318,6 +334,20 @@ conta só lê e altera os próprios widgets.
 ## Histórico por etapa
 
 Da mais recente para a mais antiga.
+
+### Depois da 0.5.0: Phonon e maximizar
+
+- **Maximizar** (PDF e Bibliografia): botão no cabeçalho que faz o widget ocupar a área
+  visível da mesa, sem fixá-lo; "Restaurar" volta ao tamanho e ao lugar de antes. Arrastar
+  ou redimensionar à mão desfaz o maximizado. Outros tipos podem ligar com
+  `maximizable: true` no registro.
+- **Voz neural trocada**: sai o Supertonic 3, entra o Phonon 40M (Gradium), com um modelo
+  para português do Brasil e outro para inglês, 12 vozes em português e 25 em inglês. O
+  runtime `phonon-tts` roda num worker (CPU em WebAssembly, ou WebGPU quando há); o ONNX
+  Runtime saiu (o app ficou ~40 MB menor). A velocidade agora muda sem mudar o tom.
+- Os modelos são restritos no Hugging Face: o servidor os entrega (`server/voz`, rota
+  `/api/mesa/voz`, só para contas) ou a pessoa importa a pasta do disco. Ver "Instalar a voz
+  neural". O Supertonic guardado nos dispositivos é apagado na primeira abertura.
 
 ### Etapa 5: ajustes antes da versão
 

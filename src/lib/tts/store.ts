@@ -3,7 +3,7 @@
  * pela página quanto pelo worker de síntese. Não sincronizam: cada dispositivo baixa uma vez.
  */
 
-export const MODEL_ID = 'supertonic-3@aafc6e3';
+export const MODEL_ID = 'phonon-40m@1';
 const DB = 'mesa-tts';
 const STORE = 'files';
 
@@ -40,6 +40,14 @@ export async function storedNames(): Promise<Set<string>> {
   const keys = (await tx('readonly', (s) => s.getAllKeys())) as string[];
   const p = `${MODEL_ID}/`;
   return new Set(keys.filter((k) => typeof k === 'string' && k.startsWith(p)).map((k) => k.slice(p.length)));
+}
+
+/** Apaga arquivos de modelos antigos (como o Supertonic 3 da versão 0.5.0). */
+export async function dropOldModels(): Promise<number> {
+  const keys = (await tx('readonly', (s) => s.getAllKeys())) as string[];
+  const old = keys.filter((k) => typeof k !== 'string' || !k.startsWith(`${MODEL_ID}/`));
+  if (old.length) await tx('readwrite', (s) => { let r: IDBRequest = s.delete(old[0]); for (const k of old.slice(1)) r = s.delete(k); return r; });
+  return old.length;
 }
 
 /** Apaga tudo (este modelo e versões antigas). */

@@ -397,7 +397,16 @@ expect "espelho do modelo de voz só aceita http(s)" "$(code -X PATCH "$S" -H "A
 expect "admin define o espelho do modelo de voz" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":"https://espelho.example.org/voz/"}')" 200
 code "$B/mesa/config" >/dev/null
 expect "configuração pública informa o espelho" "$(field 'd["ttsModelUrl"]')" "https://espelho.example.org/voz/"
-expect "admin volta ao Hugging Face" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}')" 200
+# voz neural entregue pelo servidor: só para contas, só os arquivos conhecidos
+VOZ_FAKE=""
+if [ ! -e server/voz/phonon/vozes.json ]; then mkdir -p server/voz/phonon && echo '[]' > server/voz/phonon/vozes.json && VOZ_FAKE=1; fi
+expect "voz neural: sem conta não baixa" "$(code "$B/mesa/voz/phonon/vozes.json")" 401
+expect "voz neural: conta baixa o índice" "$(code "$B/mesa/voz/phonon/vozes.json" -H "Authorization: $TB")" 200
+expect "voz neural: arquivo que falta" "$(code "$B/mesa/voz/phonon/voices/naoexiste0000.safetensors" -H "Authorization: $TB")" 404
+expect "voz neural: caminho fora da pasta" "$(code "$B/mesa/voz/phonon/..%2F..%2Fpb_data%2Fdata.db" -H "Authorization: $TB")" 404
+expect "voz neural: arquivo desconhecido" "$(code "$B/mesa/voz/phonon/pt/outro.txt" -H "Authorization: $TB")" 404
+[ -n "$VOZ_FAKE" ] && rm -rf server/voz
+expect "admin tira o espelho" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}')" 200
 
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

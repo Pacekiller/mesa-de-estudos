@@ -45,8 +45,8 @@ export default defineConfig({
   // Os pedaços grandes (pdf.js e pdf-lib, ~500 kB cada) só carregam ao abrir ou exportar um
   // PDF; o pacote principal deve ficar abaixo de 500 kB.
   build: { target: 'es2022', chunkSizeWarningLimit: 600 },
-  // O worker da voz importa o ONNX Runtime (formato de módulo); o WASM dele (~29 MB) vai para
+  // A voz neural (phonon-tts) roda num worker de módulo com o seu WASM (~4 MB), que vai para
   // assets/ com hash no nome e só é baixado quando a voz neural é usada.
   worker: { format: 'es' },
-  optimizeDeps: { exclude: ['onnxruntime-web'] }
+  optimizeDeps: { exclude: ['phonon-tts'] }
 });

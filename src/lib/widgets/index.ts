@@ -206,7 +206,7 @@ registerWidget({
 });
 registerWidget({
   type: 'bib', group: 'escrita', name: 'Bibliografia', icon: 'book',
-  size: { w: 1000, h: 560 }, min: { w: 520, h: 320 },
+  size: { w: 1000, h: 560 }, min: { w: 520, h: 320 }, maximizable: true,
   create: () => ({ cols: ['file', 'author', 'title', 'year', 'venue', 'progress'], sort: { key: 'added', dir: -1 }, group: '', sel: '' }),
   component: Bibliography,
   toHtml: () =>
@@ -218,7 +218,7 @@ registerWidget({
 });
 registerWidget({
   type: 'pdf', group: 'escrita', name: 'PDF', icon: 'pdf',
-  size: { w: 360, h: 168 }, min: { w: 276, h: 144 },
+  size: { w: 360, h: 168 }, min: { w: 276, h: 144 }, maximizable: true,
   create: () => ({ file: null, name: '', size: 0 }),
   component: PdfFile,
   toHtml: (d) => (d.file ? `<p>[PDF: ${esc(d.name || 'documento.pdf')}]</p>` : '')

@@ -43,14 +43,15 @@
     "dexie": "^4.4.7",
     "diff": "^8.0.4",
     "jspdf": "^4.2.1",
-    "onnxruntime-web": "^1.31.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "perfect-freehand": "^1.2.3",
+    "phonon-tts": "^0.8.0",
     "pocketbase": "^0.29.0"
   },
   "description": "Mesa de Estudos: dashboard de estudos modular (Svelte + Tauri + PocketBase)",
   "allowScripts": {
-    "core-js@3.51.0": true
+    "core-js@3.51.0": true,
+    "protobufjs@7.6.6": true
   }
 }

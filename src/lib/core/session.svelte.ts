@@ -23,7 +23,7 @@ export interface ServerConfig {
   signup: 'open' | 'invite' | 'closed';
   requireVerified: boolean;
   firstRun: boolean;
-  /** Espelho do modelo de voz (fase 7); vazio = Hugging Face. */
+  /** Espelho da voz neural (pasta com phonon/); vazio = a rota /api/mesa/voz do servidor. */
   ttsModelUrl?: string;
 }
 
@@ -248,7 +248,7 @@ export interface ServerSettings {
   googleDesktopSecret: string;
   googleApiKey: string;
   googleAppId: string;
-  /** Espelho do modelo de voz neural (vazio = Hugging Face). */
+  /** Espelho da voz neural (pasta com phonon/; vazio = a rota /api/mesa/voz do servidor). */
   ttsModelUrl: string;
 }
 export interface Invite {

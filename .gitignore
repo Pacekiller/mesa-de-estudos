@@ -27,6 +27,8 @@ dist-ssr
 server/pocketbase
 server/pocketbase.exe
 server/pb_data
+# voz neural entregue pelo servidor (scripts/baixar-voz.sh server/voz)
+server/voz
 
 # Tauri
 src-tauri/target

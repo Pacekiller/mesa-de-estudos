@@ -58,15 +58,19 @@ npm run check && npm run test:bib && npm run test:tts && npm run test:calc && np
 Antes de uma versão, vale abrir o app com `npm run tauri dev` e testar o leitor de PDF e a
 leitura em voz alta (voz neural), que ainda não foram validados no WebKitGTK do Linux.
 
-## Modelo de voz (opcional, para testar a voz neural)
+## Voz neural (Phonon 40M)
 
-O app baixa o modelo sozinho na primeira vez que a voz neural é usada. Para ter uma cópia
-local (para testes ou para montar um espelho no servidor):
+Os modelos são restritos no Hugging Face e de uso não comercial (CC BY-NC 4.0). Com a sua
+conta, aceite os termos em https://huggingface.co/gradium/phonon-40m-pt e
+https://huggingface.co/gradium/phonon-40m-en, crie um token de leitura e rode:
 
 ```bash
-scripts/baixar-voz.sh                  # ~400 MB em .tts-model/ (ignorada pelo Git)
-scripts/baixar-voz.sh pasta-do-espelho # ou noutra pasta, para publicar como espelho
+HF_TOKEN=hf_xxx scripts/baixar-voz.sh             # ~160 MB em .tts-model/phonon (ignorada pelo Git)
+HF_TOKEN=hf_xxx scripts/baixar-voz.sh server/voz  # para o servidor entregar a voz às contas
 ```
+
+Com a pasta em `.tts-model/phonon`, use "Ouvir" → "Importar do disco…" no app. Com ela em
+`server/voz`, o "Baixar a voz" de cada dispositivo copia do servidor.
 
 ## Lançar uma versão
 

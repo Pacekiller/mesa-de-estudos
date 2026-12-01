@@ -54,6 +54,33 @@
     untrack(() => touch(widget.id));
   });
 
+  /* ---------------------------------------------- maximizar (sem fixar) */
+
+  type Rect = { x: number; y: number; w: number; h: number };
+  /** Lugar de antes de maximizar; enquanto existe, o widget está maximizado. */
+  const maxFrom = $derived(def?.maximizable ? (widget.data?.maxFrom as Rect | undefined) : undefined);
+
+  function toggleMax() {
+    if (maxFrom) {
+      const r = maxFrom;
+      delete widget.data.maxFrom;
+      setPlace(widget, { x: r.x, y: r.y, w: r.w, h: r.h });
+    } else {
+      const sc = document.querySelector<HTMLElement>('main.desk');
+      if (!sc) return;
+      const m = 8;
+      widget.data.maxFrom = { x: p.x, y: p.y, w: p.w, h: p.h };
+      setPlace(widget, {
+        x: sc.scrollLeft + m,
+        y: sc.scrollTop + m,
+        w: Math.max(min.w, sc.clientWidth - 2 * m),
+        h: Math.max(min.h, sc.clientHeight - 2 * m)
+      });
+      bringToFront(widget.id);
+    }
+    touch(widget.id);
+  }
+
   type Move = (o: { x: number; y: number; w: number; h: number }, dx: number, dy: number) => boolean;
 
   function drag(ev: PointerEvent, move: Move, isDrag: boolean) {
@@ -76,7 +103,11 @@
       handle.removeEventListener('pointerup', up);
       handle.removeEventListener('pointercancel', up);
       dragging = false;
-      if (moved) touch(widget.id);
+      if (moved) {
+        // mexeu à mão: deixa de estar maximizado (fica onde foi deixado)
+        if (maxFrom) delete widget.data.maxFrom;
+        touch(widget.id);
+      }
     };
     handle.addEventListener('pointermove', mv);
     handle.addEventListener('pointerup', up);
@@ -327,6 +358,9 @@
     {/if}
     <button class="hb" type="button" aria-label="Copiar ou exportar" title={def?.toHtml ? 'Copiar como WhatsApp ou Markdown, ou exportar em PDF' : 'Exportar em PDF'} aria-haspopup="menu" aria-expanded={copyOpen} onclick={() => (copyOpen = !copyOpen)}><Icon name="copy" /></button>
     <button class="hb pin" class:on={widget.permanent} type="button" aria-label={widget.permanent ? 'Permanente' : 'Tornar permanente'} aria-pressed={widget.permanent} title={pinTitle} onclick={togglePermanent}><Icon name="pin" /></button>
+    {#if def?.maximizable}
+      <button class="hb" type="button" aria-label={maxFrom ? 'Restaurar o tamanho' : 'Maximizar'} aria-pressed={!!maxFrom} title={maxFrom ? 'Restaurar o tamanho de antes' : 'Maximizar: ocupar a área visível da mesa'} onclick={toggleMax}><Icon name={maxFrom ? 'restore' : 'max'} /></button>
+    {/if}
     <button class="hb" type="button" aria-label="Enviar para trás" title="Enviar para trás" onclick={() => sendToBack(widget.id)}><Icon name="back" /></button>
     <button class="hb" type="button" aria-label="Duplicar" title="Duplicar" onclick={() => duplicateWidget(widget.id)}><Icon name="dup" /></button>
     <button class="hb" type="button" aria-label="Fechar" title="Fechar" onclick={close}><Icon name="x" /></button>
