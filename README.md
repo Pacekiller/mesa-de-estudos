@@ -73,6 +73,22 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:server    # 238 conferências das regras de acesso, num banco temporário
 ```
 
+## Etapa 5, fase 2: arquivos em geral (PDF)
+
+- A coleção `files`, que guardava só imagens, passa a guardar também **PDFs** e a dizer onde
+  cada arquivo está (`storage`): `server` (os bytes estão no PocketBase) ou `drive` (só a
+  ficha; os bytes ficam no Google Drive da dona, a partir da fase 3). Campos novos: `kind`
+  (image ou doc), `name` (nome mostrado e usado no download), `driveId`, `driveLink`, `md5`.
+- O servidor confere o tipo pelo conteúdo do arquivo. Limites: imagem até 15 MB; PDF até o
+  valor de **PDF no servidor, por arquivo (MB)** nas opções do Administrador (padrão 30 MB).
+  Os bytes contam na cota da conta; fichas do Drive não contam.
+- A fila de envio sem rede, a cota, a limpeza diária e a cópia no dispositivo valem para
+  qualquer tipo. Um PDF baixado uma vez abre sem rede.
+- **Widget PDF** (menu + Widget → Escrita): escolher ou soltar um PDF, ver onde ele está
+  (só neste dispositivo, na fila, na conta, com cópia aqui), abrir e baixar com o nome
+  guardado. Na fase 5 ele ganha o leitor com anotações.
+- O backup continua levando só as imagens: PDFs ficam na conta (ou, depois, no Drive).
+
 ## Etapa 5, fase 1: barra de ferramentas ocultável
 
 - **Esconder a barra de ferramentas** de um widget pelo botão de barra no cabeçalho, nos tipos

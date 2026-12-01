@@ -438,7 +438,7 @@ dialog.wide{width:min(720px,calc(100vw - 32px))}
 .sbar-pop p{margin:0 0 6px}
 .sbar-list{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:6px}
 .sbar-list li{display:flex;align-items:center;gap:8px}
-.sbar-list img,.sbar-list .ph{width:40px;height:40px;object-fit:cover;border-radius:6px;background:rgba(127,127,127,.2);flex:none}
+.sbar-list img,.sbar-list .ph{width:40px;height:40px;object-fit:cover;border-radius:6px;background:rgba(127,127,127,.2);flex:none;display:grid;place-items:center;font:600 10px/1 var(--f-mono,monospace);color:var(--muted)}
 .sbar-list .nm{flex:1;min-width:0;display:flex;flex-direction:column}
 .sbar-list .nm b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sbar-list small{color:var(--muted)}

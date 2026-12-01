@@ -177,13 +177,14 @@ function checkAccountRecord(app, record, isNew) {
 
 /** Opções do servidor (registro único de mesa_settings), com padrões seguros se faltar. */
 function settings(app) {
-  const d = { signup: "open", requireVerified: false, maxWidgets: 300, maxDataMB: 50 };
+  const d = { signup: "open", requireVerified: false, maxWidgets: 300, maxDataMB: 50, maxPdfMB: 30 };
   try {
     const r = app.findRecordById("mesa_settings", "mesasettings000");
     d.signup = r.getString("signup") || d.signup;
     d.requireVerified = r.getBool("requireVerified");
     d.maxWidgets = r.getInt("maxWidgets") || d.maxWidgets;
     d.maxDataMB = r.getInt("maxDataMB") || d.maxDataMB;
+    d.maxPdfMB = r.getInt("maxPdfMB") || d.maxPdfMB;
   } catch (_) {}
   return d;
 }
@@ -202,12 +203,13 @@ function usage(app, owner, exceptWidget) {
   app.db().newQuery("SELECT COALESCE(SUM(LENGTH(data)),0) as total FROM widgets WHERE owner = {:o} AND id != {:i}")
     .bind({ o: owner, i: exceptWidget || "" }).one(w);
   const f = new DynamicModel({ total: 0 });
-  app.db().newQuery("SELECT COALESCE(SUM(size),0) as total FROM files WHERE owner = {:o}").bind({ o: owner }).one(f);
+  // Arquivos do Google Drive não ocupam o servidor: só a ficha fica aqui.
+  app.db().newQuery("SELECT COALESCE(SUM(size),0) as total FROM files WHERE owner = {:o} AND storage != 'drive'").bind({ o: owner }).one(f);
   return { data: w.total, files: f.total };
 }
 
 function quotaError(cfg) {
-  return new BadRequestError("Limite de " + cfg.maxDataMB + " MB por conta atingido (widgets e imagens). Exclua imagens ou widgets que não usa mais.");
+  return new BadRequestError("Limite de " + cfg.maxDataMB + " MB por conta atingido (widgets e arquivos). Exclua arquivos ou widgets que não usa mais.");
 }
 
 /** Cotas por conta: número de widgets e total guardado (dados dos widgets e imagens). */
@@ -223,7 +225,7 @@ function checkQuota(app, record, isNew) {
   if (u.data + u.files + record.getString("data").length > cfg.maxDataMB * 1000000) throw quotaError(cfg);
 }
 
-/** Imagem nova: o tamanho vem do arquivo recebido, não do que o cliente declara. */
+/** Arquivo novo: o tamanho vem do arquivo recebido, não do que o cliente declara. */
 function checkFile(app, record, bytes) {
   const cfg = settings(app);
   const u = usage(app, record.getString("owner"), "");

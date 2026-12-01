@@ -238,6 +238,8 @@ export interface ServerSettings {
   requireVerified: boolean;
   maxWidgets: number;
   maxDataMB: number;
+  /** Tamanho máximo de um PDF guardado no servidor. */
+  maxPdfMB: number;
 }
 export interface Invite {
   id: string;
@@ -250,7 +252,7 @@ const SETTINGS_ID = 'mesasettings000';
 
 export async function loadSettings(): Promise<ServerSettings> {
   const r = await pb!.collection('mesa_settings').getOne(SETTINGS_ID);
-  return { signup: r.signup, requireVerified: !!r.requireVerified, maxWidgets: r.maxWidgets, maxDataMB: r.maxDataMB };
+  return { signup: r.signup, requireVerified: !!r.requireVerified, maxWidgets: r.maxWidgets, maxDataMB: r.maxDataMB, maxPdfMB: r.maxPdfMB || 30 };
 }
 export async function saveSettings(s: ServerSettings) {
   await pb!.collection('mesa_settings').update(SETTINGS_ID, s);

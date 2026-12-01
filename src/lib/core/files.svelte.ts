@@ -1,18 +1,22 @@
 import { localStore, type FileInfo, type FileRow } from './localstore';
 import { client } from './session.svelte';
 import { desk } from './desk.svelte';
-import { uid } from './util';
+import { saveBlob, uid } from './util';
 
 /**
- * Imagens da mesa.
+ * Arquivos da mesa: imagens e documentos (PDF).
  *
- * O widget guarda só a chave da imagem; os bytes ficam à parte:
+ * O widget guarda só a chave do arquivo; os bytes ficam à parte:
  * - sem conta, no IndexedDB do dispositivo (escopo "local");
  * - com conta, no servidor (coleção files, protegida), com uma cópia no dispositivo.
  *   Uma imagem colada sem rede fica na fila e sobe quando a conexão volta.
  *
- * Para mostrar, imageUrl(chave) devolve um endereço local (blob:) — do original, se este
- * dispositivo o tem, ou da versão de tela baixada do servidor.
+ * Para mostrar, fileUrl(chave) (ou imageUrl) devolve um endereço local (blob:) — do original,
+ * se este dispositivo o tem, ou da versão de tela baixada do servidor (só imagens têm versão
+ * de tela). Um documento baixado uma vez fica no dispositivo e abre sem rede.
+ *
+ * No servidor, cada arquivo diz onde está (files.storage): "server" (os bytes estão lá) ou
+ * "drive" (só a ficha; os bytes estão no Google Drive da dona, a partir da fase 3).
  */
 
 export const MAX_BYTES = 15 * 1024 * 1024;
@@ -21,13 +25,17 @@ const MAX_SIDE = 3200;
 /** Imagens que nenhum widget cita ficam este tempo antes de serem apagadas (cobre o desfazer). */
 const GRACE = 7 * 86_400_000;
 const OK_MIME = /^image\/(png|jpeg|webp|gif)$/;
+export const PDF = 'application/pdf';
+/** Sem conta não há limite do servidor; este evita encher o dispositivo por engano. */
+const MAX_DOC_LOCAL = 200 * 1024 * 1024;
+export const isDoc = (mime: string) => mime === PDF;
 
 export const files = $state({
   scope: 'local',
   account: false,
   /** Com conta: bytes guardados no servidor (dados dos widgets e imagens) e o limite. */
-  server: null as null | { data: number; files: number; limit: number },
-  /** Bytes de imagens deste escopo guardados no dispositivo. */
+  server: null as null | { data: number; files: number; limit: number; pdfLimit?: number },
+  /** Bytes de arquivos deste escopo guardados no dispositivo. */
   local: 0,
   /** Estimativa do navegador para todo o armazenamento da aplicação. */
   device: null as null | { usage: number; quota: number },
@@ -41,7 +49,7 @@ let ownerId = '';
 const urls = new Map<string, { url: string; full: boolean }>();
 const loading = new Map<string, Promise<string | null>>();
 
-const ext = (mime: string) => ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' })[mime] ?? 'png';
+const ext = (mime: string) => ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', [PDF]: 'pdf' })[mime] ?? 'png';
 
 export const fmtBytes = (n: number) =>
   n < 1e6
@@ -146,6 +154,100 @@ export async function addImage(input: Blob, name = ''): Promise<{ key: string; w
   return { key, w: img.w, h: img.h };
 }
 
+/** Confere a assinatura de um PDF (%PDF-) nos primeiros bytes. */
+async function looksLikePdf(b: Blob): Promise<boolean> {
+  try {
+    return new TextDecoder().decode(await b.slice(0, 5).arrayBuffer()) === '%PDF-';
+  } catch {
+    return false;
+  }
+}
+
+/** Nome de arquivo seguro: sem caracteres que algum sistema recusa, com a extensão certa. */
+export function safeName(name: string, extension = 'pdf'): string {
+  const base = name
+    .replace(/[\u0000-\u001f<>:"/\\|?*]+/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .slice(0, 180);
+  const clean = base.replace(new RegExp(`\\.${extension}$`, 'i'), '') || 'documento';
+  return `${clean}.${extension}`;
+}
+
+/**
+ * Guarda um documento (PDF) e devolve a chave que o widget deve citar. Com conta, entra na
+ * fila de envio ao servidor, como as imagens; sem conta, fica só no dispositivo.
+ */
+export async function addDocument(input: Blob, name = ''): Promise<{ key: string; name: string; size: number }> {
+  const pdf = input.type === PDF || /\.pdf$/i.test(name) || input.type === '' || input.type === 'application/octet-stream';
+  if (!pdf || !(await looksLikePdf(input))) throw new Error('O arquivo não é um PDF.');
+  const s = files.server;
+  const max = files.account ? (s?.pdfLimit ?? 30_000_000) : MAX_DOC_LOCAL;
+  if (input.size > max) throw new Error(`O PDF tem ${fmtBytes(input.size)} e passa do limite de ${fmtBytes(max)}${files.account ? ' do servidor' : ''}.`);
+  if (s && s.data + s.files + files.pending.reduce((n, f) => n + f.size, 0) + input.size > s.limit)
+    throw new Error(`A conta chegou ao limite de ${fmtBytes(s.limit)}. Apague arquivos ou widgets que não usa mais.`);
+  const key = uid();
+  const shown = safeName(name || 'documento.pdf');
+  const blob = input.type === PDF ? input : new Blob([input], { type: PDF });
+  const st = await localStore();
+  await st.putFile({
+    scope: files.scope, key, blob, mime: PDF, size: blob.size, w: 0, h: 0,
+    created: Date.now(), state: files.account ? 'pending' : 'local', name: shown
+  });
+  urls.set(key, { url: URL.createObjectURL(blob), full: true });
+  await refresh();
+  kick();
+  return { key, name: shown, size: blob.size };
+}
+
+/**
+ * Onde está o arquivo, para mostrar ao usuário:
+ *   local    sem conta, só neste dispositivo
+ *   pending  com conta, esperando para subir
+ *   sent     na conta, e este dispositivo tem o original
+ *   cached   na conta, e há uma cópia neste dispositivo
+ *   remote   na conta (servidor ou Drive), ainda sem cópia neste dispositivo
+ *   missing  não está aqui nem na conta (ou sem rede para conferir)
+ */
+export type FileWhere = 'local' | 'pending' | 'sent' | 'cached' | 'remote' | 'missing';
+export interface FileStatus {
+  where: FileWhere;
+  name: string;
+  size: number;
+  mime: string;
+  storage: 'server' | 'drive' | 'device';
+  error?: string;
+}
+
+export async function fileStatus(key: string): Promise<FileStatus> {
+  const row = await (await localStore()).getFile(files.scope, key);
+  const sending = files.pending.find((f) => f.key === key);
+  if (row) {
+    return {
+      where: row.state, name: row.name ?? '', size: row.size, mime: row.mime,
+      storage: files.account ? 'server' : 'device', error: sending?.error
+    };
+  }
+  const pb = client();
+  if (files.account && pb) {
+    try {
+      const rec = await pb.collection('files').getFirstListItem(pb.filter('key = {:k}', { k: key }), { requestKey: null });
+      return { where: 'remote', name: rec.name || '', size: rec.size || 0, mime: rec.mime || '', storage: rec.storage === 'drive' ? 'drive' : 'server' };
+    } catch {}
+  }
+  return { where: 'missing', name: '', size: 0, mime: '', storage: files.account ? 'server' : 'device' };
+}
+
+/** Baixa o arquivo para o computador, com o nome guardado. */
+export async function downloadFile(key: string, name = ''): Promise<boolean> {
+  const got = await imageBlob(key);
+  if (!got) return false;
+  const mime = got.blob.type || PDF;
+  saveBlob(got.blob, name || got.name || safeName('documento', ext(mime)));
+  return true;
+}
+
 /* -------------------------------------------------------------- mostrar */
 
 /**
@@ -157,6 +259,9 @@ let override: ((key: string) => Promise<string | null>) | null = null;
 export function setImageOverride(fn: typeof override) {
   override = fn;
 }
+
+/** Endereço local (blob:) de qualquer arquivo; para documentos, sempre o original. */
+export const fileUrl = (key: string) => imageUrl(key, true);
 
 export function imageUrl(key: string, full = false): Promise<string | null> {
   if (override) return override(key);
@@ -185,13 +290,14 @@ async function load(key: string, full: boolean): Promise<string | null> {
   try {
     const rec = await pb.collection('files').getFirstListItem(pb.filter('key = {:k}', { k: key }));
     const token = await pb.files.getToken();
-    const screen = !full && rec.width > 1600 && rec.mime !== 'image/gif';
+    if (rec.storage === 'drive') throw new Error('drive'); // fase 3: os bytes vêm do Google Drive
+    const screen = !full && rec.kind !== 'doc' && rec.width > 1600 && rec.mime !== 'image/gif';
     const res = await fetch(pb.files.getURL(rec, rec.file, { token, ...(screen ? { thumb: '1600x0' } : {}) }));
     if (!res.ok) throw new Error(String(res.status));
     const blob = await res.blob();
     await st.putFile({
       scope: files.scope, key, blob, mime: blob.type || rec.mime, size: blob.size, w: rec.width, h: rec.height,
-      created: Date.parse(rec.created) || Date.now(), state: 'cached', full: !screen
+      created: Date.parse(rec.created) || Date.now(), state: 'cached', full: !screen, name: rec.name || undefined
     });
     void refresh();
     return setUrl(key, blob, !screen);
@@ -237,6 +343,9 @@ function upload(row: FileRow): Promise<void> {
   fd.append('key', row.key);
   fd.append('width', String(row.w));
   fd.append('height', String(row.h));
+  fd.append('kind', isDoc(row.mime) ? 'doc' : 'image');
+  fd.append('name', row.name ?? '');
+  fd.append('storage', 'server');
   fd.append('file', new File([row.blob], `${row.key}.${ext(row.mime)}`, { type: row.mime }));
   return new Promise((res, rej) => {
     const x = new XMLHttpRequest();
@@ -282,7 +391,7 @@ async function pump() {
           await st.putFile({ ...row, state: 'sent', error: undefined });
         } else if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
           held.add(row.key);
-          await st.putFile({ ...row, error: e?.message || 'O servidor recusou a imagem.' });
+          await st.putFile({ ...row, error: e?.message || 'O servidor recusou o arquivo.' });
         } else {
           files.online = false;
           retry = setTimeout(kick, 15_000);
@@ -327,11 +436,12 @@ export async function cleanupLocal() {
 export async function citedImageKeys(texts: string[]): Promise<string[]> {
   const keys = new Set<string>();
   const st = await localStore();
-  for (const f of await st.fileInfos(files.scope)) keys.add(f.key);
+  // Só imagens: o backup não leva documentos (PDFs ficam na conta ou no Google Drive).
+  for (const f of await st.fileInfos(files.scope)) if (!isDoc(f.mime)) keys.add(f.key);
   const pb = client();
   if (files.account && pb) {
     try {
-      for (const r of await pb.collection('files').getFullList({ fields: 'key', requestKey: null })) keys.add(r.key);
+      for (const r of await pb.collection('files').getFullList({ fields: 'key,kind', filter: 'kind != "doc"', requestKey: null })) keys.add(r.key);
     } catch {}
   }
   const all = texts.join('\n');

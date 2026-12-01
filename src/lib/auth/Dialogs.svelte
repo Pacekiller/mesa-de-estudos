@@ -195,6 +195,7 @@
             </label>
             <label for="ad-maxw">Widgets por conta<input class="inp" id="ad-maxw" type="number" min="1" max="5000" bind:value={settings.maxWidgets} /></label>
             <label for="ad-maxd">Dados por conta (MB)<input class="inp" id="ad-maxd" type="number" min="1" max="2000" bind:value={settings.maxDataMB} /></label>
+            <label for="ad-maxpdf" title="Vale para PDFs guardados no servidor. PDFs no Google Drive não ocupam o servidor.">PDF no servidor, por arquivo (MB)<input class="inp" id="ad-maxpdf" type="number" min="1" max="200" bind:value={settings.maxPdfMB} /></label>
           </div>
           <label class="chk form" for="ad-ver" style="padding:8px 0;display:flex;flex-direction:row;gap:6px;align-items:center;font-size:13px;color:var(--ink)">
             <input id="ad-ver" type="checkbox" bind:checked={settings.requireVerified} /> Exigir e-mail confirmado para gravar (requer envio de e-mails configurado no painel do PocketBase)

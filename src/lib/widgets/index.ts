@@ -10,6 +10,7 @@ import Reading from './Reading.svelte';
 import Srs from './Srs.svelte';
 import Cornell from './Cornell.svelte';
 import Calendar from './Calendar.svelte';
+import PdfFile from './PdfFile.svelte';
 import Kanban from './Kanban.svelte';
 import ImageWidget from './image/ImageWidget.svelte';
 import NoteStack from './NoteStack.svelte';
@@ -199,6 +200,13 @@ registerWidget({
     d.cols
       .map((c: { name: string; cards: { text: string }[] }) => `<p><strong>${esc(c.name)}</strong></p>${ul(c.cards.map((k) => k.text))}`)
       .join('')
+});
+registerWidget({
+  type: 'pdf', group: 'escrita', name: 'PDF', icon: 'pdf',
+  size: { w: 360, h: 168 }, min: { w: 276, h: 144 },
+  create: () => ({ file: null, name: '', size: 0 }),
+  component: PdfFile,
+  toHtml: (d) => (d.file ? `<p>[PDF: ${esc(d.name || 'documento.pdf')}]</p>` : '')
 });
 registerWidget({
   type: 'image', tools: true, group: 'escrita', name: 'Imagem', icon: 'image',
