@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { calcUi } from '../calc/Calculator.svelte';
   import { registry } from '../core/registry.svelte';
   import { addWidget, awayFromOrigin, desk, deskOf, removeWidget, reopen, savedIn, savedOf, tidy } from '../core/desk.svelte';
   import { deskList, deskName, switchDesk } from '../core/desks.svelte';
@@ -163,6 +164,7 @@
     <span class="save" data-s={statusKind}>{STATUS[desk.status]}</span>
     <button class="btn" type="button" aria-pressed={mapView.open} onclickcapture={() => closeShared()} title="Mapa mental global, com widgets de todas as mesas{comboFor('desk.map') ? ` (${comboFor('desk.map')})` : ''}" onclick={() => (mapView.open = !mapView.open)}>Mapa global</button>
     {#if !mapView.open && !shared.open}<button class="btn" type="button" onclick={() => tidy(scroller?.clientWidth ?? 1200)}>Organizar</button>{/if}
+    <button class="btn" type="button" aria-pressed={calcUi.open} title="Calculadora (fica por cima de qualquer mesa)" onclick={() => (calcUi.open = !calcUi.open)}>Calculadora</button>
     <button class="btn" type="button" onclick={onexts}>Extensões</button>
     <button class="btn look-btn" type="button" bind:this={lookBtn} aria-haspopup="dialog" aria-expanded={lookOpen} onclick={toggleLook}>Aparência</button>
     <button class="btn" type="button" onclick={onbackup}>Backup</button>

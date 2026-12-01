@@ -5,6 +5,9 @@
   import { mentionable } from '../core/mentions.svelte';
   import MentionText from '../desk/MentionText.svelte';
   import { google, googleUi } from '../core/google.svelte';
+  import { desk, deskOf, placeOf, setPlace, touch } from '../core/desk.svelte';
+  import { deskName } from '../core/desks.svelte';
+  import type { WidgetRec } from '../core/types';
   import { canAutoLoad, forgetCalendar, isoDay, listCalendars, listEvents, timeLabel, type GCal, type GEvent } from '../core/gcal';
 
   type Kind = 'prova' | 'revisao' | 'entrega';
@@ -12,7 +15,12 @@
   /** Eventos do Google ocultos só no app: um evento (`id`) ou uma série inteira. */
   type Hid = { id: string; t: string; d?: string };
   type GConf = { on: boolean; cals: string[] | null; hidden: Hid[]; series: Hid[] };
-  let { data, readonly = false }: { data: { events: Ev[]; google?: GConf }; readonly?: boolean } = $props();
+  /**
+   * view "all": calendário geral, com os itens dos calendários de todas as mesas.
+   * compact: recolhido, só o dia de hoje (fullH guarda a altura para expandir de novo).
+   */
+  type Data = { events: Ev[]; google?: GConf; view?: 'all'; compact?: boolean; fullH?: number };
+  let { data, widget, readonly = false }: { data: Data; widget?: WidgetRec; readonly?: boolean } = $props();
 
   const KINDS: [Kind, string][] = [['revisao', 'Revisão'], ['prova', 'Prova'], ['entrega', 'Entrega']];
   const today = isoDay(new Date());
@@ -36,18 +44,64 @@
       return { date: isoDay(d), day: d.getDate(), out: d.getMonth() !== month.getMonth() };
     });
   });
+  /* ------------------------------------- itens desta mesa ou de todas */
+
+  /** Um item de calendário e de onde ele vem (o widget Calendário e a mesa dele). */
+  type Item = { ev: Ev; wid: string; desk: string; own: boolean };
+  const allView = $derived(!readonly && data.view === 'all');
+  const others = $derived(
+    allView ? Object.values(desk.widgets).filter((w) => w.type === 'calendar' && !w.gone && w.id !== widget?.id && Array.isArray(w.data?.events)) : []
+  );
+  const items = $derived.by(() => {
+    const out: Item[] = data.events.map((ev) => ({ ev, wid: widget?.id ?? '', desk: '', own: true }));
+    for (const w of others) for (const ev of w.data.events as Ev[]) out.push({ ev, wid: w.id, desk: deskName(deskOf(w)), own: false });
+    return out;
+  });
   const byDate = $derived.by(() => {
-    const map: Record<string, Ev[]> = {};
-    for (const e of data.events) (map[e.date] ??= []).push(e);
+    const map: Record<string, Item[]> = {};
+    for (const it of items) (map[it.ev.date] ??= []).push(it);
     return map;
   });
+  const keyOf = (it: Item) => `${it.wid}:${it.ev.id}`;
+
+  function removeItem(it: Item) {
+    if (it.own) data.events = data.events.filter((x) => x.id !== it.ev.id);
+    else {
+      const w = desk.widgets[it.wid];
+      if (!w) return;
+      w.data.events = (w.data.events as Ev[]).filter((x) => x.id !== it.ev.id);
+      touch(w.id);
+    }
+  }
+
+  function setView(all: boolean) {
+    if (all) data.view = 'all';
+    else delete data.view;
+  }
+
+  /** Recolhe (só hoje) ou expande, ajustando a altura do widget. */
+  const COMPACT_H = 300;
+  function setCompact(on: boolean) {
+    if (on) {
+      if (widget) {
+        data.fullH = placeOf(widget).h;
+        setPlace(widget, { h: COMPACT_H });
+      }
+      data.compact = true;
+      picked = today;
+    } else {
+      if (widget) setPlace(widget, { h: Math.max(data.fullH ?? 468, 396) });
+      delete data.compact;
+      delete data.fullH;
+    }
+  }
   const label = (d: string) => new Date(d + 'T12:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
   const shift = (n: number) => (month = new Date(month.getFullYear(), month.getMonth() + n, 1));
 
   function add(ev: SubmitEvent) {
     ev.preventDefault();
     if (!text.trim()) return;
-    data.events.push({ id: uid(), date: picked, text: text.trim(), kind });
+    data.events.push({ id: uid(), date: data.compact ? today : picked, text: text.trim(), kind });
     text = '';
   }
 
@@ -150,23 +204,40 @@
     load(true, true);
   }
 
-  const dayEvents = $derived(byDate[picked] ?? []);
-  const dayG = $derived(gByDate[picked] ?? []);
+  const day = $derived(data.compact ? today : picked);
+  const dayEvents = $derived(byDate[day] ?? []);
+  /** Histórico (no modo recolhido): itens de dias que já passaram, do mais recente. */
+  const past = $derived(items.filter((it) => it.ev.date < today).sort((a, b) => b.ev.date.localeCompare(a.ev.date)));
+  const dayG = $derived(gByDate[day] ?? []);
   type Up = { key: string; date: string; at: number; local?: Ev; g?: GEvent };
   const upcoming = $derived.by(() => {
     const now = Date.now();
-    const list: Up[] = data.events.filter((e) => e.date >= today).map((e) => ({ key: e.id, date: e.date, at: new Date(e.date + 'T00:00').getTime(), local: e }));
-    for (const e of shown) if (e.end > now && !isHidden(e)) list.push({ key: 'g' + e.id, date: e.days[0] < today ? today : e.days[0], at: e.start, g: e });
+    const list: Up[] = items.filter((it) => it.ev.date >= today && !(data.compact && it.ev.date === today)).map((it) => ({ key: keyOf(it), date: it.ev.date, at: new Date(it.ev.date + 'T00:00').getTime(), local: it.ev }));
+    for (const e of shown) if (e.end > now && !isHidden(e) && !(data.compact && e.days.includes(today))) list.push({ key: 'g' + e.id, date: e.days[0] < today ? today : e.days[0], at: e.start, g: e });
     return list.sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at).slice(0, 4);
   });
   const nHidden = $derived((conf?.hidden.length ?? 0) + (conf?.series.length ?? 0));
 </script>
 
-<div class="cal">
+<div class="cal" class:compact={data.compact}>
+  {#if !readonly}
+    <div class="row cal-mode">
+      <span class="seg" role="radiogroup" aria-label="Calendário">
+        <button type="button" role="radio" aria-checked={!allView} onclick={() => setView(false)} title="Só os itens deste calendário">Esta mesa</button>
+        <button type="button" role="radio" aria-checked={allView} onclick={() => setView(true)} title="Itens dos calendários de todas as mesas">Geral</button>
+      </span>
+      <span class="sp"></span>
+      <button class="btn" type="button" aria-pressed={!!data.compact} title={data.compact ? 'Mostrar o mês inteiro' : 'Recolher: mostrar só o dia de hoje'} onclick={() => setCompact(!data.compact)}>{data.compact ? 'Expandir' : 'Só hoje'}</button>
+    </div>
+  {/if}
   <div class="row">
-    <button class="btn ic" type="button" aria-label="Mês anterior" onclick={() => shift(-1)}>‹</button>
-    <b class="cal-title">{title}</b>
-    <button class="btn ic" type="button" aria-label="Próximo mês" onclick={() => shift(1)}>›</button>
+    {#if data.compact}
+      <b class="cal-title">Hoje · {new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' })}</b>
+    {:else}
+      <button class="btn ic" type="button" aria-label="Mês anterior" onclick={() => shift(-1)}>‹</button>
+      <b class="cal-title">{title}</b>
+      <button class="btn ic" type="button" aria-label="Próximo mês" onclick={() => shift(1)}>›</button>
+    {/if}
     {#if !readonly}
       <button class="btn ic" type="button" aria-label="Google Agenda" title="Google Agenda" aria-expanded={panel} class:on={panel || gOn} onclick={() => (panel = !panel)}><Icon name="globe" /></button>
     {/if}
@@ -214,6 +285,7 @@
       <div class="row"><button class="btn" type="button" onclick={() => (panel = false)}>Voltar ao calendário</button></div>
     </div>
   {:else}
+    {#if !data.compact}
     <div class="cal-grid" role="grid" aria-label={title}>
       {#each ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as d}<span class="cal-dow">{d}</span>{/each}
       {#each cells as c (c.date)}
@@ -221,21 +293,24 @@
         {@const g = gByDate[c.date] ?? []}
         <button type="button" class="cal-day" class:out={c.out} class:today={c.date === today} class:on={c.date === picked} aria-label={label(c.date) + (loc.length + g.length ? `, ${loc.length + g.length} evento(s)` : '')} aria-pressed={c.date === picked} onclick={() => (picked = c.date)}>
           {c.day}
-          {#if loc.length || g.length}<span class="cal-dots">{#each loc.slice(0, 3) as e (e.id)}<i class="k-{e.kind}"></i>{/each}{#each g.slice(0, Math.max(0, 3 - loc.length)) as e (e.id)}<i style="background:{e.color}"></i>{/each}</span>{/if}
+          {#if loc.length || g.length}<span class="cal-dots">{#each loc.slice(0, 3) as e (keyOf(e))}<i class="k-{e.ev.kind}"></i>{/each}{#each g.slice(0, Math.max(0, 3 - loc.length)) as e (e.id)}<i style="background:{e.color}"></i>{/each}</span>{/if}
         </button>
       {/each}
     </div>
+    {/if}
     <div class="cal-side">
-      <b>{label(picked)}</b>
-      <ul class="ck-list" style="flex:none">
-        {#each dayEvents as e (e.id)}
-          <li><i class="cal-tag k-{e.kind}"></i><span style="flex:1;min-width:0;overflow-wrap:anywhere"><MentionText text={e.text} /></span>
-            <button class="hb" type="button" aria-label="Remover" onclick={() => (data.events = data.events.filter((x) => x.id !== e.id))}><Icon name="x" /></button></li>
+      {#if !data.compact}<b>{label(picked)}</b>{/if}
+      <ul class="ck-list" style="flex:none" aria-label="Itens de {label(day)}">
+        {#each dayEvents as e (keyOf(e))}
+          <li><i class="cal-tag k-{e.ev.kind}"></i><span style="flex:1;min-width:0;overflow-wrap:anywhere"><MentionText text={e.ev.text} />{#if !e.own}<span class="muted cal-from">{' · ' + e.desk}</span>{/if}</span>
+            <button class="hb" type="button" aria-label="Remover" title={e.own ? 'Remover' : `Remover (do calendário da mesa ${e.desk})`} onclick={() => removeItem(e)}><Icon name="x" /></button></li>
+        {:else}
+          {#if data.compact && !dayG.length}<li class="muted">Nada agendado para hoje.</li>{/if}
         {/each}
         {#each dayG as e (e.id)}
           <li class="cal-gev" class:hid={isHidden(e)}>
             <i class="cal-tag" style="background:{e.color}"></i>
-            <span class="cal-ev-t"><span class="cal-time">{timeLabel(e, picked)}</span> {e.title}{#if e.location}<span class="muted">{' · ' + e.location}</span>{/if}</span>
+            <span class="cal-ev-t"><span class="cal-time">{timeLabel(e, day)}</span> {e.title}{#if e.location}<span class="muted">{' · ' + e.location}</span>{/if}</span>
             {#if asking === e.id}
               <span class="row cal-ask"><button class="btn" type="button" onclick={() => hide(e, false)}>Só este</button><button class="btn" type="button" onclick={() => hide(e, true)}>A série</button><button class="hb" type="button" aria-label="Cancelar" onclick={() => (asking = '')}><Icon name="x" /></button></span>
             {:else}
@@ -251,7 +326,7 @@
       </ul>
       <form class="row" onsubmit={add}>
         <select class="btn" aria-label="Tipo" bind:value={kind}>{#each KINDS as [v, l]}<option value={v}>{l}</option>{/each}</select>
-        <input class="inp" type="text" placeholder="O que há neste dia?" aria-label="Descrição" style="flex:1;min-width:80px" use:mentionable={{ get: () => text, set: (v) => (text = v) }} />
+        <input class="inp" type="text" placeholder={data.compact ? 'O que há hoje?' : 'O que há neste dia?'} aria-label="Descrição" style="flex:1;min-width:80px" use:mentionable={{ get: () => text, set: (v) => (text = v) }} />
         <button class="btn" type="submit">Adicionar</button>
       </form>
       {#if gOn && gState === 'click'}
@@ -260,7 +335,18 @@
         <p class="err" role="alert">{gErr} <button class="btn" type="button" onclick={() => load(true, true)}>Tentar de novo</button></p>
       {/if}
       {#if upcoming.length}
-        <div class="cal-next">Próximos: {#each upcoming as u, i (u.key)}{i ? ' · ' : ''}{#if u.local}<span><i class="cal-tag k-{u.local.kind}"></i> {label(u.date)} <MentionText text={u.local.text} /></span>{:else if u.g}<span><i class="cal-tag" style="background:{u.g.color}"></i> {label(u.date)}{u.g.allDay ? '' : ' ' + timeLabel(u.g, u.g.days[0])} {u.g.title}</span>{/if}{/each}</div>
+        <div class="cal-next">{data.compact ? 'Depois: ' : 'Próximos: '}{#each upcoming as u, i (u.key)}{i ? ' · ' : ''}{#if u.local}<span><i class="cal-tag k-{u.local.kind}"></i> {label(u.date)} <MentionText text={u.local.text} /></span>{:else if u.g}<span><i class="cal-tag" style="background:{u.g.color}"></i> {label(u.date)}{u.g.allDay ? '' : ' ' + timeLabel(u.g, u.g.days[0])} {u.g.title}</span>{/if}{/each}</div>
+      {/if}
+      {#if allView && !data.compact}<p class="muted cal-note">Novos itens entram no calendário desta mesa.</p>{/if}
+      {#if data.compact && past.length}
+        <details class="cal-past">
+          <summary>Anteriores ({past.length})</summary>
+          <ul class="ck-list">
+            {#each past.slice(0, 60) as e (keyOf(e))}
+              <li><i class="cal-tag k-{e.ev.kind}"></i><span class="cal-ev-t"><span class="cal-time">{label(e.ev.date)}</span> <MentionText text={e.ev.text} />{#if !e.own}<span class="muted cal-from">{' · ' + e.desk}</span>{/if}</span></li>
+            {/each}
+          </ul>
+        </details>
       {/if}
     </div>
   {/if}

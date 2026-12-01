@@ -3,7 +3,8 @@
   import { legacyToHtml, sanitize } from '../rich/convert';
   import { ask } from '../ui/dialogs.svelte';
 
-  type Data = { html: string; v?: number; legacy?: { html: string; at: number } };
+  /** `wrap: false`: sem quebra de linha automática (linhas longas rolam para o lado). */
+  type Data = { html: string; v?: number; wrap?: boolean; legacy?: { html: string; at: number } };
   let { data }: { data: Data } = $props();
 
   let viewing = $state(false);
@@ -33,6 +34,6 @@
   {#if viewing && data.legacy}
     <div class="nb-old rich" aria-label="Versão anterior, somente leitura">{@html sanitize(data.legacy.html)}</div>
   {:else}
-    <RichText html={data.html} onchange={(h) => (data.html = h)} toolbar="full" images placeholder="Comece a escrever…" label="Folha do caderno" cls="nb-rt" />
+    <RichText html={data.html} onchange={(h) => (data.html = h)} toolbar="full" images wrap={data.wrap !== false} onwrap={(on) => (on ? delete data.wrap : (data.wrap = false))} placeholder="Comece a escrever…" label="Folha do caderno" cls="nb-rt" />
   {/if}
 </div>

@@ -184,7 +184,7 @@ registerWidget({
 });
 registerWidget({
   type: 'calendar', group: 'organizacao', name: 'Calendário', icon: 'calendar',
-  size: { w: 324, h: 468 }, min: { w: 276, h: 396 },
+  size: { w: 324, h: 468 }, min: { w: 276, h: 220 },
   create: () => ({ events: [] }),
   component: Calendar
 });

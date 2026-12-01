@@ -176,6 +176,15 @@ select.btn{padding-right:4px}
 .rt-bar .btn{padding:3px 8px;min-width:30px}
 .rt-bar .btn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .rt-bar .sep{width:1px;height:20px;background:var(--line);margin:0 2px}
+.rt-color{position:relative;font-weight:700}
+.rt-color i{position:absolute;left:7px;right:7px;bottom:3px;height:3px;border-radius:2px}
+.rt-colors{display:inline-flex;gap:4px;align-items:center;padding:0 2px}
+.rt-colors .sw{width:18px;height:18px;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.rt-colors .sw.def{background:linear-gradient(135deg,var(--ink) 50%,var(--panel) 50%)}
+.rt-colors .sw[aria-checked=true]{border-color:var(--ink)}
+.rt.nowrap .ProseMirror,.rt.nowrap .rt-loading{white-space:pre!important;word-wrap:normal;overflow-wrap:normal}
+.rt.nowrap .rt-host{overflow-x:auto;overflow-wrap:normal}
+.rt.nowrap .ProseMirror{width:max-content;min-width:100%}
 .rt-hl{background:rgba(255,214,51,.6);padding:0 4px;border-radius:2px;color:#2a2612}
 .rt-host{display:flex;flex-direction:column}
 .rt-host .ProseMirror{flex:1;outline:none;white-space:pre-wrap;word-wrap:break-word}
@@ -388,6 +397,17 @@ dialog.wide{width:min(720px,calc(100vw - 32px))}
 .cal-side{display:flex;flex-direction:column;gap:6px;font-size:13px}
 .cal-next{font-size:12px;color:var(--muted)}
 .cal .btn.ic.on{color:var(--accent);border-color:var(--accent)}
+.cal-mode{gap:6px}
+.cal-mode .sp{flex:1}
+.cal-mode .seg{display:inline-flex;width:auto;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.cal-mode .seg button{white-space:nowrap;border:0;background:transparent;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.cal-mode .seg button+button{border-left:1px solid var(--line)}
+.cal-mode .seg button[aria-checked=true]{background:var(--accent);color:var(--accent-ink)}
+.cal.compact .cal-title{text-align:left;text-transform:none}
+.cal-from{font-size:12px}
+.cal-note{margin:0;font-size:12px}
+.cal-past summary{cursor:pointer;color:var(--muted);font-size:12.5px}
+.cal-past .ck-list{margin-top:4px}
 .cal-g{display:flex;flex-direction:column;gap:8px;font-size:13px}
 .cal-g p{margin:0}
 .cal .err{color:var(--warn);font-size:12px;margin:0}

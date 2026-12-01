@@ -28,6 +28,7 @@
   import SharedDesk from './lib/desk/SharedDesk.svelte';
   import SocialDialogs from './lib/desk/SocialDialogs.svelte';
   import GoogleDialog from './lib/desk/GoogleDialog.svelte';
+  import Calculator, { calcUi } from './lib/calc/Calculator.svelte';
   import { google, googleUi, initGoogle, resetGoogle } from './lib/core/google.svelte';
   import { closeShared, dropShare, shared, socialUi, startSocial, stopSocial } from './lib/core/social.svelte';
   import { localStore } from './lib/core/localstore';
@@ -254,3 +255,4 @@
 <MentionPicker />
 <SocialDialogs bind:which={socialUi.which} />
 <GoogleDialog />
+{#if calcUi.open}<Calculator />{/if}

@@ -23,6 +23,8 @@ jobs:
         run: npm run test:bib
       - name: Testes da leitura em voz alta
         run: npm run test:tts
+      - name: Testes da calculadora
+        run: npm run test:calc
       - name: Regras do servidor
         run: |
           npm run server:get

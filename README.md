@@ -73,6 +73,24 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:server    # 238 conferências das regras de acesso, num banco temporário
 ```
 
+## Etapa 5: ajustes antes da versão
+
+- **Calendário geral**: no widget Calendário, "Esta mesa" / "Geral" alterna entre os itens
+  deste calendário e os de todos os calendários de todas as mesas (cada item mostra a mesa de
+  origem). Itens novos entram no calendário desta mesa; remover no geral tira do calendário
+  de origem.
+- **Só hoje**: recolhe o calendário para o dia de hoje (itens de hoje, "Depois:" com os
+  próximos e "Anteriores" com o histórico), encolhendo o widget; "Expandir" volta ao mês e ao
+  tamanho de antes. Nada é apagado ao recolher.
+- **Calculadora**: botão "Calculadora" no topo. Fica por cima de qualquer mesa, sem pertencer
+  a nenhuma (não sincroniza nem entra nos backups). Aceita teclado e o teclado na tela,
+  + − × ÷, potência, raiz, parênteses, porcentagem como nas calculadoras de mão
+  (200 + 10% = 220) e vírgula decimal; mostra o resultado enquanto se digita, copia o
+  resultado e guarda o histórico e a posição neste dispositivo. Testes: `npm run test:calc`.
+- **Caderno**: cor do texto (seis cores básicas, legíveis no tema claro e no escuro) e
+  "Sem quebra" na barra, para desligar a quebra de linha automática da folha (linhas longas
+  rolam para o lado). A opção fica guardada em cada folha.
+
 ## Etapa 5, fase 7: leitura em voz alta
 
 - **Ouvir**, na barra do leitor de PDF, abre a leitura em voz alta: Ler/Pausar/Continuar,

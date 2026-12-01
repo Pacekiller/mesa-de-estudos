@@ -8,7 +8,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import { BulletList, OrderedList, TaskItem, TaskList } from '@tiptap/extension-list';
 import { Highlight } from '@tiptap/extension-highlight';
-import { FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
+import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
 import { Placeholder } from '@tiptap/extensions';
 import { actionFor, comboOf, EDITOR_FACTORY } from '../core/shortcuts.svelte';
 import { hasMarkup, textToHtml } from './convert';
@@ -383,6 +383,8 @@ export const setFont = (editor: Editor, family: string) =>
   family ? editor.chain().focus().setFontFamily(family).run() : editor.chain().focus().unsetFontFamily().run();
 export const setSize = (editor: Editor, px: string) =>
   px ? editor.chain().focus().setFontSize(px).run() : editor.chain().focus().unsetFontSize().run();
+export const setColor = (editor: Editor, color: string) =>
+  color ? editor.chain().focus().setColor(color).run() : editor.chain().focus().unsetColor().run();
 
 /* -------------------------------------------- teclado personalizável e colar */
 
@@ -504,6 +506,7 @@ export function createRich(o: RichOptions): Editor {
       TextStyle,
       FontFamily,
       FontSize,
+      Color,
       Indent,
       Placeholder.configure({ placeholder: o.placeholder ?? '' }),
       keysAndPaste(() => editor, o.images, o.mentions),

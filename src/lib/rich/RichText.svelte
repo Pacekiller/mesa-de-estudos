@@ -28,7 +28,9 @@
     label = 'Texto',
     autofocus = false,
     images = false,
-    cls = ''
+    cls = '',
+    wrap = true,
+    onwrap
   }: {
     html: string;
     onchange: (html: string) => void;
@@ -43,6 +45,10 @@
     /** Aceita imagens: colar, soltar e botão "Imagem" (guardadas à parte, ver files.svelte.ts). */
     images?: boolean;
     cls?: string;
+    /** Quebra de linha automática (desligada, as linhas longas rolam para o lado). */
+    wrap?: boolean;
+    /** Com isto, a barra completa mostra o botão de ligar/desligar a quebra de linha. */
+    onwrap?: (on: boolean) => void;
   } = $props();
 
   /** Dentro da mesa compartilhada (somente leitura): sem edição e sem barra. */
@@ -121,6 +127,17 @@
   const list = $derived(tick >= 0 && ed && lib ? lib.activeList(ed) : null);
   const font = $derived(tick >= 0 ? (ed?.getAttributes('textStyle').fontFamily as string) || '' : '');
   const size = $derived(tick >= 0 ? (ed?.getAttributes('textStyle').fontSize as string) || '' : '');
+  const color = $derived(tick >= 0 ? (ed?.getAttributes('textStyle').color as string) || '' : '');
+  let colorOpen = $state(false);
+  /** Cores básicas, legíveis no tema claro e no escuro. */
+  const COLORS: [string, string][] = [
+    ['', 'Cor padrão'], ['#D93025', 'Vermelho'], ['#E8710A', 'Laranja'], ['#1E8E3E', 'Verde'],
+    ['#1A73E8', 'Azul'], ['#9334E6', 'Roxo'], ['#80868B', 'Cinza']
+  ];
+  function pickColor(c: string) {
+    if (ed && lib) lib.setColor(ed, c);
+    colorOpen = false;
+  }
 
   const act = (id: string) => ed && lib && lib.run(ed, id);
   let picker = $state<HTMLInputElement>();
@@ -135,7 +152,7 @@
   };
 </script>
 
-<div class="rt rt-{bar} {cls}">
+<div class="rt rt-{bar} {cls}" class:nowrap={!wrap}>
   {#if bar !== 'none'}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="rt-bar" role="toolbar" aria-label="Formatação" tabindex="-1" onmousedown={keep}>
@@ -172,7 +189,18 @@
           <option value="21px">Grande</option>
           <option value="25px">Título</option>
         </select>
+        <button class="btn rt-color" type="button" title="Cor do texto" aria-label="Cor do texto" aria-expanded={colorOpen} onclick={() => (colorOpen = !colorOpen)}>A<i style="background:{color || 'currentColor'}"></i></button>
+        {#if colorOpen}
+          <span class="rt-colors" role="radiogroup" aria-label="Cor do texto">
+            {#each COLORS as [c, name] (c)}
+              <button type="button" role="radio" aria-checked={color.toLowerCase() === c.toLowerCase()} aria-label={name} title={name} class="sw" class:def={!c} style={c ? `background:${c}` : ''} onclick={() => pickColor(c)}></button>
+            {/each}
+          </span>
+        {/if}
         <button class="btn" type="button" title={hint('ed.clear')} onclick={() => act('ed.clear')}>Limpar</button>
+        {#if onwrap}
+          <button class="btn" type="button" aria-pressed={!wrap} title={wrap ? 'Desligar a quebra de linha (linhas longas rolam para o lado)' : 'Ligar a quebra de linha'} onclick={() => onwrap(!wrap)}>Sem quebra</button>
+        {/if}
         {#if images}
           <span class="sep"></span>
           <button class="btn" type="button" title="Inserir imagem (também dá para colar ou arrastar)" onclick={() => picker?.click()}>Imagem</button>
