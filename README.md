@@ -73,6 +73,32 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:server    # 238 conferências das regras de acesso, num banco temporário
 ```
 
+## Etapa 5, fase 7: leitura em voz alta
+
+- **Ouvir**, na barra do leitor de PDF, abre a leitura em voz alta: Ler/Pausar/Continuar,
+  frase anterior e seguinte, Parar. A frase lida fica destacada no PDF e o leitor acompanha
+  a leitura (dá para desligar em "Voz…"). Começa no trecho selecionado ou no início da
+  página atual.
+- **Voz neural (Supertonic 3)**: roda no próprio dispositivo, num Web Worker com o ONNX
+  Runtime (WebGPU quando há, senão WebAssembly), em português e inglês, com 10 vozes.
+  O texto do PDF não sai do dispositivo. Na primeira vez, o app baixa o modelo (~400 MB),
+  que fica guardado no IndexedDB deste dispositivo ("Voz…" → "Remover do dispositivo").
+- **Voz do sistema** (Web Speech): sem download, com as vozes que o sistema oferecer;
+  escolhe uma voz para português e outra para inglês.
+- **Idioma automático por frase**: um resumo em inglês num artigo em português é lido com
+  pronúncia inglesa. Também dá para fixar o idioma.
+- **Texto limpo para ouvir**: desfaz a hifenização de fim de linha, não lê o número da
+  página e não corta frases em abreviações ("Dr.", "et al.", "Fig.", "e.g.").
+- **De onde vem o modelo**: do arquivo do Supertonic 3 no Hugging Face, numa revisão fixada.
+  A Supertone encerrou as atividades em 2026 e o repositório foi arquivado; por isso o
+  Administrador pode apontar um **espelho próprio** em Administração → "Leitura em voz alta".
+  Para montar o espelho: `scripts/baixar-voz.sh pasta-do-espelho` e publicar a pasta (com
+  CORS liberado) num servidor web.
+- Licença do modelo: Open RAIL-M (uso pessoal permitido; não pode ser usado para imitar a voz
+  de alguém sem consentimento). O código adaptado do exemplo oficial é MIT.
+- Preferências da voz (motor, voz, velocidade, qualidade, idioma) ficam neste dispositivo.
+- Testes: `npm run test:tts` (texto: frases, hifenização, idioma).
+
 ## Etapa 5, fase 6: Google Agenda (só leitura)
 
 - **No widget Calendário**, o botão do globo abre o painel da Google Agenda: "Mostrar eventos
@@ -639,6 +665,11 @@ conta só lê e altera os próprios widgets.
   anotada como se não estivessem giradas; notas exportadas usam a fonte padrão do PDF, então
   caracteres fora do alfabeto latino viram "?".
 - Na mesa compartilhada, os widgets PDF mostram só o nome: o arquivo é de quem compartilhou.
+- Leitura em voz alta: PDFs escaneados (sem camada de texto) não são lidos; tabelas e
+  fórmulas são lidas como texto corrido. A voz neural roda no WebView do app instalado; no
+  WebKitGTK (sem WebGPU) ela usa WebAssembly com uma linha de execução, e pode demorar mais
+  para gerar cada frase do que no Chrome. A voz do sistema pode não existir no app instalado
+  no Linux.
 - Google Agenda: sem rede não há eventos do Google (não ficam guardados no dispositivo);
   convites e eventos só podem ser respondidos ou editados no próprio Google Agenda.
 - O leitor no app instalado (Tauri) foi testado no navegador; confira no primeiro

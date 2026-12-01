@@ -23,6 +23,8 @@ export interface ServerConfig {
   signup: 'open' | 'invite' | 'closed';
   requireVerified: boolean;
   firstRun: boolean;
+  /** Espelho do modelo de voz (fase 7); vazio = Hugging Face. */
+  ttsModelUrl?: string;
 }
 
 export const session = $state({
@@ -246,6 +248,8 @@ export interface ServerSettings {
   googleDesktopSecret: string;
   googleApiKey: string;
   googleAppId: string;
+  /** Espelho do modelo de voz neural (vazio = Hugging Face). */
+  ttsModelUrl: string;
 }
 export interface Invite {
   id: string;
@@ -261,12 +265,13 @@ export async function loadSettings(): Promise<ServerSettings> {
   return {
     signup: r.signup, requireVerified: !!r.requireVerified, maxWidgets: r.maxWidgets, maxDataMB: r.maxDataMB, maxPdfMB: r.maxPdfMB || 30,
     googleWebClientId: r.googleWebClientId || '', googleDesktopClientId: r.googleDesktopClientId || '',
-    googleDesktopSecret: r.googleDesktopSecret || '', googleApiKey: r.googleApiKey || '', googleAppId: r.googleAppId || ''
+    googleDesktopSecret: r.googleDesktopSecret || '', googleApiKey: r.googleApiKey || '', googleAppId: r.googleAppId || '',
+    ttsModelUrl: r.ttsModelUrl || ''
   };
 }
 export async function saveSettings(s: ServerSettings) {
   await pb!.collection('mesa_settings').update(SETTINGS_ID, s);
-  session.config = { ...session.config, signup: s.signup, requireVerified: s.requireVerified };
+  session.config = { ...session.config, signup: s.signup, requireVerified: s.requireVerified, ttsModelUrl: s.ttsModelUrl };
 }
 export async function listInvites(): Promise<Invite[]> {
   return (await pb!.collection('invites').getFullList({ sort: '-created' })) as unknown as Invite[];

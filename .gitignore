@@ -31,3 +31,6 @@ server/pb_data
 # Tauri
 src-tauri/target
 src-tauri/gen
+
+# modelo de voz baixado por scripts/baixar-voz.sh
+.tts-model

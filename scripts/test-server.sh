@@ -391,5 +391,13 @@ expect "outra conta não altera a anotação" "$(code -X PATCH "$AN/$ANID" -H "A
 expect "progresso de leitura na referência" "$(code -X PATCH "$RF/$(code "$RF?filter=key='refbia0002'" -H "Authorization: $TB" >/dev/null; field 'd["items"][0]["id"]')" -H "Authorization: $TB" -d '{"progress":{"page":3,"total":10,"at":1}}' >/dev/null; field 'd["progress"]["page"]')" 3
 expect "dona apaga a anotação" "$(code -X DELETE "$AN/$ANID" -H "Authorization: $TB")" 204
 
+# ------------------------------- leitura em voz alta (fase 7) ------------------------------
+expect "usuária não define o espelho do modelo de voz" "$(code -X PATCH "$S" -H "Authorization: $TB" -d '{"ttsModelUrl":"https://x.org/voz/"}')" 404
+expect "espelho do modelo de voz só aceita http(s)" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":"javascript:alert(1)"}')" 400
+expect "admin define o espelho do modelo de voz" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":"https://espelho.example.org/voz/"}')" 200
+code "$B/mesa/config" >/dev/null
+expect "configuração pública informa o espelho" "$(field 'd["ttsModelUrl"]')" "https://espelho.example.org/voz/"
+expect "admin volta ao Hugging Face" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}')" 200
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

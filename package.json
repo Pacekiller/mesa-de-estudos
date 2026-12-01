@@ -12,7 +12,8 @@
     "server:get": "node scripts/get-pocketbase.js",
     "server": "node scripts/server.js",
     "test:server": "bash scripts/test-server.sh",
-    "test:bib": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/test-bibtex.mts"
+    "test:bib": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/test-bibtex.mts",
+    "test:tts": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/test-tts.mts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
@@ -41,6 +42,7 @@
     "dexie": "^4.4.7",
     "diff": "^8.0.4",
     "jspdf": "^4.2.1",
+    "onnxruntime-web": "^1.31.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "perfect-freehand": "^1.2.3",

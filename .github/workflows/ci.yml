@@ -21,6 +21,8 @@ jobs:
         run: npm run build
       - name: Leitor de BibTeX
         run: npm run test:bib
+      - name: Testes da leitura em voz alta
+        run: npm run test:tts
       - name: Regras do servidor
         run: |
           npm run server:get

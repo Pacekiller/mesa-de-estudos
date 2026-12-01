@@ -5,6 +5,9 @@
   import { COLORS, COLOR_NAMES, exportAnnotated, hits, mergeRects, PEN_SIZE, type Tool } from './annot';
   import { openPdf, pdfjs, type OpenedPdf, type PdfLib } from './pdfjs';
   import PdfPage from './PdfPage.svelte';
+  import VoiceBar from '../tts/VoiceBar.svelte';
+  import { narr, release, voiceCfg, type Position } from '../tts/voice.svelte';
+  import { onDestroy } from 'svelte';
 
   /**
    * Leitor de PDF (etapa 5, fase 5): páginas com texto selecionável, zoom, destaque, lápis,
@@ -298,6 +301,49 @@
     }
   }
 
+  /* ------------------------------------------------- leitura em voz alta */
+
+  const owner = uid();
+  let voiceOpen = $state(false);
+  const speaking = $derived(narr.owner === owner ? narr.cur : null);
+
+  /** Onde começar: o trecho selecionado no PDF, ou o começo da página atual. */
+  function startAt(): Position {
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.rangeCount && scroller?.contains(sel.getRangeAt(0).startContainer)) {
+      let n: Node | null = sel.getRangeAt(0).startContainer;
+      while (n && !(n instanceof HTMLElement && n.tagName === 'SPAN' && !n.classList.contains('markedContent'))) n = n.parentNode;
+      const span = n as HTMLElement | null;
+      const pg = span?.closest<HTMLElement>('.pg[data-page]');
+      const layer = span?.closest('.textLayer');
+      if (span && pg && layer) {
+        const item = [...layer.querySelectorAll('span:not(.markedContent)')].indexOf(span);
+        if (item >= 0) return { page: Number(pg.dataset.page), item };
+      }
+    }
+    return { page };
+  }
+
+  // Acompanha a leitura: vai para a página da frase e mantém a frase à vista.
+  $effect(() => {
+    const c = speaking;
+    if (!c || !voiceCfg.follow || !scroller || !offsets.length) return;
+    if (c.page !== page) goto(c.page);
+    requestAnimationFrame(() => {
+      const el = scroller?.querySelector<HTMLElement>(`.pg[data-page="${c.page}"] .tts-on`);
+      if (!el || !scroller) return;
+      const box = scroller.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      if (r.top < box.top + 40 || r.bottom > box.bottom - 40) scrollTo(scroller.scrollTop + r.top - box.top - box.height / 3, true);
+    });
+  });
+
+  $effect(() => {
+    void blob;
+    return () => release(owner);
+  });
+  onDestroy(() => release(owner));
+
   const TOOLS: { id: Tool; label: string; icon: string }[] = [
     { id: 'select', label: 'Selecionar texto', icon: 'I' },
     { id: 'highlight', label: 'Destacar (selecione o texto)', icon: '▮' },
@@ -340,9 +386,13 @@
     {/if}
     <button class="btn" type="button" aria-pressed={listOpen} onclick={() => (listOpen = !listOpen)}>Anotações ({mine.length})</button>
     <button class="btn" type="button" disabled={!opened || !!busy} onclick={exportPdf} title="Baixa uma cópia do PDF com as anotações">Exportar anotado</button>
+    <button class="btn" type="button" aria-pressed={voiceOpen} disabled={!opened} onclick={() => (voiceOpen = !voiceOpen)} title="Ler o PDF em voz alta">Ouvir</button>
     <button class="btn" type="button" aria-pressed={full} onclick={() => (full = !full)} title={full ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}>{full ? 'Sair da tela cheia' : 'Tela cheia'}</button>
     {@render actions?.()}
   </div>
+  {#if voiceOpen}
+    <VoiceBar {owner} doc={opened?.doc ?? null} at={startAt} hint={hasSel ? 'no trecho selecionado' : `no início da página ${page}`} onclose={() => (voiceOpen = false)} />
+  {/if}
   {#if busy}<p class="busy" role="status">{busy} {#if !busy.endsWith('…')}<button class="linkbtn" type="button" onclick={() => (busy = '')}>ok</button>{/if}</p>{/if}
 
   <div class="body">
@@ -371,6 +421,7 @@
             onerase={erase}
             onnotetext={noteText}
             ondelete={(id) => annots.remove(id)}
+            speak={speaking?.page === i + 1 ? speaking : null}
           />
         {/each}
       {/if}

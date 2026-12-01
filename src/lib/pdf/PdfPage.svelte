@@ -23,7 +23,8 @@
     onnote,
     onerase,
     onnotetext,
-    ondelete
+    ondelete,
+    speak = null
   }: {
     lib: PdfLib;
     pdf: PDFDocumentProxy;
@@ -41,6 +42,8 @@
     onerase: (page: number, x: number, y: number) => void;
     onnotetext: (id: string, text: string) => void;
     ondelete: (id: string) => void;
+    /** Frase lida em voz alta nesta página: intervalo de itens de texto (um <span> por item). */
+    speak?: { first: number; last: number } | null;
   } = $props();
 
   let canvas = $state<HTMLCanvasElement>();
@@ -48,6 +51,16 @@
   let box = $state<HTMLDivElement>();
   let live = $state<number[][] | null>(null);
   let rendered = $state(false);
+
+  // Destaca a frase lida em voz alta (de novo a cada vez que a camada de texto é redesenhada).
+  $effect(() => {
+    const sp = speak;
+    if (!rendered || !textDiv) return;
+    const spans = textDiv.querySelectorAll<HTMLElement>('span:not(.markedContent)');
+    for (const el of textDiv.querySelectorAll('.tts-on')) el.classList.remove('tts-on');
+    if (!sp) return;
+    for (let i = sp.first; i <= sp.last && i < spans.length; i++) spans[i].classList.add('tts-on');
+  });
   const W = $derived(size.w * scale);
   const H = $derived(size.h * scale);
   const drawing = $derived(!readonly && (tool === 'pencil' || tool === 'pen' || tool === 'note' || tool === 'erase'));
@@ -210,6 +223,7 @@
   .pg :global(.textLayer span[role='img']) { user-select: none; -webkit-user-select: none; cursor: default; }
   .pg :global(.textLayer ::selection) { background: rgba(0, 0, 255, 0.25); background: color-mix(in srgb, AccentColor, transparent 50%); color: transparent; }
   .pg :global(.textLayer br::selection) { background: transparent; }
+  .pg :global(.textLayer .tts-on) { background: color-mix(in srgb, var(--accent) 28%, transparent); border-radius: 2px; }
   .pg :global(.textLayer .endOfContent) { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; -webkit-user-select: none; }
   .pg :global(.textLayer.selecting .endOfContent) { top: 0; }
 </style>
