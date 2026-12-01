@@ -73,6 +73,59 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:server    # 238 conferências das regras de acesso, num banco temporário
 ```
 
+## Etapa 5, fase 3: conexão com o Google (Drive)
+
+- **Menu da conta → Google Drive e Agenda**: cada pessoa conecta a própria conta Google.
+  Permissões pedidas: `drive.file` (o app só enxerga os arquivos que ele criou ou que a
+  pessoa escolheu no seletor do Drive) e Agenda só leitura (usada na fase 6).
+- **A autorização nunca passa pelo servidor da Mesa**, e o Administrador não tem acesso a ela:
+  - **app instalado**: o login abre o navegador do sistema e volta para um endereço local
+    temporário (`127.0.0.1`), com PKCE. A autorização permanente fica no cofre de senhas do
+    sistema (Secret Service no Linux, Credential Manager no Windows, Keychain no macOS); o
+    JavaScript só recebe tokens de cerca de 1 hora (`src-tauri/src/google.rs`);
+  - **web**: o Google entrega um token de cerca de 1 hora que fica só na memória da aba.
+    Renovar usa a sessão Google do navegador e pede um clique.
+- **PDFs no Drive**: com a conta conectada, os PDFs novos vão para a pasta
+  `Mesa de Estudos/Bibliografia` do Drive (ou para o servidor, conforme a escolha no mesmo
+  diálogo). O envio e o download vão direto do app ao Google; o servidor guarda só a ficha
+  (`files.storage = drive`), fora da cota. Uma cópia fica no dispositivo.
+- **Vincular do Drive** (widget PDF): escolhe um PDF que já está no Drive. Na web, abre o
+  seletor do Google; no app instalado, o seletor abre no navegador do sistema, com uma
+  autorização à parte só para ler o arquivo escolhido.
+- **Vínculo perdido**: se o PDF sumiu do Drive, o app pergunta se você quer vincular de novo
+  ou manter o widget sem arquivo (o nome e as citações ficam).
+- **Abrir no Drive**: link direto para o arquivo, útil na web sem a autorização ativa.
+- Enquanto o projeto Google estiver em modo de teste, a autorização do app instalado vence
+  em cerca de 7 dias; a Mesa mostra um aviso com "Conectar de novo".
+
+### Configurar o Google (uma vez, pelo Administrador)
+
+No [Google Cloud Console](https://console.cloud.google.com/):
+
+1. Crie um projeto (por exemplo, "Mesa de Estudos").
+2. **APIs e serviços → Biblioteca**: ative **Google Drive API**, **Google Picker API** e
+   **Google Calendar API**.
+3. **Google Auth Platform**:
+   - em **Branding**, preencha o nome do app e o e-mail de suporte;
+   - em **Público**, escolha **Externo** e mantenha o status **Em teste**. Em
+     **Usuários de teste**, adicione o e-mail Google de cada pessoa que vai conectar (até 100);
+   - em **Acesso a dados**, adicione os escopos `openid`, `email`,
+     `.../auth/drive.file` e `.../auth/calendar.readonly`.
+4. **Google Auth Platform → Clientes → Criar cliente**:
+   - tipo **App para computador**: copie o **ID do cliente** e a **chave secreta** (o app
+     instalado usa os dois; o Google trata essa chave como pública);
+   - tipo **Aplicativo da Web**: em **Origens JavaScript autorizadas**, informe o endereço do
+     servidor da Mesa (por exemplo, `https://mesa.exemplo.com`; para testes,
+     `http://localhost:8090`). A web exige HTTPS, exceto em `localhost`. Não é preciso URI
+     de redirecionamento.
+5. **APIs e serviços → Credenciais → Criar credenciais → Chave de API** (usada pelo seletor
+   do Drive na web). Recomendado restringir: em **Sites**, o endereço do servidor (`/*`) e
+   `https://docs.google.com/*`; em **APIs**, Google Picker API e Google Drive API.
+6. **IAM e administrador → Configurações**: anote o **Número do projeto**.
+7. Na Mesa: **menu da conta → Administração → Google**, preencha os cinco campos e salve.
+
+Depois, cada pessoa conecta a própria conta em **menu da conta → Google Drive e Agenda**.
+
 ## Etapa 5, fase 2: arquivos em geral (PDF)
 
 - A coleção `files`, que guardava só imagens, passa a guardar também **PDFs** e a dizer onde
@@ -496,6 +549,15 @@ conta só lê e altera os próprios widgets.
   não acontece, um laço infinito congela a aba; ao recarregar, a mesa fecha e salva os
   widgets de extensão que estavam abertos.
 - A verificação estática do código gera avisos; não prova que uma extensão termina.
+- Enviar um PDF ao Google Drive precisa de rede na hora (não entra na fila sem rede, como o
+  envio ao servidor). Sem rede, escolha "No servidor da Mesa" no diálogo do Google.
+- Na web, a autorização do Google dura cerca de 1 hora e só vive na aba; renovar pede um
+  clique (o navegador pode bloquear a janela do Google se ela não vier de um clique).
+- O login do Google no app instalado (navegador do sistema, cofre de senhas e o seletor)
+  foi testado com um Google simulado e compila com o Tauri, mas ainda não num build real
+  conectado ao Google: confira no primeiro `npm run tauri dev`.
+- No Linux, o cofre de senhas usa o Secret Service (GNOME Keyring ou KWallet); sem um
+  deles ativo, conectar o Google no app instalado falha com uma mensagem.
 
 ## Licença
 

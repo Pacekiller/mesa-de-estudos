@@ -27,6 +27,8 @@
   import GlobalMap from './lib/desk/GlobalMap.svelte';
   import SharedDesk from './lib/desk/SharedDesk.svelte';
   import SocialDialogs from './lib/desk/SocialDialogs.svelte';
+  import GoogleDialog from './lib/desk/GoogleDialog.svelte';
+  import { google, googleUi, initGoogle, resetGoogle } from './lib/core/google.svelte';
   import { closeShared, dropShare, shared, socialUi, startSocial, stopSocial } from './lib/core/social.svelte';
   import { localStore } from './lib/core/localstore';
   import type { DeskRec } from './lib/core/types';
@@ -81,6 +83,7 @@
     // Amigos e mesas compartilhadas: com conta e servidor no ar (mesmo para contas de leitura).
     if (mode === 'server' && user && pb && !session.offline) void startSocial(pb);
     else stopSocial();
+    resetGoogle();
     const openLocal = async () => {
       await setFileScope('local');
       await openDesks(null, null);
@@ -130,6 +133,7 @@
       if (got.offline) toast('Sem conexão: a mesa abriu da cópia local e será sincronizada quando a rede voltar.');
     }
     s.start(got.offline);
+    if (!got.offline) void initGoogle();
     // Conta que já tinha mesa: o que foi feito sem conta neste dispositivo não sobe sozinho.
     if (!got.offline && (got.rows.length || got.dirty.length)) void offerLocalMerge(user.id);
   }
@@ -220,6 +224,12 @@
       <span>{verifyNote}</span>
     </div>
   {/if}
+  {#if google.status === 'expired'}
+    <div class="notice" role="status">
+      <span>A conexão com o Google venceu. Os PDFs do Drive não abrem até você conectar de novo.</span>
+      <button class="btn" type="button" onclick={() => (googleUi.open = true)}>Conectar de novo</button>
+    </div>
+  {/if}
   {#if shared.open}
     <div class="notice shared-bar" role="status">
       <span>Mesa <b>“{shared.open.deskName}”</b>, de {shared.open.ownerName} · somente leitura{shared.open.expires ? ` · até ${new Date(shared.open.expires.replace(' ', 'T')).toLocaleDateString('pt-BR')}` : ''}</span>
@@ -243,3 +253,4 @@
 <AskHost />
 <MentionPicker />
 <SocialDialogs bind:which={socialUi.which} />
+<GoogleDialog />

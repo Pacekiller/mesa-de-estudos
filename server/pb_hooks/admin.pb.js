@@ -2,6 +2,7 @@
 
 /**
  *   GET  /api/mesa/config    público: o que a tela de entrada precisa saber
+ *   GET  /api/mesa/google    conta autenticada: credenciais do projeto Google (não do usuário)
  *   POST /api/mesa/invites   Administrador: gera um convite de cadastro
  */
 routerAdd("GET", "/api/mesa/config", (e) => {
@@ -11,6 +12,16 @@ routerAdd("GET", "/api/mesa/config", (e) => {
   try { admins = e.app.countRecords("users", $dbx.hashExp({ role: "admin" })); } catch (_) {}
   return e.json(200, { signup: admins === 0 ? "open" : cfg.signup, requireVerified: cfg.requireVerified, firstRun: admins === 0 });
 });
+
+/**
+ * Credenciais do projeto Google (Drive e Agenda) para o app, só para contas autenticadas.
+ * Não há autorização de usuário aqui: ela fica no dispositivo de cada um.
+ */
+routerAdd("GET", "/api/mesa/google", (e) => {
+  const m = require(`${__hooks}/mesa.js`);
+  const g = m.settings(e.app).google;
+  return e.json(200, Object.assign({ enabled: !!(g.webClientId || g.desktopClientId) }, g));
+}, $apis.requireAuth());
 
 routerAdd("POST", "/api/mesa/invites", (e) => {
   if (e.auth.getString("role") !== "admin") throw new ForbiddenError("Só o Administrador gera convites.");

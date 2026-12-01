@@ -58,6 +58,9 @@ export interface FileInfo {
   name?: string;
   /** Última falha de envio (mensagem para a lista de pendências). */
   error?: string;
+  /** Arquivo do Google Drive: id e link (os bytes daqui são uma cópia). */
+  driveId?: string;
+  driveLink?: string;
 }
 
 export interface FileRow extends FileInfo {

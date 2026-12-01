@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { addDocument, downloadFile, fileStatus, fileUrl, files, fmtBytes, retryUpload, type FileStatus } from '../core/files.svelte';
+  import { addDocument, downloadFile, fileStatus, fileUrl, files, fmtBytes, linkFromDrive, retryUpload, type FileStatus } from '../core/files.svelte';
+  import { google, googleReady, googleUi } from '../core/google.svelte';
+  import { ask } from '../ui/dialogs.svelte';
   import { isTauri } from '../core/util';
 
   /**
@@ -7,7 +9,7 @@
    * servidor e uma cópia fica no dispositivo; sem conta, fica só no dispositivo.
    * Na fase 5 este widget passa a ter o leitor com anotações.
    */
-  let { data }: { data: { file: string | null; name: string; size: number } } = $props();
+  let { data }: { data: { file: string | null; name: string; size: number; lost?: boolean } } = $props();
 
   let status = $state<FileStatus | null>(null);
   let busy = $state(false);
@@ -21,6 +23,7 @@
     void files.pending.length;
     void files.sending?.key;
     void files.online;
+    void files.broken;
     if (!key) {
       status = null;
       return;
@@ -33,29 +36,69 @@
   const where = $derived.by(() => {
     if (!status) return '';
     if (files.sending?.key === data.file) return `Enviando para a conta · ${Math.round((files.sending.loaded / (files.sending.total || 1)) * 100)}%`;
+    if (status.storage === 'drive') {
+      if (status.where === 'broken') return 'Não está mais no Google Drive';
+      if (status.where === 'remote') return 'No Google Drive (baixa ao abrir)';
+      if (status.where === 'missing') return 'Ficha do Drive não encontrada na conta';
+      return 'No Google Drive, com cópia neste dispositivo';
+    }
     switch (status.where) {
       case 'local': return 'Só neste dispositivo (sem conta)';
       case 'pending': return status.error ? `Não subiu: ${status.error}` : files.online ? 'Na fila para subir à conta' : 'Esperando a rede para subir à conta';
       case 'sent': return 'Na conta e neste dispositivo';
       case 'cached': return 'Na conta, com cópia neste dispositivo';
-      case 'remote': return status.storage === 'drive' ? 'No Google Drive (baixa ao abrir)' : 'Na conta (baixa ao abrir)';
+      case 'remote': return 'Na conta (baixa ao abrir)';
       default: return files.account ? 'Não encontrado na conta (sem rede, ou foi apagado)' : 'Não encontrado neste dispositivo';
     }
   });
+
+  const toDrive = $derived(files.account && googleReady() && google.pdfTo === 'drive');
+  const sendPct = $derived(busy && files.sending ? Math.round((files.sending.loaded / (files.sending.total || 1)) * 100) : null);
+
+  function use(r: { key: string; name: string; size: number }) {
+    data.file = r.key;
+    data.name = r.name;
+    data.size = r.size;
+    data.lost = false;
+  }
 
   async function take(file: File | undefined) {
     if (!file) return;
     busy = true;
     msg = '';
     try {
-      const r = await addDocument(file, file.name);
-      data.file = r.key;
-      data.name = r.name;
-      data.size = r.size;
+      use(await addDocument(file, file.name, toDrive ? 'drive' : 'server'));
     } catch (e) {
       msg = e instanceof Error ? e.message : 'Não foi possível guardar o PDF.';
     }
     busy = false;
+  }
+
+  /** Vincular do Drive: um PDF que já está no Drive (seletor do Google). */
+  async function pick() {
+    busy = true;
+    msg = '';
+    try {
+      const r = await linkFromDrive();
+      if (r) use(r);
+    } catch (e) {
+      msg = e instanceof Error ? e.message : 'Não foi possível vincular do Drive.';
+    }
+    busy = false;
+  }
+
+  /** O PDF sumiu do Drive: vincular de novo ou manter o widget sem arquivo (o nome fica). */
+  async function lostLink() {
+    const r = await ask(
+      'O PDF não está mais no Google Drive',
+      `“${data.name || 'documento.pdf'}” foi apagado do Drive ou o acesso a ele foi retirado. Você pode vincular de novo (escolher o PDF no Drive) ou manter o widget sem arquivo; o nome e as citações continuam.`,
+      [['link', 'Vincular de novo', 'pri'], ['keep', 'Manter sem arquivo'], ['', 'Agora não']]
+    );
+    if (r === 'link') await pick();
+    else if (r === 'keep') {
+      data.file = null;
+      data.lost = true;
+    }
   }
 
   function drop(ev: DragEvent) {
@@ -70,10 +113,12 @@
     if (!data.file) return;
     busy = true;
     msg = '';
-    const url = await fileUrl(data.file);
+    const key = data.file;
+    const url = await fileUrl(key);
     busy = false;
     if (!url) {
-      msg = 'O PDF ainda não está neste dispositivo e não foi possível baixá-lo agora (sem rede?).';
+      if (files.broken[key]) return void lostLink();
+      msg = files.googleError[key] || 'O PDF ainda não está neste dispositivo e não foi possível baixá-lo agora (sem rede?).';
       return;
     }
     // No app instalado, abrir em outra janela nem sempre é possível: baixa o arquivo.
@@ -85,8 +130,12 @@
     if (!data.file) return;
     busy = true;
     msg = '';
-    if (!(await downloadFile(data.file, data.name))) msg = 'Não foi possível baixar o PDF agora (sem rede?).';
+    const key = data.file;
+    const ok = await downloadFile(key, data.name);
     busy = false;
+    if (ok) return;
+    if (files.broken[key]) return void lostLink();
+    msg = files.googleError[key] || 'Não foi possível baixar o PDF agora (sem rede?).';
   }
 </script>
 
@@ -101,9 +150,18 @@
   <input bind:this={input} type="file" accept="application/pdf,.pdf" hidden onchange={(e) => void take(e.currentTarget.files?.[0])} />
   {#if !data.file}
     <div class="pdf-empty">
+      {#if data.lost}<p class="lost"><b>{data.name || 'documento.pdf'}</b> · sem arquivo (o vínculo com o Drive foi perdido)</p>{/if}
       <p>Solte um PDF aqui ou</p>
-      <button class="btn pri" type="button" disabled={busy} onclick={() => input?.click()}>{busy ? 'Guardando…' : 'Escolher PDF'}</button>
-      <small>{files.account ? 'O PDF sobe para a sua conta; uma cópia fica neste dispositivo.' : 'Sem conta, o PDF fica só neste dispositivo.'}</small>
+      <div class="row" style="justify-content:center">
+        <button class="btn pri" type="button" disabled={busy} onclick={() => input?.click()}>{busy ? (sendPct !== null ? `Enviando ${sendPct}%` : 'Guardando…') : 'Escolher PDF'}</button>
+        {#if files.account && googleReady()}<button class="btn" type="button" disabled={busy} onclick={pick}>Vincular do Drive</button>{/if}
+      </div>
+      <small>
+        {#if !files.account}Sem conta, o PDF fica só neste dispositivo.
+        {:else if toDrive}O PDF vai para o seu Google Drive (pasta Mesa de Estudos/Bibliografia); uma cópia fica aqui.
+        {:else}O PDF sobe para o servidor da Mesa; uma cópia fica aqui.{/if}
+        {#if files.account && google.status !== 'unavailable'}<button class="linkbtn" type="button" onclick={() => (googleUi.open = true)}>Google Drive…</button>{/if}
+      </small>
     </div>
   {:else}
     <div class="pdf-file">
@@ -117,6 +175,8 @@
       <button class="btn pri" type="button" disabled={busy} onclick={open}>Abrir</button>
       <button class="btn" type="button" disabled={busy} onclick={download}>Baixar</button>
       <button class="btn" type="button" disabled={busy} onclick={() => input?.click()}>Trocar</button>
+      {#if status?.driveLink}<a class="btn" href={status.driveLink} target="_blank" rel="noopener noreferrer">Abrir no Drive</a>{/if}
+      {#if status?.where === 'broken'}<button class="btn" type="button" onclick={lostLink}>Resolver vínculo</button>{/if}
       {#if status?.error}<button class="btn" type="button" onclick={() => retryUpload(data.file ?? undefined)}>Tentar de novo</button>{/if}
     </div>
   {/if}
@@ -134,4 +194,6 @@
   .pdf-meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pdf-meta small { color: var(--muted); }
   .err { margin: 0; font-size: 12px; color: #b3261e; }
+  .lost { color: var(--ink); }
+  .row { flex-wrap: wrap; }
 </style>

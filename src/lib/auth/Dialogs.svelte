@@ -200,6 +200,15 @@
           <label class="chk form" for="ad-ver" style="padding:8px 0;display:flex;flex-direction:row;gap:6px;align-items:center;font-size:13px;color:var(--ink)">
             <input id="ad-ver" type="checkbox" bind:checked={settings.requireVerified} /> Exigir e-mail confirmado para gravar (requer envio de e-mails configurado no painel do PocketBase)
           </label>
+          <h3>Google (Drive e Agenda)</h3>
+          <p class="muted" style="font-size:12px;margin:0 0 6px">Credenciais do projeto no Google Cloud, informadas uma vez. Não são de nenhum usuário: cada pessoa conecta a própria conta Google no menu da conta, e a autorização fica só no dispositivo dela.</p>
+          <div class="grid form" style="padding:0">
+            <label for="ad-gweb">ID de cliente (Aplicativo da Web)<input class="inp" id="ad-gweb" type="text" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com" bind:value={settings.googleWebClientId} /></label>
+            <label for="ad-gdesk">ID de cliente (App para computador)<input class="inp" id="ad-gdesk" type="text" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com" bind:value={settings.googleDesktopClientId} /></label>
+            <label for="ad-gsec">Chave secreta do cliente (App para computador)<input class="inp" id="ad-gsec" type="text" autocomplete="off" spellcheck="false" placeholder="GOCSPX-…" bind:value={settings.googleDesktopSecret} /></label>
+            <label for="ad-gkey">Chave de API (seletor do Drive)<input class="inp" id="ad-gkey" type="text" autocomplete="off" spellcheck="false" placeholder="AIza…" bind:value={settings.googleApiKey} /></label>
+            <label for="ad-gapp">Número do projeto<input class="inp" id="ad-gapp" type="text" inputmode="numeric" autocomplete="off" placeholder="123456789012" bind:value={settings.googleAppId} /></label>
+          </div>
           <button class="btn pri" type="submit">Salvar opções</button>
         </form>
 

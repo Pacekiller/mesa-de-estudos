@@ -12,6 +12,7 @@
   import { GROUP_LABEL, ROLE_LABEL, type WidgetDef, type WidgetGroup } from '../core/types';
   import { isTauri } from '../core/util';
   import { SUGGESTED, isHex, look, setLook } from '../core/appearance.svelte';
+  import { google, googleUi } from '../core/google.svelte';
   import { ask } from '../ui/dialogs.svelte';
   import Icon from '../ui/Icon.svelte';
   import ShortcutsDialog from './ShortcutsDialog.svelte';
@@ -234,6 +235,9 @@
       <div class="who"><b>{session.user.name || session.user.email}</b>{session.user.email} · {ROLE_LABEL[session.user.role]}</div>
       {#if social.ready}
         <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; socialUi.which = 'friends'; }}>Amigos{social.friends.some((f) => f.status === 'pending' && !f.outgoing) ? ' (pedido novo)' : ''}</button></div>
+      {/if}
+      {#if google.status !== 'unavailable' || session.user.role === 'admin'}
+        <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; googleUi.open = true; }}>Google Drive e Agenda{google.status === 'expired' ? ' (reconectar)' : google.status === 'on' || google.status === 'sleep' ? ' · conectado' : ''}</button></div>
       {/if}
       {#if session.user.role === 'admin'}
         <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; onusers(); }}>Administração</button></div>

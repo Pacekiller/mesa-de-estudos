@@ -2,6 +2,8 @@ import { localStore, type FileInfo, type FileRow } from './localstore';
 import { client } from './session.svelte';
 import { desk } from './desk.svelte';
 import { saveBlob, uid } from './util';
+import { DriveGone, driveDownload, drivePick, driveUpload, type DriveFile } from './drive';
+import { GoogleError } from './google.svelte';
 
 /**
  * Arquivos da mesa: imagens e documentos (PDF).
@@ -42,7 +44,11 @@ export const files = $state({
   pending: [] as FileInfo[],
   sending: null as null | { key: string; loaded: number; total: number },
   /** false quando o último envio falhou por falta de rede. */
-  online: true
+  online: true,
+  /** Arquivos do Drive que não existem mais lá (vínculo perdido). */
+  broken: {} as Record<string, true>,
+  /** Último problema com o Google ao abrir um arquivo do Drive (por chave). */
+  googleError: {} as Record<string, string>
 });
 
 let ownerId = '';
@@ -179,7 +185,7 @@ export function safeName(name: string, extension = 'pdf'): string {
  * Guarda um documento (PDF) e devolve a chave que o widget deve citar. Com conta, entra na
  * fila de envio ao servidor, como as imagens; sem conta, fica só no dispositivo.
  */
-export async function addDocument(input: Blob, name = ''): Promise<{ key: string; name: string; size: number }> {
+export async function addDocument(input: Blob, name = '', to: 'drive' | 'server' = 'server'): Promise<{ key: string; name: string; size: number }> {
   const pdf = input.type === PDF || /\.pdf$/i.test(name) || input.type === '' || input.type === 'application/octet-stream';
   if (!pdf || !(await looksLikePdf(input))) throw new Error('O arquivo não é um PDF.');
   const s = files.server;
@@ -190,6 +196,7 @@ export async function addDocument(input: Blob, name = ''): Promise<{ key: string
   const key = uid();
   const shown = safeName(name || 'documento.pdf');
   const blob = input.type === PDF ? input : new Blob([input], { type: PDF });
+  if (files.account && to === 'drive') return toDrive(key, blob, shown);
   const st = await localStore();
   await st.putFile({
     scope: files.scope, key, blob, mime: PDF, size: blob.size, w: 0, h: 0,
@@ -202,6 +209,52 @@ export async function addDocument(input: Blob, name = ''): Promise<{ key: string
 }
 
 /**
+ * Ficha de um arquivo do Drive no servidor da Mesa: só metadados, sem os bytes. É ela que dá
+ * ao widget uma chave, como a de qualquer arquivo, e que outros dispositivos encontram.
+ */
+async function registerDrive(key: string, f: DriveFile, name: string) {
+  const pb = client();
+  if (!pb) throw new Error('Sem servidor.');
+  await pb.collection('files').create(
+    { owner: ownerId, key, kind: 'doc', name, storage: 'drive', driveId: f.id, driveLink: f.webViewLink, md5: f.md5Checksum, size: f.size, mime: PDF },
+    { requestKey: null }
+  );
+}
+
+/** Envia o PDF ao Google Drive (precisa de rede) e guarda a ficha na conta e a cópia aqui. */
+async function toDrive(key: string, blob: Blob, name: string): Promise<{ key: string; name: string; size: number }> {
+  files.sending = { key, loaded: 0, total: blob.size };
+  try {
+    const f = await driveUpload(blob, name, (loaded, total) => (files.sending = { key, loaded, total }));
+    await registerDrive(key, f, name);
+    const st = await localStore();
+    await st.putFile({
+      scope: files.scope, key, blob, mime: PDF, size: blob.size, w: 0, h: 0,
+      created: Date.now(), state: 'sent', name, driveId: f.id, driveLink: f.webViewLink
+    });
+    urls.set(key, { url: URL.createObjectURL(blob), full: true });
+    await refresh();
+    return { key, name, size: blob.size };
+  } finally {
+    files.sending = null;
+  }
+}
+
+/**
+ * Vincular do Drive: a pessoa escolhe um PDF que já está no Drive dela (seletor do Google).
+ * Nada é copiado agora; o PDF é baixado na primeira vez que for aberto. null = desistiu.
+ */
+export async function linkFromDrive(): Promise<{ key: string; name: string; size: number } | null> {
+  const f = await drivePick();
+  if (!f) return null;
+  if (f.mimeType && f.mimeType !== PDF) throw new Error('Escolha um arquivo PDF.');
+  const key = uid();
+  const name = f.name || 'documento.pdf';
+  await registerDrive(key, f, name);
+  return { key, name, size: f.size };
+}
+
+/**
  * Onde está o arquivo, para mostrar ao usuário:
  *   local    sem conta, só neste dispositivo
  *   pending  com conta, esperando para subir
@@ -209,8 +262,9 @@ export async function addDocument(input: Blob, name = ''): Promise<{ key: string
  *   cached   na conta, e há uma cópia neste dispositivo
  *   remote   na conta (servidor ou Drive), ainda sem cópia neste dispositivo
  *   missing  não está aqui nem na conta (ou sem rede para conferir)
+ *   broken   a ficha aponta para um arquivo do Drive que não existe mais lá
  */
-export type FileWhere = 'local' | 'pending' | 'sent' | 'cached' | 'remote' | 'missing';
+export type FileWhere = 'local' | 'pending' | 'sent' | 'cached' | 'remote' | 'missing' | 'broken';
 export interface FileStatus {
   where: FileWhere;
   name: string;
@@ -218,22 +272,28 @@ export interface FileStatus {
   mime: string;
   storage: 'server' | 'drive' | 'device';
   error?: string;
+  /** Link para abrir no Google Drive (arquivos do Drive). */
+  driveLink?: string;
 }
 
 export async function fileStatus(key: string): Promise<FileStatus> {
   const row = await (await localStore()).getFile(files.scope, key);
   const sending = files.pending.find((f) => f.key === key);
+  if (files.broken[key]) return { where: 'broken', name: row?.name ?? '', size: row?.size ?? 0, mime: PDF, storage: 'drive', driveLink: row?.driveLink };
   if (row) {
     return {
       where: row.state, name: row.name ?? '', size: row.size, mime: row.mime,
-      storage: files.account ? 'server' : 'device', error: sending?.error
+      storage: row.driveId ? 'drive' : files.account ? 'server' : 'device', error: sending?.error, driveLink: row.driveLink
     };
   }
   const pb = client();
   if (files.account && pb) {
     try {
       const rec = await pb.collection('files').getFirstListItem(pb.filter('key = {:k}', { k: key }), { requestKey: null });
-      return { where: 'remote', name: rec.name || '', size: rec.size || 0, mime: rec.mime || '', storage: rec.storage === 'drive' ? 'drive' : 'server' };
+      return {
+        where: 'remote', name: rec.name || '', size: rec.size || 0, mime: rec.mime || '',
+        storage: rec.storage === 'drive' ? 'drive' : 'server', driveLink: rec.driveLink || undefined
+      };
     } catch {}
   }
   return { where: 'missing', name: '', size: 0, mime: '', storage: files.account ? 'server' : 'device' };
@@ -290,7 +350,30 @@ async function load(key: string, full: boolean): Promise<string | null> {
   try {
     const rec = await pb.collection('files').getFirstListItem(pb.filter('key = {:k}', { k: key }));
     const token = await pb.files.getToken();
-    if (rec.storage === 'drive') throw new Error('drive'); // fase 3: os bytes vêm do Google Drive
+    if (rec.storage === 'drive') {
+      // Os bytes vêm do Drive da dona, com a autorização deste dispositivo.
+      if (files.googleError[key]) {
+        const { [key]: _old, ...rest } = files.googleError;
+        files.googleError = rest;
+      }
+      let blob: Blob;
+      try {
+        blob = await driveDownload(rec.driveId);
+      } catch (e) {
+        if (e instanceof DriveGone) files.broken = { ...files.broken, [key]: true };
+        throw e;
+      }
+      if (files.broken[key]) {
+        const { [key]: _ok, ...rest } = files.broken;
+        files.broken = rest;
+      }
+      await st.putFile({
+        scope: files.scope, key, blob, mime: PDF, size: blob.size, w: 0, h: 0, created: Date.parse(rec.created) || Date.now(),
+        state: 'cached', full: true, name: rec.name || undefined, driveId: rec.driveId, driveLink: rec.driveLink || undefined
+      });
+      void refresh();
+      return setUrl(key, blob, true);
+    }
     const screen = !full && rec.kind !== 'doc' && rec.width > 1600 && rec.mime !== 'image/gif';
     const res = await fetch(pb.files.getURL(rec, rec.file, { token, ...(screen ? { thumb: '1600x0' } : {}) }));
     if (!res.ok) throw new Error(String(res.status));
@@ -301,7 +384,8 @@ async function load(key: string, full: boolean): Promise<string | null> {
     });
     void refresh();
     return setUrl(key, blob, !screen);
-  } catch {
+  } catch (e) {
+    if (e instanceof GoogleError) files.googleError = { ...files.googleError, [key]: e.message };
     return row ? setUrl(key, row.blob, isFull(row)) : null;
   }
 }
