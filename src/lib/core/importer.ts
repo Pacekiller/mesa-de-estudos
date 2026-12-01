@@ -2,7 +2,7 @@ import { MAIN_DESK, type DeskRec, type WidgetRec } from './types';
 import { normalize } from './backend';
 import { desk, deskOf, exportAll, restoreWidget, touch } from './desk.svelte';
 import { desks, NAME_MAX } from './desks.svelte';
-import { exportAccount, ideas, mapItems, mapLinks, refs, tags, type IdeaRec, type MapItem, type MapLink, type RefRec, type TagRec } from './account.svelte';
+import { annots, exportAccount, ideas, mapItems, mapLinks, refs, tags, type AnnotRec, type IdeaRec, type MapItem, type MapLink, type RefRec, type TagRec } from './account.svelte';
 import { citedImageKeys, imageBlob, importImage } from './files.svelte';
 import { clone, uid } from './util';
 import { localStore } from './localstore';
@@ -36,6 +36,8 @@ export interface Backup {
   mapLinks: MapLink[] | null;
   /** Bibliografia (fase 4). Os PDFs não vão no backup: ficam na conta ou no Google Drive. */
   refs: RefRec[] | null;
+  /** Anotações dos PDFs (fase 5). */
+  annots: AnnotRec[] | null;
   images: BackupImage[];
 }
 
@@ -116,7 +118,7 @@ export function parseBackup(text: string): Backup {
   const images = (Array.isArray(p?.images) ? p.images : []).filter(
     (i: any) => i && okKey(i.key) && typeof i.data === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(i.data)
   ) as BackupImage[];
-  return { desks: deskRows, widgets, ideas: rows(p.ideas), tags: rows(p.tags), mapItems: rows(p.mapItems), mapLinks: rows(p.mapLinks), refs: rows(p.refs), images };
+  return { desks: deskRows, widgets, ideas: rows(p.ideas), tags: rows(p.tags), mapItems: rows(p.mapItems), mapLinks: rows(p.mapLinks), refs: rows(p.refs), annots: rows(p.annots), images };
 }
 
 /* ------------------------------------------------- mesa sem conta → conta */
@@ -143,6 +145,7 @@ export async function localBackup(): Promise<Backup | null> {
       mapItems: await list('map_items'),
       mapLinks: await list('map_links'),
       refs: await list('refs'),
+      annots: await list('annots'),
       images: []
     })
   );
@@ -301,5 +304,6 @@ export async function applyImport(plan: Plan): Promise<Summary> {
   mergeList(mapLinks, b.mapLinks ?? [], (l) => (mapItems.items[l.a] && mapItems.items[l.b] ? l : null));
   // Referências: entram com os grupos trocados; o PDF só fica se o arquivo existe aqui.
   sum.refs = mergeList(refs, b.refs ?? [], (r) => ({ ...r, tags: mapTags(r.tags) }));
+  mergeList(annots, b.annots ?? [], (a) => a);
   return sum;
 }

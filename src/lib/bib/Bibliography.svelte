@@ -1,6 +1,6 @@
 <script lang="ts">
   import { refs, tagByName, tags, type RefRec } from '../core/account.svelte';
-  import { fileIndex, files, openFile, type FileBrief } from '../core/files.svelte';
+  import { fileIndex, files, type FileBrief } from '../core/files.svelte';
   import { saveBlob } from '../core/util';
   import { ask, toast } from '../ui/dialogs.svelte';
   import { authorsShort, toBibtex } from './bibtex';
@@ -8,6 +8,7 @@
   import AttachBox from './AttachBox.svelte';
   import RefEditor from './RefEditor.svelte';
   import { addEntries, crossref, duplicateOf, entryOf, exportBib, missingFields, typeLabel, venue } from './library';
+  import { openInReader } from './open';
 
   /**
    * Bibliografia (etapa 5, fase 4), inspirada no JabRef: a tabela de referências com a coluna
@@ -34,7 +35,7 @@
     comment: string;
     addedAt: number;
   }
-  type Row = { id: string; citekey: string; type: string; fields: Record<string, string>; tags: string[]; file: string; lost: boolean; hasFile: boolean; addedAt: number; comment: string };
+  type Row = { id: string; citekey: string; type: string; fields: Record<string, string>; tags: string[]; file: string; lost: boolean; hasFile: boolean; addedAt: number; comment: string; progress?: { page: number; total: number } };
 
   let { data, widget, readonly = false }: { data: View; widget?: { w: number }; readonly?: boolean } = $props();
 
@@ -48,6 +49,7 @@
     { id: 'type', label: 'Tipo' },
     { id: 'doi', label: 'DOI' },
     { id: 'groups', label: 'Grupos' },
+    { id: 'progress', label: 'Leitura', width: '74px' },
     { id: 'added', label: 'Adicionada', width: '96px' }
   ];
   const ALL_GROUP = '';
@@ -84,7 +86,7 @@
   const all = $derived<Row[]>(
     readonly
       ? (data.shared?.refs ?? []).map((r) => ({ ...r, file: '', lost: false }))
-      : refs.list.map((r) => ({ id: r.id, citekey: r.citekey, type: r.type, fields: r.fields, tags: r.tags, file: r.file, lost: r.lost, hasFile: !!r.file, addedAt: r.addedAt, comment: r.comment }))
+      : refs.list.map((r) => ({ id: r.id, citekey: r.citekey, type: r.type, fields: r.fields, tags: r.tags, file: r.file, lost: r.lost, hasFile: !!r.file, addedAt: r.addedAt, comment: r.comment, progress: r.progress }))
   );
 
   const incomplete = (r: Row) => missingFields(r as unknown as RefRec).length > 0;
@@ -110,6 +112,7 @@
       case 'groups': return r.tags.map(groupName).filter(Boolean).join(', ');
       case 'added': return r.addedAt ? new Date(r.addedAt).toLocaleDateString('pt-BR') : '';
       case 'file': return r.hasFile ? '1' : '0';
+      case 'progress': return r.progress?.total ? `${Math.round((Math.min(r.progress.page, r.progress.total) / r.progress.total) * 100)}%` : '';
       default: return '';
     }
   }
@@ -120,7 +123,8 @@
     let list = all.filter((r) => inGroup(r, g));
     if (q) list = list.filter((r) => norm([r.citekey, r.fields.title, r.fields.author, r.fields.editor, venue(r), r.fields.year, r.fields.doi, r.comment].join(' ')).includes(q));
     const { key, dir } = data.sort ?? { key: 'added', dir: -1 };
-    const val = (r: Row) => (key === 'added' ? r.addedAt : key === 'year' ? Number(r.fields.year) || 0 : norm(cell(r, key)));
+    const val = (r: Row) =>
+      key === 'added' ? r.addedAt : key === 'year' ? Number(r.fields.year) || 0 : key === 'progress' ? (r.progress?.total ? r.progress.page / r.progress.total : -1) : norm(cell(r, key));
     return list.slice().sort((a, b) => {
       const x = val(a);
       const y = val(b);
@@ -193,14 +197,8 @@
       edTab = 'files';
       return;
     }
-    busy = true;
-    msg = '';
-    const res = await openFile(r.file);
-    busy = false;
-    if (res === 'broken') {
-      editing = true;
-      edTab = 'files';
-    } else if (res) msg = res;
+    // Abre no leitor da mesa (as anotações e o progresso são os da referência).
+    openInReader(r.id);
   }
 
   function fileState(r: Row): { label: string; cls: string; title: string } {
@@ -212,7 +210,7 @@
     if (b.pending) return { label: 'PDF', cls: 'pending', title: 'Na fila para subir à conta' };
     if (b.missing) return { label: '?', cls: 'broken', title: 'O arquivo não foi encontrado na conta (sem rede?)' };
     const where = b.storage === 'drive' ? 'No Google Drive' : b.storage === 'device' ? 'Só neste dispositivo' : 'No servidor da Mesa';
-    return { label: b.storage === 'drive' ? 'Drive' : 'PDF', cls: b.here ? 'here' : 'remote', title: `${where}${b.here ? ', com cópia aqui' : ' (baixa ao abrir)'}. Clique para abrir.` };
+    return { label: b.storage === 'drive' ? 'Drive' : 'PDF', cls: b.here ? 'here' : 'remote', title: `${where}${b.here ? ', com cópia aqui' : ' (baixa ao abrir)'}. Clique para ler na mesa.` };
   }
 
   /* ---------------------------------------------------------------- grupos */

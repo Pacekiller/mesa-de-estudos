@@ -148,7 +148,7 @@ export function addEntries(entries: BibEntry[], groups: string[] = []): RefRec[]
     const draft = { fields };
     let citekey = e.citekey.trim().slice(0, 120);
     if (!citekey || refs.list.some((r) => r.citekey.toLowerCase() === citekey.toLowerCase())) citekey = makeCitekey(draft);
-    const r: RefRec = { id, citekey, type: e.type || 'misc', fields, file: '', lost: false, tags: [...groups], comment: '', addedAt: now + i, updatedAt: now };
+    const r: RefRec = { id, citekey, type: e.type || 'misc', fields, file: '', lost: false, tags: [...groups], comment: '', addedAt: now + i, progress: { page: 0, total: 0, at: 0 }, updatedAt: now };
     refs.put(r);
     out.push(refs.items[id]);
   });
@@ -236,7 +236,8 @@ export function fillMissing(r: RefRec, e: BibEntry): string[] {
 
 /* ------------------------------------------------------------------ PDF */
 
-/** Procura um DOI nos bytes do PDF (metadados e texto não comprimido). '' se não achar. */
+/** Procura um DOI nos bytes do PDF (metadados e texto não comprimido). '' se não achar.
+ *  O texto das páginas (comprimido) é lido depois, pelo pdf.js, em planAttach. */
 export async function doiFromPdf(blob: Blob): Promise<string> {
   const MB = 1024 * 1024;
   const parts = blob.size <= 8 * MB ? [blob] : [blob.slice(0, 4 * MB), blob.slice(blob.size - MB)];
@@ -261,7 +262,14 @@ export interface AttachPlan {
 
 export async function planAttach(r: RefRec, file: File | Blob): Promise<AttachPlan> {
   const hasDoi = !!cleanDoi(r.fields.doi ?? '');
-  const foundDoi = hasDoi ? '' : await doiFromPdf(file);
+  let foundDoi = hasDoi ? '' : await doiFromPdf(file);
+  if (!hasDoi && !foundDoi) {
+    // Texto das primeiras páginas, pelo pdf.js (o DOI costuma estar no cabeçalho ou no rodapé).
+    try {
+      const { pdfText } = await import('../pdf/pdfjs');
+      foundDoi = findDoi(await pdfText(file, 2));
+    } catch {}
+  }
   const s = suggestPdfName(foundDoi ? { fields: { ...r.fields, doi: foundDoi } } : r);
   return { file, foundDoi, name: s.name, needsName: !s.byDoi };
 }

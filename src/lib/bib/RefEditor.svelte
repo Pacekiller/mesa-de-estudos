@@ -4,6 +4,7 @@
   import { ask } from '../ui/dialogs.svelte';
   import { cleanDoi, toBibtex } from './bibtex';
   import AttachBox from './AttachBox.svelte';
+  import { openInReader } from './open';
   import { LABELS, TYPES, applyBibtex, crossref, detachPdf, entryOf, fillMissing, linkRefFromDrive, mainFields, makeCitekey, missingFields } from './library';
 
   /** Editor da referência, em abas como no JabRef. */
@@ -156,6 +157,7 @@
 <div class="ed">
   <div class="ed-head">
     <b title={ref.fields.title}>{ref.citekey || 'Referência'}</b>
+    {#if ref.progress.total}<small class="muted prog" title="Progresso de leitura">p. {ref.progress.page} de {ref.progress.total}</small>{/if}
     <button class="btn ic" type="button" aria-label="Fechar o editor" title="Fechar (Esc)" onclick={onclose}>✕</button>
   </div>
   <div class="ed-tabs" role="tablist">
@@ -212,7 +214,8 @@
           {#if files.broken[ref.file] || status?.where === 'broken'}
             <button class="btn pri" type="button" onclick={lostLink}>Resolver vínculo</button>
           {:else}
-            <button class="btn pri" type="button" disabled={busy} onclick={open}>Abrir</button>
+            <button class="btn pri" type="button" onclick={() => openInReader(ref.id)}>Ler</button>
+            <button class="btn" type="button" disabled={busy} onclick={open}>Abrir em outra aba</button>
             <button class="btn" type="button" disabled={busy} onclick={download}>Baixar</button>
           {/if}
           {#if status?.driveLink}<a class="btn" href={status.driveLink} target="_blank" rel="noopener noreferrer">Abrir no Drive</a>{/if}
@@ -247,7 +250,8 @@
 <style>
   .ed { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--panel); }
   .ed-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-  .ed-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ed-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .prog { white-space: nowrap; font-size: 11.5px; }
   .ed-tabs { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .ed-tabs button { border: 1px solid transparent; border-bottom: none; background: none; padding: 5px 8px; border-radius: 6px 6px 0 0; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--muted); }
   .ed-tabs button.on { border-color: var(--line); background: var(--panel-2); color: var(--ink); font-weight: 600; }

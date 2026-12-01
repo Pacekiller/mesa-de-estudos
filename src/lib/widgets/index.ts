@@ -207,7 +207,7 @@ registerWidget({
 registerWidget({
   type: 'bib', group: 'escrita', name: 'Bibliografia', icon: 'book',
   size: { w: 1000, h: 560 }, min: { w: 520, h: 320 },
-  create: () => ({ cols: ['file', 'author', 'title', 'year', 'venue'], sort: { key: 'added', dir: -1 }, group: '', sel: '' }),
+  create: () => ({ cols: ['file', 'author', 'title', 'year', 'venue', 'progress'], sort: { key: 'added', dir: -1 }, group: '', sel: '' }),
   component: Bibliography,
   toHtml: () =>
     `<ol>${refs.list

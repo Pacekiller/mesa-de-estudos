@@ -64,6 +64,22 @@ export interface RefRec {
   tags: string[];
   comment: string;
   addedAt: number;
+  /** Progresso de leitura (fase 5): página atual, total e quando mudou. */
+  progress: { page: number; total: number; at: number };
+  updatedAt: number;
+}
+
+/** Anotação de um PDF (fase 5), guardada à parte do arquivo. Geometria em frações da página. */
+export interface AnnotRec {
+  id: string;
+  /** Chave da referência (PDF de uma referência) ou do arquivo (PDF solto). */
+  doc: string;
+  page: number;
+  kind: 'highlight' | 'ink' | 'note';
+  color: string;
+  data: { rects?: number[][]; strokes?: number[][][]; size?: number; pen?: 'pencil' | 'pen'; x?: number; y?: number };
+  text: string;
+  createdAt: number;
   updatedAt: number;
 }
 
@@ -141,18 +157,54 @@ export const refs = new Coll<RefRec>(
     tags: keys(r.tags),
     comment: String(r.comment ?? '').slice(0, 8000),
     addedAt: num(r.addedAt) || num(r.updatedAt),
+    progress: {
+      page: Math.max(0, Math.round(num(r.progress?.page))),
+      total: Math.max(0, Math.round(num(r.progress?.total))),
+      at: num(r.progress?.at)
+    },
     updatedAt: num(r.updatedAt)
   }),
   {
-    toBody: (r) => ({ citekey: r.citekey, type: r.type, fields: r.fields, file: r.file, lost: r.lost, tags: r.tags, comment: r.comment, addedAt: r.addedAt }),
+    toBody: (r) => ({ citekey: r.citekey, type: r.type, fields: r.fields, file: r.file, lost: r.lost, tags: r.tags, comment: r.comment, addedAt: r.addedAt, progress: r.progress }),
     fromRow: (r) => ({
       id: r.key, citekey: r.citekey, type: r.type, fields: r.fields, file: r.file, lost: r.lost, tags: r.tags,
-      comment: r.comment, addedAt: r.addedAt, updatedAt: r.clientUpdated || 0
+      comment: r.comment, addedAt: r.addedAt, progress: r.progress, updatedAt: r.clientUpdated || 0
     })
   }
 );
 
-const ALL = [ideas, tags, mapItems, mapLinks, refs] as const;
+const finite = (v: unknown) => Math.min(1, Math.max(0, Number(v) || 0));
+const pts = (v: unknown): number[][] => (Array.isArray(v) ? v.filter(Array.isArray).map((p) => p.slice(0, 4).map(Number)) : []);
+
+export const annots = new Coll<AnnotRec>(
+  'annots',
+  (r) => {
+    const d = r.data && typeof r.data === 'object' ? r.data : {};
+    const kind = r.kind === 'ink' || r.kind === 'note' ? r.kind : 'highlight';
+    return {
+      id: String(r.id),
+      doc: String(r.doc ?? ''),
+      page: Math.max(1, Math.round(num(r.page)) || 1),
+      kind,
+      color: /^#[0-9a-f]{3,8}$/i.test(r.color ?? '') ? r.color : '#F2C94C',
+      data:
+        kind === 'highlight'
+          ? { rects: pts(d.rects) }
+          : kind === 'ink'
+            ? { strokes: Array.isArray(d.strokes) ? d.strokes.map(pts) : [], size: num(d.size) || 2, pen: d.pen === 'pen' ? 'pen' : 'pencil' }
+            : { x: finite(d.x), y: finite(d.y) },
+      text: String(r.text ?? '').slice(0, 8000),
+      createdAt: num(r.createdAt) || num(r.updatedAt),
+      updatedAt: num(r.updatedAt)
+    };
+  },
+  {
+    toBody: (r) => ({ doc: r.doc, page: r.page, kind: r.kind, color: r.color, data: r.data, text: r.text, createdAt: r.createdAt }),
+    fromRow: (r) => ({ id: r.key, doc: r.doc, page: r.page, kind: r.kind, color: r.color, data: r.data, text: r.text, createdAt: r.createdAt, updatedAt: r.clientUpdated || 0 })
+  }
+);
+
+const ALL = [ideas, tags, mapItems, mapLinks, refs, annots] as const;
 
 /** Abre as listas da conta (ou do dispositivo, sem conta). */
 export async function openAccount(pb: PocketBase | null, owner: string | null) {
@@ -174,7 +226,7 @@ export function flushAccount() {
 
 /** Para o backup. */
 export function exportAccount() {
-  return { ideas: ideas.snapshot(), tags: tags.snapshot(), mapItems: mapItems.snapshot(), mapLinks: mapLinks.snapshot(), refs: refs.snapshot() };
+  return { ideas: ideas.snapshot(), tags: tags.snapshot(), mapItems: mapItems.snapshot(), mapLinks: mapLinks.snapshot(), refs: refs.snapshot(), annots: annots.snapshot() };
 }
 
 /** Tag pelo nome (sem diferenciar maiúsculas); cria se não existir. */

@@ -1,0 +1,424 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { annots, type AnnotRec } from '../core/account.svelte';
+  import { saveBlob, uid } from '../core/util';
+  import { COLORS, COLOR_NAMES, exportAnnotated, hits, mergeRects, PEN_SIZE, type Tool } from './annot';
+  import { openPdf, pdfjs, type OpenedPdf, type PdfLib } from './pdfjs';
+  import PdfPage from './PdfPage.svelte';
+
+  /**
+   * Leitor de PDF (etapa 5, fase 5): páginas com texto selecionável, zoom, destaque, lápis,
+   * caneta, notas e borracha. As anotações ficam à parte do arquivo (coleção annots, chave
+   * `doc`) e só entram no PDF em "Exportar anotado".
+   */
+  let {
+    blob,
+    doc,
+    name = 'documento.pdf',
+    page = $bindable(1),
+    readonly = false,
+    onpages,
+    actions
+  }: {
+    blob: Blob;
+    /** Chave das anotações: a referência (PDF da bibliografia) ou o arquivo. */
+    doc: string;
+    name?: string;
+    page?: number;
+    readonly?: boolean;
+    onpages?: (n: number) => void;
+    actions?: Snippet;
+  } = $props();
+
+  const GAP = 12;
+  let lib = $state<PdfLib | null>(null);
+  let opened = $state<OpenedPdf | null>(null);
+  let sizes = $state<{ w: number; h: number }[]>([]);
+  let err = $state('');
+  let scroller = $state<HTMLDivElement>();
+  let fit = $state(true);
+  let zoom = $state(1);
+  let width = $state(600);
+  let tool = $state<Tool>('select');
+  let color = $state(COLORS[0]);
+  let listOpen = $state(false);
+  let full = $state(false);
+  let openNote = $state('');
+  let hasSel = $state(false);
+  let busy = $state('');
+  let top = $state(0);
+  let viewH = $state(600);
+  let pageInput = $state('1');
+  /** Ponto de leitura (página e fração dela no topo da vista): mantido quando o zoom muda. */
+  let anchor = { page: 1, rel: 0 };
+  /** Anotações criadas nesta sessão, para desfazer. */
+  let made = $state<string[]>([]);
+
+  const maxW = $derived(Math.max(1, ...sizes.map((s) => s.w)));
+  const scale = $derived(Math.max(0.25, Math.min(5, fit ? (width - 2 * GAP) / maxW : zoom)));
+  const offsets = $derived.by(() => {
+    const out: number[] = [];
+    let y = GAP;
+    for (const s of sizes) {
+      out.push(y);
+      y += s.h * scale + GAP;
+    }
+    return out;
+  });
+  const visible = $derived.by(() => {
+    const v = new Set<number>();
+    offsets.forEach((o, i) => {
+      const h = sizes[i].h * scale;
+      if (o + h > top - 900 && o < top + viewH + 900) v.add(i);
+    });
+    return v;
+  });
+  const mine = $derived(annots.list.filter((a) => a.doc === doc));
+  const byPage = $derived.by(() => {
+    const m: Record<number, AnnotRec[]> = {};
+    for (const a of mine.slice().sort((x, y) => x.createdAt - y.createdAt)) (m[a.page] ??= []).push(a);
+    return m;
+  });
+
+  // Abre o documento (e fecha o anterior).
+  $effect(() => {
+    const b = blob;
+    let cancelled = false;
+    let mine: OpenedPdf | null = null;
+    err = '';
+    opened = null;
+    sizes = [];
+    (async () => {
+      try {
+        lib = await pdfjs();
+        mine = await openPdf(b);
+        if (cancelled) return void mine.close();
+        const list: { w: number; h: number }[] = [];
+        for (let i = 1; i <= mine.doc.numPages; i++) {
+          const vp = (await mine.doc.getPage(i)).getViewport({ scale: 1 });
+          list.push({ w: vp.width, h: vp.height });
+          if (cancelled) return void mine.close();
+        }
+        sizes = list;
+        opened = mine;
+        onpages?.(list.length);
+        // volta à página onde a leitura parou (a âncora segura a posição quando a largura,
+        // e com ela o zoom "Ajustar", for medida)
+        anchor = { page: Math.min(Math.max(1, page || 1), list.length), rel: 0 };
+        requestAnimationFrame(() => goto(anchor.page, false));
+      } catch (e) {
+        err = e instanceof Error && /password/i.test(e.message) ? 'Este PDF tem senha; a Mesa ainda não abre PDFs protegidos.' : 'Não foi possível abrir este PDF.';
+      }
+    })();
+    return () => {
+      cancelled = true;
+      void mine?.close();
+    };
+  });
+
+  // Largura disponível (para "Ajustar à largura").
+  $effect(() => {
+    if (!scroller) return;
+    const ro = new ResizeObserver(() => {
+      width = scroller!.clientWidth;
+      viewH = scroller!.clientHeight;
+    });
+    ro.observe(scroller);
+    return () => ro.disconnect();
+  });
+
+  let raf = 0;
+  /** Rolagem feita pelo próprio leitor: não conta como leitura (o destino já está em `page`). */
+  let auto = false;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      if (!scroller || !offsets.length) return;
+      top = scroller.scrollTop;
+      viewH = scroller.clientHeight;
+      if (auto) return;
+      const mid = top + viewH / 3;
+      let p = 1;
+      for (let i = 0; i < offsets.length; i++) if (offsets[i] <= mid) p = i + 1;
+      anchor = { page: p, rel: Math.max(0, (top - offsets[p - 1]) / (sizes[p - 1].h * scale)) };
+      if (p !== page) page = p;
+      pageInput = String(p);
+    });
+  }
+
+  let autoTimer: ReturnType<typeof setTimeout> | undefined;
+  function scrollTo(y: number, smooth: boolean) {
+    if (!scroller) return;
+    auto = true;
+    clearTimeout(autoTimer);
+    scroller.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
+    // a rolagem suave dura um pouco; depois disso, a rolagem volta a ser da pessoa
+    autoTimer = setTimeout(() => (auto = false), smooth ? 600 : 80);
+  }
+
+  function goto(p: number, smooth = true) {
+    if (!scroller || !offsets.length) return;
+    const n = Math.min(Math.max(1, Math.round(p) || 1), offsets.length);
+    anchor = { page: n, rel: 0 };
+    scrollTo(offsets[n - 1] - GAP / 2, smooth);
+    page = n;
+    pageInput = String(n);
+  }
+
+  // Zoom (ou largura) mudou: volta ao mesmo ponto de leitura.
+  $effect(() => {
+    void scale;
+    const a = anchor;
+    if (!scroller || !offsets.length) return;
+    const y = offsets[a.page - 1] + a.rel * sizes[a.page - 1].h * scale - (a.rel ? 0 : GAP / 2);
+    if (Math.abs(scroller.scrollTop - y) > 2) scrollTo(y, false);
+  });
+
+  function setZoom(z: number | 'fit') {
+    if (z === 'fit') fit = true;
+    else {
+      fit = false;
+      zoom = Math.max(0.25, Math.min(5, z));
+    }
+  }
+
+  /* ---------------------------------------------------------- anotações */
+
+  function add(a: Omit<AnnotRec, 'id' | 'createdAt' | 'updatedAt' | 'doc'>): string {
+    const id = uid();
+    const now = Date.now();
+    annots.put({ ...a, id, doc, createdAt: now, updatedAt: now });
+    made.push(id);
+    return id;
+  }
+
+  /** Transforma a seleção de texto atual em destaque(s), um por página. */
+  function highlightSelection() {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !scroller) return false;
+    const range = sel.getRangeAt(0);
+    if (!scroller.contains(range.commonAncestorContainer)) return false;
+    const pages = [...scroller.querySelectorAll<HTMLElement>('.pg')].map((el) => ({ el, r: el.getBoundingClientRect(), n: Number(el.dataset.page) }));
+    const per: Record<number, number[][]> = {};
+    for (const r of range.getClientRects()) {
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const pg = pages.find((p) => cx >= p.r.left && cx <= p.r.right && cy >= p.r.top && cy <= p.r.bottom);
+      if (!pg) continue;
+      (per[pg.n] ??= []).push([(r.left - pg.r.left) / pg.r.width, (r.top - pg.r.top) / pg.r.height, r.width / pg.r.width, r.height / pg.r.height]);
+    }
+    const text = sel.toString().replace(/\s+/g, ' ').trim().slice(0, 8000);
+    let first = true;
+    for (const [n, rects] of Object.entries(per)) {
+      const merged = mergeRects(rects);
+      if (!merged.length) continue;
+      add({ page: Number(n), kind: 'highlight', color, data: { rects: merged }, text: first ? text : '' });
+      first = false;
+    }
+    sel.removeAllRanges();
+    hasSel = false;
+    return !first;
+  }
+
+  function pointerUp() {
+    if (tool === 'highlight' && !readonly) setTimeout(highlightSelection, 0);
+  }
+
+  $effect(() => {
+    const onSel = () => {
+      const s = window.getSelection();
+      hasSel = !!s && !s.isCollapsed && !!scroller && s.rangeCount > 0 && scroller.contains(s.getRangeAt(0).commonAncestorContainer);
+    };
+    document.addEventListener('selectionchange', onSel);
+    return () => document.removeEventListener('selectionchange', onSel);
+  });
+
+  function ink(p: number, points: number[][], pen: 'pencil' | 'pen') {
+    if (points.length < 1) return;
+    // menos pontos: guarda 5 casas e descarta pontos quase repetidos
+    const pts: number[][] = [];
+    for (const q of points) {
+      const r = [Math.round(q[0] * 1e5) / 1e5, Math.round(q[1] * 1e5) / 1e5, Math.round((q[2] ?? 0.5) * 100) / 100];
+      const last = pts[pts.length - 1];
+      if (!last || Math.hypot(r[0] - last[0], r[1] - last[1]) > 0.0008) pts.push(r);
+    }
+    add({ page: p, kind: 'ink', color, data: { strokes: [pts], size: PEN_SIZE[pen], pen }, text: '' });
+  }
+
+  function note(p: number, x: number, y: number) {
+    openNote = add({ page: p, kind: 'note', color, data: { x, y }, text: '' });
+  }
+
+  function erase(p: number, x: number, y: number) {
+    const list = (byPage[p] ?? []).slice().reverse();
+    const hit = list.find((a) => hits(a, x, y));
+    if (hit) annots.remove(hit.id);
+  }
+
+  function noteText(id: string, text: string) {
+    const a = annots.items[id];
+    if (!a) return;
+    a.text = text.slice(0, 8000);
+    annots.touch(id);
+  }
+
+  function undo() {
+    while (made.length) {
+      const id = made.pop()!;
+      if (annots.items[id]) {
+        annots.remove(id);
+        return;
+      }
+    }
+  }
+
+  async function exportPdf() {
+    busy = 'Gerando o PDF anotado…';
+    try {
+      const out = await exportAnnotated(blob, mine);
+      saveBlob(out, `${name.replace(/\.pdf$/i, '')} (anotado).pdf`);
+      busy = '';
+    } catch {
+      busy = 'Não foi possível gerar o PDF anotado.';
+    }
+  }
+
+  function keys(ev: KeyboardEvent) {
+    const typing = (ev.target as HTMLElement)?.closest('input, textarea');
+    if (ev.key === 'Escape' && full && !typing) {
+      ev.stopPropagation();
+      full = false;
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z' && !typing && !readonly && made.length) {
+      ev.preventDefault();
+      undo();
+    } else if ((ev.key === 'PageDown' || ev.key === 'PageUp') && !typing) {
+      ev.preventDefault();
+      goto(page + (ev.key === 'PageDown' ? 1 : -1));
+    }
+  }
+
+  const TOOLS: { id: Tool; label: string; icon: string }[] = [
+    { id: 'select', label: 'Selecionar texto', icon: 'I' },
+    { id: 'highlight', label: 'Destacar (selecione o texto)', icon: '▮' },
+    { id: 'pencil', label: 'Lápis', icon: '✎' },
+    { id: 'pen', label: 'Caneta', icon: '✒' },
+    { id: 'note', label: 'Nota (clique na página)', icon: '🗩' },
+    { id: 'erase', label: 'Borracha (clique na anotação)', icon: '⌫' }
+  ];
+  const kindLabel = (a: AnnotRec) => (a.kind === 'highlight' ? 'Destaque' : a.kind === 'note' ? 'Nota' : a.data.pen === 'pen' ? 'Caneta' : 'Lápis');
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="rdr" class:full onkeydown={keys}>
+  <div class="tb" role="toolbar" aria-label="Leitor de PDF">
+    <span class="grp">
+      <button class="btn ic" type="button" aria-label="Página anterior" title="Página anterior (PgUp)" disabled={page <= 1} onclick={() => goto(page - 1)}>‹</button>
+      <input class="inp pg-in" type="text" inputmode="numeric" aria-label="Página" bind:value={pageInput} onkeydown={(e) => { if (e.key === 'Enter') goto(Number(pageInput)); }} onblur={() => (pageInput = String(page))} />
+      <span class="muted">/ {sizes.length || '…'}</span>
+      <button class="btn ic" type="button" aria-label="Próxima página" title="Próxima página (PgDn)" disabled={page >= sizes.length} onclick={() => goto(page + 1)}>›</button>
+    </span>
+    <span class="grp">
+      <button class="btn ic" type="button" aria-label="Diminuir" title="Diminuir" onclick={() => setZoom(scale / 1.2)}>−</button>
+      <span class="muted zoom">{Math.round(scale * 100)}%</span>
+      <button class="btn ic" type="button" aria-label="Aumentar" title="Aumentar" onclick={() => setZoom(scale * 1.2)}>+</button>
+      <button class="btn" type="button" aria-pressed={fit} onclick={() => setZoom('fit')}>Ajustar</button>
+    </span>
+    {#if !readonly}
+      <span class="grp" role="radiogroup" aria-label="Ferramenta">
+        {#each TOOLS as t (t.id)}
+          <button class="btn ic tool" type="button" role="radio" aria-checked={tool === t.id} aria-label={t.label} title={t.label} onclick={() => { tool = t.id; openNote = ''; }}>{t.icon}</button>
+        {/each}
+      </span>
+      <span class="grp" role="radiogroup" aria-label="Cor">
+        {#each COLORS as c (c)}
+          <button class="sw" type="button" role="radio" aria-checked={color === c} aria-label={`Cor ${COLOR_NAMES[c]}`} title={COLOR_NAMES[c]} style="background:{c}" class:on={color === c} onclick={() => (color = c)}></button>
+        {/each}
+      </span>
+      {#if hasSel && tool === 'select'}<button class="btn pri" type="button" onclick={highlightSelection}>Destacar seleção</button>{/if}
+      <button class="btn" type="button" title="Desfazer a última anotação (Ctrl+Z)" disabled={!made.length} onclick={undo}>Desfazer</button>
+    {/if}
+    <button class="btn" type="button" aria-pressed={listOpen} onclick={() => (listOpen = !listOpen)}>Anotações ({mine.length})</button>
+    <button class="btn" type="button" disabled={!opened || !!busy} onclick={exportPdf} title="Baixa uma cópia do PDF com as anotações">Exportar anotado</button>
+    <button class="btn" type="button" aria-pressed={full} onclick={() => (full = !full)} title={full ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}>{full ? 'Sair da tela cheia' : 'Tela cheia'}</button>
+    {@render actions?.()}
+  </div>
+  {#if busy}<p class="busy" role="status">{busy} {#if !busy.endsWith('…')}<button class="linkbtn" type="button" onclick={() => (busy = '')}>ok</button>{/if}</p>{/if}
+
+  <div class="body">
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="scroll" bind:this={scroller} onscroll={onScroll} onpointerup={pointerUp} tabindex="0" class:hl={tool === 'highlight'}>
+      {#if err}
+        <p class="err">{err}</p>
+      {:else if !opened || !lib}
+        <p class="muted wait">Abrindo o PDF…</p>
+      {:else}
+        {#each sizes as s, i (i)}
+          <PdfPage
+            {lib}
+            pdf={opened.doc}
+            index={i}
+            size={s}
+            {scale}
+            visible={visible.has(i)}
+            annots={byPage[i + 1] ?? []}
+            {tool}
+            {color}
+            {readonly}
+            bind:openNote
+            onink={ink}
+            onnote={note}
+            onerase={erase}
+            onnotetext={noteText}
+            ondelete={(id) => annots.remove(id)}
+          />
+        {/each}
+      {/if}
+    </div>
+    {#if listOpen}
+      <aside class="list" aria-label="Anotações">
+        <div class="row between"><b>Anotações</b><button class="btn ic" type="button" aria-label="Fechar a lista" onclick={() => (listOpen = false)}>✕</button></div>
+        {#each Object.entries(byPage).sort((a, b) => Number(a[0]) - Number(b[0])) as [p, list] (p)}
+          <h5>Página {p}</h5>
+          {#each list as a (a.id)}
+            <div class="it">
+              <button type="button" class="go" onclick={() => { goto(Number(p)); if (a.kind === 'note') openNote = a.id; }}>
+                <i style="background:{a.color}"></i>
+                <span><b>{kindLabel(a)}</b>{a.text ? `: ${a.text.slice(0, 140)}${a.text.length > 140 ? '…' : ''}` : ''}</span>
+              </button>
+              {#if !readonly}<button class="x" type="button" aria-label="Excluir anotação" title="Excluir" onclick={() => annots.remove(a.id)}>✕</button>{/if}
+            </div>
+          {/each}
+        {:else}
+          <p class="muted">Nenhuma anotação ainda. Use Destacar, Lápis, Caneta ou Nota.</p>
+        {/each}
+      </aside>
+    {/if}
+  </div>
+</div>
+
+<style>
+  .rdr { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--panel-2); }
+  .rdr.full { position: fixed; inset: 0; z-index: 900; background: var(--panel-2); }
+  .tb { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .grp { display: inline-flex; align-items: center; gap: 3px; }
+  .pg-in { width: 46px; text-align: center; padding: 4px; }
+  .zoom { min-width: 42px; text-align: center; font-size: 12px; }
+  .tool { font-size: 13px; }
+  .tool[aria-checked='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .sw { width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; box-shadow: 0 0 0 1px var(--line); }
+  .sw.on { border-color: var(--ink); }
+  .busy { margin: 0; padding: 4px 10px; font-size: 12.5px; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .scroll { flex: 1; overflow: auto; position: relative; outline: none; }
+  .wait, .err { padding: 24px; text-align: center; }
+  .err { color: var(--warn); }
+  .list { width: 260px; flex: none; overflow: auto; border-left: 1px solid var(--line); background: var(--panel); padding: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+  .list h5 { margin: 8px 0 2px; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .it { display: flex; align-items: flex-start; gap: 4px; }
+  .go { all: unset; flex: 1; display: flex; gap: 6px; cursor: pointer; padding: 3px 4px; border-radius: 6px; }
+  .go:hover { background: var(--panel-2); }
+  .go i { width: 10px; height: 10px; border-radius: 2px; flex: none; margin-top: 4px; }
+  .x { border: none; background: none; color: var(--muted); cursor: pointer; }
+  .between { justify-content: space-between; }
+</style>

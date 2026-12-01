@@ -375,5 +375,16 @@ expect "arquivo com chave inválida é recusado" "$(code -X PATCH "$RF/$RID" -H 
 expect "grupo da bibliografia (tag bib)" "$(code -X POST "$C/tags/records" -H "Authorization: $TB" -d "{\"owner\":\"$BI\",\"key\":\"grupobib01\",\"name\":\"Tese\",\"scope\":\"bib\"}")" 200
 expect "dona apaga a referência" "$(code -X DELETE "$RF/$RID" -H "Authorization: $TB")" 204
 
+
+# ------------------------------- leitor de PDF (fase 5.5) ------------------------------
+AN="$C/annots/records"
+expect "cria a própria anotação" "$(code -X POST "$AN" -H "Authorization: $TB" -d "{\"owner\":\"$BI\",\"key\":\"anotbia001\",\"doc\":\"refbia0002\",\"page\":1,\"kind\":\"highlight\",\"color\":\"#F2C94C\",\"data\":{\"rects\":[[0.1,0.1,0.3,0.02]]},\"text\":\"trecho\"}")" 200
+ANID="$(field 'd["id"]')"
+expect "tipo de anotação inválido é recusado" "$(code -X POST "$AN" -H "Authorization: $TB" -d "{\"owner\":\"$BI\",\"key\":\"anotbia002\",\"doc\":\"refbia0002\",\"page\":1,\"kind\":\"script\"}")" 400
+expect "outra conta não lê a anotação" "$(code "$AN/$ANID" -H "Authorization: $TA")" 404
+expect "outra conta não altera a anotação" "$(code -X PATCH "$AN/$ANID" -H "Authorization: $TA" -d '{"text":"x"}')" 404
+expect "progresso de leitura na referência" "$(code -X PATCH "$RF/$(code "$RF?filter=key='refbia0002'" -H "Authorization: $TB" >/dev/null; field 'd["items"][0]["id"]')" -H "Authorization: $TB" -d '{"progress":{"page":3,"total":10,"at":1}}' >/dev/null; field 'd["progress"]["page"]')" 3
+expect "dona apaga a anotação" "$(code -X DELETE "$AN/$ANID" -H "Authorization: $TB")" 204
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

@@ -1,41 +1,121 @@
 <script lang="ts">
-  import { addDocument, downloadFile, fileStatus, fileUrl, files, fmtBytes, linkFromDrive, retryUpload, type FileStatus } from '../core/files.svelte';
+  import { addDocument, downloadFile, fileStatus, files, fmtBytes, imageBlob, linkFromDrive, openFile, retryUpload, type FileStatus } from '../core/files.svelte';
   import { google, googleReady, googleUi } from '../core/google.svelte';
+  import { refs } from '../core/account.svelte';
+  import { setPlace, touch } from '../core/desk.svelte';
+  import type { WidgetRec } from '../core/types';
+  import { untrack } from 'svelte';
   import { ask } from '../ui/dialogs.svelte';
-  import { isTauri } from '../core/util';
 
   /**
-   * Um PDF guardado à parte do widget (a chave fica em `file`). Com conta, sobe para o
-   * servidor e uma cópia fica no dispositivo; sem conta, fica só no dispositivo.
-   * Na fase 5 este widget passa a ter o leitor com anotações.
+   * Widget PDF: o leitor com anotações (fase 5). O PDF fica à parte do widget: a chave do
+   * arquivo em `file`, ou a referência da bibliografia em `ref` (aí o arquivo, as anotações e o
+   * progresso de leitura são os da referência). Com conta, o arquivo sobe para o servidor ou
+   * para o Google Drive e uma cópia fica no dispositivo; sem conta, fica só no dispositivo.
    */
-  let { data }: { data: { file: string | null; name: string; size: number; lost?: boolean } } = $props();
+  interface Data {
+    file: string | null;
+    name: string;
+    size: number;
+    lost?: boolean;
+    /** Referência da bibliografia (o PDF é o dela). */
+    ref?: string;
+    /** Página onde a leitura parou (PDF solto; com referência, vale o progresso dela). */
+    page?: number;
+  }
+  let { data, widget, readonly = false }: { data: Data; widget?: WidgetRec; readonly?: boolean } = $props();
+
+  const ref = $derived(data.ref ? refs.items[data.ref] : undefined);
+  const key = $derived(ref ? ref.file || null : data.file);
+  const docKey = $derived(data.ref ?? data.file ?? '');
 
   let status = $state<FileStatus | null>(null);
   let busy = $state(false);
   let msg = $state('');
   let dropping = $state(false);
   let input = $state<HTMLInputElement>();
+  let blob = $state<Blob | null>(null);
+  let loadErr = $state('');
+  let page = $state(1);
+  const Reader = import('../pdf/PdfReader.svelte');
+  const shownName = $derived(data.name || status?.name || 'documento.pdf');
 
-  // Atualiza o estado quando a fila de envio anda (ou o arquivo muda).
+  // Página inicial: a da referência ou a guardada no widget. Só quando o arquivo muda: o
+  // progresso muda a cada página virada e não pode puxar o leitor de volta.
+  /** Página em que o leitor abriu; só navegar a partir dela conta como leitura. */
+  let initial = 1;
+  let moved = false;
+  $effect.pre(() => {
+    void key;
+    untrack(() => {
+      page = initial = Math.max(1, (ref ? ref.progress.page : data.page) || 1);
+      moved = false;
+    });
+  });
+
+  // Estado do arquivo, atualizado quando a fila de envio anda (ou o arquivo muda).
   $effect(() => {
-    const key = data.file;
+    const k = key;
     void files.pending.length;
     void files.sending?.key;
     void files.online;
     void files.broken;
-    if (!key) {
+    if (!k || readonly) {
       status = null;
       return;
     }
-    void fileStatus(key).then((s) => {
-      if (data.file === key) status = s;
+    void fileStatus(k).then((s) => {
+      if (key === k) status = s;
     });
   });
 
+  // Bytes do PDF para o leitor (baixa uma vez; depois abre sem rede). Tenta de novo quando a
+  // conexão com o Google muda (ex.: acabou de conectar). Vínculo perdido não abre pergunta
+  // sozinho (vários PDFs assim encheriam a tela de diálogos): o widget mostra "Resolver vínculo".
+  $effect(() => {
+    const k = key;
+    void google.status;
+    blob = null;
+    loadErr = '';
+    if (!k || readonly) return;
+    let gone = false;
+    void imageBlob(k).then((got) => {
+      if (gone || key !== k) return;
+      if (got) blob = got.blob;
+      else if (!files.broken[k]) loadErr = files.googleError[k] || 'O PDF ainda não está neste dispositivo e não foi possível baixá-lo agora (sem rede?).';
+    });
+    return () => (gone = true);
+  });
+
+  // Progresso: a página atual vai para o widget e, com referência, para ela (com o total).
+  // Abrir o leitor não grava nada: um leitor só aberto em outro dispositivo não pode desfazer
+  // o progresso feito aqui.
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const p = page;
+    if (!blob) return;
+    if (!moved && p === initial) return;
+    moved = true;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (ref) {
+        if (ref.progress.page !== p) {
+          ref.progress = { ...ref.progress, page: p, at: Date.now() };
+          refs.touch(ref.id);
+        }
+      } else if (data.page !== p) data.page = p;
+    }, 800);
+  });
+  function pagesKnown(n: number) {
+    if (ref && ref.progress.total !== n) {
+      ref.progress = { ...ref.progress, total: n };
+      refs.touch(ref.id);
+    }
+  }
+
   const where = $derived.by(() => {
     if (!status) return '';
-    if (files.sending?.key === data.file) return `Enviando para a conta · ${Math.round((files.sending.loaded / (files.sending.total || 1)) * 100)}%`;
+    if (files.sending?.key === key) return `Enviando para a conta · ${Math.round((files.sending.loaded / (files.sending.total || 1)) * 100)}%`;
     if (status.storage === 'drive') {
       if (status.where === 'broken') return 'Não está mais no Google Drive';
       if (status.where === 'remote') return 'No Google Drive (baixa ao abrir)';
@@ -55,11 +135,24 @@
   const toDrive = $derived(files.account && googleReady() && google.pdfTo === 'drive');
   const sendPct = $derived(busy && files.sending ? Math.round((files.sending.loaded / (files.sending.total || 1)) * 100) : null);
 
+  /** Um PDF recém-anexado precisa de espaço para ser lido. */
+  function grow() {
+    if (widget && widget.h < 420) {
+      setPlace(widget, { w: Math.max(widget.w, 720), h: 640 });
+      touch(widget.id);
+    }
+  }
+
   function use(r: { key: string; name: string; size: number }) {
-    data.file = r.key;
+    if (ref) {
+      ref.file = r.key;
+      ref.lost = false;
+      refs.touch(ref.id);
+    } else data.file = r.key;
     data.name = r.name;
     data.size = r.size;
     data.lost = false;
+    grow();
   }
 
   async function take(file: File | undefined) {
@@ -87,16 +180,20 @@
     busy = false;
   }
 
-  /** O PDF sumiu do Drive: vincular de novo ou manter o widget sem arquivo (o nome fica). */
+  /** O PDF sumiu do Drive: vincular de novo ou manter sem arquivo (o nome e as anotações ficam). */
   async function lostLink() {
     const r = await ask(
       'O PDF não está mais no Google Drive',
-      `“${data.name || 'documento.pdf'}” foi apagado do Drive ou o acesso a ele foi retirado. Você pode vincular de novo (escolher o PDF no Drive) ou manter o widget sem arquivo; o nome e as citações continuam.`,
+      `“${shownName}” foi apagado do Drive ou o acesso a ele foi retirado. Você pode vincular de novo (escolher o PDF no Drive) ou manter o widget sem arquivo; o nome, as anotações e as citações continuam.`,
       [['link', 'Vincular de novo', 'pri'], ['keep', 'Manter sem arquivo'], ['', 'Agora não']]
     );
     if (r === 'link') await pick();
     else if (r === 'keep') {
-      data.file = null;
+      if (ref) {
+        ref.file = '';
+        ref.lost = true;
+        refs.touch(ref.id);
+      } else data.file = null;
       data.lost = true;
     }
   }
@@ -104,40 +201,27 @@
   function drop(ev: DragEvent) {
     dropping = false;
     const f = ev.dataTransfer?.files?.[0];
-    if (!f) return;
+    if (!f || readonly) return;
     ev.preventDefault();
     void take(f);
   }
 
-  async function open() {
-    if (!data.file) return;
-    busy = true;
-    msg = '';
-    const key = data.file;
-    const url = await fileUrl(key);
-    busy = false;
-    if (!url) {
-      if (files.broken[key]) return void lostLink();
-      msg = files.googleError[key] || 'O PDF ainda não está neste dispositivo e não foi possível baixá-lo agora (sem rede?).';
-      return;
-    }
-    // No app instalado, abrir em outra janela nem sempre é possível: baixa o arquivo.
-    // Sem 'noopener': com ele, window.open sempre devolve null e o PDF seria baixado também.
-    const win = isTauri() ? null : window.open(url, '_blank');
-    if (win) win.opener = null;
-    else await download();
-  }
-
   async function download() {
-    if (!data.file) return;
+    if (!key) return;
     busy = true;
     msg = '';
-    const key = data.file;
-    const ok = await downloadFile(key, data.name);
+    const ok = await downloadFile(key, shownName);
     busy = false;
     if (ok) return;
     if (files.broken[key]) return void lostLink();
     msg = files.googleError[key] || 'Não foi possível baixar o PDF agora (sem rede?).';
+  }
+
+  async function newTab() {
+    if (!key) return;
+    const r = await openFile(key, shownName);
+    if (r === 'broken') void lostLink();
+    else msg = r;
   }
 </script>
 
@@ -145,14 +229,18 @@
 <div
   class="pdf"
   class:over={dropping}
-  ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); dropping = true; } }}
+  class:reading={!!blob}
+  ondragover={(e) => { if (!readonly && !blob && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); dropping = true; } }}
   ondragleave={() => (dropping = false)}
   ondrop={drop}
 >
   <input bind:this={input} type="file" accept="application/pdf,.pdf" hidden onchange={(e) => void take(e.currentTarget.files?.[0])} />
-  {#if !data.file}
+  {#if readonly}
+    <p class="muted pad">{data.name || 'PDF'}: o arquivo fica na conta ou no Google Drive de quem compartilhou. Para ler, peça que a pessoa o compartilhe pelo Google Drive.</p>
+  {:else if !key}
     <div class="pdf-empty">
-      {#if data.lost}<p class="lost"><b>{data.name || 'documento.pdf'}</b> · sem arquivo (o vínculo com o Drive foi perdido)</p>{/if}
+      {#if ref}<p class="lost"><b>{ref.fields.title || ref.citekey}</b>{ref.lost ? ' · sem arquivo (o vínculo com o Drive foi perdido)' : ' · sem PDF'}</p>
+      {:else if data.lost}<p class="lost"><b>{data.name || 'documento.pdf'}</b> · sem arquivo (o vínculo com o Drive foi perdido)</p>{/if}
       <p>Solte um PDF aqui ou</p>
       <div class="row" style="justify-content:center">
         <button class="btn pri" type="button" disabled={busy} onclick={() => input?.click()}>{busy ? (sendPct !== null ? `Enviando ${sendPct}%` : 'Guardando…') : 'Escolher PDF'}</button>
@@ -165,29 +253,46 @@
         {#if files.account && google.status !== 'unavailable'}<button class="linkbtn" type="button" onclick={() => (googleUi.open = true)}>Google Drive…</button>{/if}
       </small>
     </div>
+  {:else if blob}
+    {#await Reader}
+      <p class="muted pad">Abrindo o leitor…</p>
+    {:then R}
+      <R.default {blob} doc={docKey} name={shownName} bind:page onpages={pagesKnown}>
+        {#snippet actions()}
+          {#if where}<span class="info" role="note" title={where} aria-label={`Onde está: ${where}`}>ⓘ</span>{/if}
+          <button class="btn" type="button" disabled={busy} onclick={download}>Baixar</button>
+          <button class="btn" type="button" onclick={newTab}>Abrir em outra aba</button>
+          {#if status?.driveLink}<a class="btn" href={status.driveLink} target="_blank" rel="noopener noreferrer">Abrir no Drive</a>{/if}
+          {#if !ref}<button class="btn" type="button" disabled={busy} onclick={() => input?.click()}>Trocar</button>{/if}
+        {/snippet}
+      </R.default>
+    {:catch}
+      <p class="err pad">Não foi possível carregar o leitor. Recarregue a página.</p>
+    {/await}
   {:else}
     <div class="pdf-file">
       <span class="pdf-ico" aria-hidden="true">PDF</span>
       <div class="pdf-meta">
-        <b title={data.name}>{data.name || 'documento.pdf'}</b>
+        <b title={shownName}>{shownName}</b>
         <small>{fmtBytes(data.size || status?.size || 0)}{where ? ` · ${where}` : ''}</small>
       </div>
     </div>
+    {#if loadErr}<p class="err">{loadErr}</p>{:else if status?.where !== 'broken'}<p class="muted">Abrindo…</p>{/if}
     <div class="row">
-      <button class="btn pri" type="button" disabled={busy} onclick={open}>Abrir</button>
+      {#if status?.where === 'broken'}<button class="btn pri" type="button" onclick={lostLink}>Resolver vínculo</button>{/if}
       <button class="btn" type="button" disabled={busy} onclick={download}>Baixar</button>
-      <button class="btn" type="button" disabled={busy} onclick={() => input?.click()}>Trocar</button>
       {#if status?.driveLink}<a class="btn" href={status.driveLink} target="_blank" rel="noopener noreferrer">Abrir no Drive</a>{/if}
-      {#if status?.where === 'broken'}<button class="btn" type="button" onclick={lostLink}>Resolver vínculo</button>{/if}
-      {#if status?.error}<button class="btn" type="button" onclick={() => retryUpload(data.file ?? undefined)}>Tentar de novo</button>{/if}
+      {#if status?.error}<button class="btn" type="button" onclick={() => retryUpload(key ?? undefined)}>Tentar de novo</button>{/if}
     </div>
   {/if}
-  {#if msg}<p class="err" role="status">{msg}</p>{/if}
+  {#if msg && msg !== loadErr}<p class="err" role="status">{msg}</p>{/if}
 </div>
 
 <style>
   .pdf { display: flex; flex-direction: column; gap: 10px; padding: 12px; height: 100%; box-sizing: border-box; border-radius: 8px; }
+  .pdf.reading { padding: 0; gap: 0; }
   .pdf.over { outline: 2px dashed var(--accent); outline-offset: -6px; }
+  .pad { padding: 12px; margin: 0; }
   .pdf-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--muted); }
   .pdf-empty p { margin: 0; }
   .pdf-file { display: flex; gap: 10px; align-items: center; min-width: 0; }
@@ -197,5 +302,7 @@
   .pdf-meta small { color: var(--muted); }
   .err { margin: 0; font-size: 12px; color: #b3261e; }
   .lost { color: var(--ink); }
+  .info { cursor: help; color: var(--muted); font-size: 15px; padding: 0 2px; }
   .row { flex-wrap: wrap; }
+  p { margin: 0; }
 </style>

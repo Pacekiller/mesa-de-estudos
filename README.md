@@ -73,6 +73,35 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:server    # 238 conferências das regras de acesso, num banco temporário
 ```
 
+## Etapa 5, fase 5: leitor de PDF
+
+- **O widget PDF virou leitor**: páginas com texto selecionável, navegação (setas, número
+  da página, PgUp/PgDn), zoom (+/−, "Ajustar" à largura) e **Tela cheia** (Esc sai). Ao
+  anexar um PDF, o widget cresce para dar espaço à leitura.
+- **Ferramentas**: Selecionar (com "Destacar seleção"), Destacar (selecione o texto), Lápis,
+  Caneta, Nota (clique na página; o texto abre num balão) e Borracha (clique na anotação),
+  em seis cores. "Desfazer" (Ctrl+Z) tira a última anotação feita no leitor.
+- **Anotações à parte do PDF** (coleção `annots`): o arquivo não muda e elas sincronizam
+  entre os dispositivos como o resto da conta. Para um PDF da bibliografia, elas são da
+  referência: voltam se o PDF for vinculado de novo. "Anotações (n)" lista tudo por página.
+- **Exportar anotado** baixa uma cópia do PDF com os destaques, traços e notas desenhados
+  (pdf-lib). O original fica intacto.
+- **Bibliografia → Ler**: clicar no PDF da tabela (ou "Ler", no editor) abre a referência no
+  leitor da mesa; se já houver um leitor dela aberto, ele vem para a frente. "Abrir em outra
+  aba" continua disponível.
+- **Progresso de leitura na referência** (`refs.progress`): o leitor grava a página ao
+  navegar, e o total vem do PDF. Só navegar grava: um leitor apenas aberto em outro
+  dispositivo não desfaz o progresso. A tabela ganhou a coluna **Leitura** (%).
+- **Widget Leitura**: "Vincular a uma referência…" passa a mostrar e editar o progresso dela
+  (com "Ler o PDF"); sem vínculo, funciona como antes.
+- **DOI pelo texto das páginas**: ao anexar um PDF sem DOI, o app também lê o texto das duas
+  primeiras páginas (o DOI costuma estar no cabeçalho ou no rodapé).
+- O pdf.js (versão "legacy", com complementos para o WebKitGTK do app no Linux) e o pdf-lib
+  só carregam ao abrir ou exportar um PDF. Fontes padrão, CMaps e decodificadores WASM do
+  pdf.js vêm junto com o app (`/pdfjs/`, ver `vite.config.ts`), então o leitor funciona sem
+  internet. O CSP do Tauri ganhou `'wasm-unsafe-eval'` para esses decodificadores.
+- Depois de atualizar o código: `npm install` (dependências novas: `pdfjs-dist`, `pdf-lib`).
+
 ## Etapa 5, fase 4: bibliografia
 
 - **Widget Bibliografia** (menu + Widget → Escrita), inspirado no JabRef. A biblioteca é da
@@ -584,8 +613,14 @@ conta só lê e altera os próprios widgets.
   não acontece, um laço infinito congela a aba; ao recarregar, a mesa fecha e salva os
   widgets de extensão que estavam abertos.
 - A verificação estática do código gera avisos; não prova que uma extensão termina.
-- O DOI dentro do PDF só é encontrado nos metadados ou em texto não comprimido; a leitura do
-  texto das páginas chega com o leitor de PDF (fase 5).
+- O DOI de um PDF só é encontrado nos metadados ou no texto das duas primeiras páginas; PDFs
+  escaneados (imagem, sem texto) não têm DOI legível.
+- Leitor de PDF: PDFs com senha não abrem; páginas giradas no próprio PDF saem na exportação
+  anotada como se não estivessem giradas; notas exportadas usam a fonte padrão do PDF, então
+  caracteres fora do alfabeto latino viram "?".
+- Na mesa compartilhada, os widgets PDF mostram só o nome: o arquivo é de quem compartilhou.
+- O leitor no app instalado (Tauri) foi testado no navegador; confira no primeiro
+  `npm run tauri dev` (pdf.js legacy e WASM no WebKitGTK).
 - A Crossref é consultada direto do navegador; sem rede, "Por DOI" e "Completar pelo DOI"
   não funcionam.
 - Enviar um PDF ao Google Drive precisa de rede na hora (não entra na fila sem rede, como o

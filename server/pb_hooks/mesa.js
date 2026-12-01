@@ -16,6 +16,7 @@ const LIMITS = {
   map_items: 1000,     // itens do mapa global por conta
   map_links: 3000,     // ligações feitas à mão no mapa global
   refs: 5000,          // referências da bibliografia por conta
+  annots: 30000,       // anotações de PDF por conta
 };
 
 function isStaff(auth) {
