@@ -10,42 +10,30 @@ com servidor para vários usuários, cada um com a sua mesa, sem leitura cruzada
 | App instalável | Tauri 2 |
 | Servidor | PocketBase 0.40 (um executável, banco SQLite) |
 
-## Etapa 1 (este código)
+Para compilar e testar localmente, veja [Como compilar](Como%20compilar.md).
 
-- Mesa com posição livre, empilhamento, organizar, backup em arquivo.
-- Onze widgets: nota adesiva, cards de leitura rápida, mapa mental, caderno pautado,
-  cronômetro/alarme, tarefas, progresso de leitura, repetição espaçada, notas Cornell,
-  calendário de revisões e kanban.
-- Fechar com detecção de alterações; widgets salvos reabrem pelo menu "+".
-- Três modos de uso: sem conta (dados no dispositivo), com conta (dados no servidor) e
-  app instalado apontando ou não para um servidor.
-- Papéis no servidor: Leitor, Usuário, Avaliador e Administrador.
+## O que a Mesa faz hoje
 
-## Etapa 2: extensões
-
-Um widget novo pode ser instalado como extensão: um arquivo `.js` (em geral um componente
-Svelte compilado com o kit em `kit-extensao/`) enviado pelo botão **Extensões**.
-
-- **Isolamento, sempre:** a extensão roda num iframe com `sandbox`, sem rede e sem acesso à
-  página, aos outros widgets ou ao armazenamento do navegador.
-- **No envio:** verificação estática do código e teste de carga; o que trava é recusado.
-- **Em uso:** sinal de vida a cada segundo; 5 segundos sem resposta fecham o widget à força
-  (o conteúdo fica salvo) e, na reincidência, a extensão vai para quarentena.
-- **Uso limitado até a aprovação:** 2 widgets abertos e 16 KB de dados por widget. O servidor
-  confere esses limites a cada gravação.
-- **Avaliação:** todo envio entra na fila do Avaliador, que lê o código e aprova ou recusa.
-- **Compartilhamento:** só com permissão do dono e arquivo de licença, no envio ou depois.
-- **Retirada:** o dono retira do catálogo quando quiser; quem instalou antes continua com a
-  própria cópia.
-- **Auditoria:** quem enviou, quando, compartilhamento, retirada e decisões. Só o servidor
-  escreve nesse histórico.
-
-As extensões valem a partir do próximo carregamento da página. Sem conta, ficam só no
-dispositivo, sempre em uso limitado.
+- **Mesas**: várias mesas por conta, widgets livres (arrastar, redimensionar, sobrepor),
+  widgets permanentes que aparecem em todas as mesas, mapa mental global e menções entre
+  widgets com @.
+- **Widgets**: Nota adesiva (e notas incorporadas), Gaveta de ideias, Cards, Mapa mental,
+  Caderno (texto rico, cores, imagens), Cronômetro, Tarefas, Leitura, Repetição espaçada,
+  Notas Cornell, Calendário (por mesa ou geral, "só hoje" e Google Agenda), Kanban,
+  Bibliografia (no estilo JabRef, com BibTeX e DOI), PDF (leitor com anotações e leitura em
+  voz alta) e Imagem (com traços). Novos tipos entram como extensões isoladas.
+- **Calculadora** flutuante, por cima de qualquer mesa.
+- **Conta e servidor**: sincronização entre dispositivos (com fila sem rede e atualização ao
+  vivo), amigos e mesas compartilhadas em somente leitura, backup e importação com merge,
+  cotas e convites.
+- **Google** (opcional): PDFs no Google Drive de cada pessoa e eventos da Google Agenda,
+  só leitura; a autorização fica no dispositivo, nunca no servidor.
+- **Três modos de uso**: sem conta (dados no dispositivo), com conta (dados no servidor) e
+  app instalado (Linux e Windows), com ou sem servidor.
 
 ## Requisitos
 
-- Node.js 20 ou mais recente.
+- Node.js 22 ou mais recente (os testes usam `--experimental-strip-types`).
 - Para o servidor: `npm run server:get` baixa o PocketBase (usa `unzip` no Linux/macOS e PowerShell no Windows).
 - Para o app instalável: Rust e as dependências de sistema do Tauri 2
   (no Linux, entre outras, `webkit2gtk-4.1`). Veja https://tauri.app/start/prerequisites/
@@ -70,163 +58,40 @@ O painel do PocketBase fica em `http://127.0.0.1:8090/_/` (crie o superusuário 
 
 ```bash
 npm run check          # tipos (svelte-check + tsc)
-npm run test:server    # 238 conferências das regras de acesso, num banco temporário
+npm run test:bib       # leitor de BibTeX
+npm run test:tts       # texto da leitura em voz alta (frases, hifenização, idioma)
+npm run test:calc      # calculadora
+npm run test:server    # 259 conferências das regras de acesso, num banco temporário
 ```
 
-## Etapa 5: ajustes antes da versão
+O CI (`.github/workflows/ci.yml`) roda as mesmas a cada push. Os comandos de build e de
+lançamento estão em [Como compilar](Como%20compilar.md).
 
-- **Calendário geral**: no widget Calendário, "Esta mesa" / "Geral" alterna entre os itens
-  deste calendário e os de todos os calendários de todas as mesas (cada item mostra a mesa de
-  origem). Itens novos entram no calendário desta mesa; remover no geral tira do calendário
-  de origem.
-- **Só hoje**: recolhe o calendário para o dia de hoje (itens de hoje, "Depois:" com os
-  próximos e "Anteriores" com o histórico), encolhendo o widget; "Expandir" volta ao mês e ao
-  tamanho de antes. Nada é apagado ao recolher.
-- **Calculadora**: botão "Calculadora" no topo. Fica por cima de qualquer mesa, sem pertencer
-  a nenhuma (não sincroniza nem entra nos backups). Aceita teclado e o teclado na tela,
-  + − × ÷, potência, raiz, parênteses, porcentagem como nas calculadoras de mão
-  (200 + 10% = 220) e vírgula decimal; mostra o resultado enquanto se digita, copia o
-  resultado e guarda o histórico e a posição neste dispositivo. Testes: `npm run test:calc`.
-- **Caderno**: cor do texto (seis cores básicas, legíveis no tema claro e no escuro) e
-  "Sem quebra" na barra, para desligar a quebra de linha automática da folha (linhas longas
-  rolam para o lado). A opção fica guardada em cada folha.
+## Publicar na web
 
-## Etapa 5, fase 7: leitura em voz alta
+O PocketBase serve a aplicação e a API na mesma origem:
 
-- **Ouvir**, na barra do leitor de PDF, abre a leitura em voz alta: Ler/Pausar/Continuar,
-  frase anterior e seguinte, Parar. A frase lida fica destacada no PDF e o leitor acompanha
-  a leitura (dá para desligar em "Voz…"). Começa no trecho selecionado ou no início da
-  página atual.
-- **Voz neural (Supertonic 3)**: roda no próprio dispositivo, num Web Worker com o ONNX
-  Runtime (WebGPU quando há, senão WebAssembly), em português e inglês, com 10 vozes.
-  O texto do PDF não sai do dispositivo. Na primeira vez, o app baixa o modelo (~400 MB),
-  que fica guardado no IndexedDB deste dispositivo ("Voz…" → "Remover do dispositivo").
-- **Voz do sistema** (Web Speech): sem download, com as vozes que o sistema oferecer;
-  escolhe uma voz para português e outra para inglês.
-- **Idioma automático por frase**: um resumo em inglês num artigo em português é lido com
-  pronúncia inglesa. Também dá para fixar o idioma.
-- **Texto limpo para ouvir**: desfaz a hifenização de fim de linha, não lê o número da
-  página e não corta frases em abreviações ("Dr.", "et al.", "Fig.", "e.g.").
-- **De onde vem o modelo**: do arquivo do Supertonic 3 no Hugging Face, numa revisão fixada.
-  A Supertone encerrou as atividades em 2026 e o repositório foi arquivado; por isso o
-  Administrador pode apontar um **espelho próprio** em Administração → "Leitura em voz alta".
-  Para montar o espelho: `scripts/baixar-voz.sh pasta-do-espelho` e publicar a pasta (com
-  CORS liberado) num servidor web.
-- Licença do modelo: Open RAIL-M (uso pessoal permitido; não pode ser usado para imitar a voz
-  de alguém sem consentimento). O código adaptado do exemplo oficial é MIT.
-- Preferências da voz (motor, voz, velocidade, qualidade, idioma) ficam neste dispositivo.
-- Testes: `npm run test:tts` (texto: frases, hifenização, idioma).
+```bash
+npm run build
+./server/pocketbase serve mesa.exemplo.org \
+  --dir server/pb_data --migrationsDir server/pb_migrations \
+  --hooksDir server/pb_hooks --publicDir dist
+```
 
-## Etapa 5, fase 6: Google Agenda (só leitura)
+Com um domínio como argumento, o PocketBase emite o certificado HTTPS sozinho.
+Faça cópia de segurança de `server/pb_data`: é ali que ficam contas e mesas.
 
-- **No widget Calendário**, o botão do globo abre o painel da Google Agenda: "Mostrar eventos
-  da Google Agenda" liga a camada, e a lista de agendas escolhe quais aparecem (de início,
-  as que estão visíveis no próprio Google Agenda).
-- Os eventos aparecem com a cor da agenda: marcadores nos dias, a lista do dia (horário,
-  local e "↗" para abrir no Google Agenda) e os "Próximos". Eventos de dia inteiro e de
-  vários dias ocupam cada dia do período; repetições vêm expandidas; cancelados não aparecem.
-- **Ocultar no app (⊘)**: esconde o evento só na Mesa, sem mexer no Google. Num evento que
-  se repete, o app pergunta se oculta só este ou a série. "Ocultos no app" lista tudo, com
-  "Mostrar" e a opção de ver os ocultos riscados no calendário.
-- **Só leitura e direto do Google**: a Mesa não cria nem altera eventos. Os eventos vêm do
-  Google para o app e ficam só na memória (cache de 5 minutos); o widget guarda apenas a
-  escolha de agendas e os ocultos (id e nome, para a lista). Na mesa compartilhada, o
-  Calendário vai sem a camada do Google (`compartilhar.js` tira essa configuração).
-- No app instalado, os eventos carregam sozinhos. Na web, depois de recarregar a página, o
-  calendário mostra "Carregar a Google Agenda" (renovar o acesso abre a janela do Google e
-  precisa de um clique). A permissão `calendar.readonly` já era pedida desde a fase 3; se ela
-  foi desmarcada na tela do Google, o app pede para conectar de novo.
+## App instalável
 
-## Etapa 5, fase 5: leitor de PDF
+```bash
+npm run tauri dev      # desenvolvimento
+npm run tauri build    # instaladores em src-tauri/target/release/bundle/
+```
 
-- **O widget PDF virou leitor**: páginas com texto selecionável, navegação (setas, número
-  da página, PgUp/PgDn), zoom (+/−, "Ajustar" à largura) e **Tela cheia** (Esc sai). Ao
-  anexar um PDF, o widget cresce para dar espaço à leitura.
-- **Ferramentas**: Selecionar (com "Destacar seleção"), Destacar (selecione o texto), Lápis,
-  Caneta, Nota (clique na página; o texto abre num balão) e Borracha (clique na anotação),
-  em seis cores. "Desfazer" (Ctrl+Z) tira a última anotação feita no leitor.
-- **Anotações à parte do PDF** (coleção `annots`): o arquivo não muda e elas sincronizam
-  entre os dispositivos como o resto da conta. Para um PDF da bibliografia, elas são da
-  referência: voltam se o PDF for vinculado de novo. "Anotações (n)" lista tudo por página.
-- **Exportar anotado** baixa uma cópia do PDF com os destaques, traços e notas desenhados
-  (pdf-lib). O original fica intacto.
-- **Bibliografia → Ler**: clicar no PDF da tabela (ou "Ler", no editor) abre a referência no
-  leitor da mesa; se já houver um leitor dela aberto, ele vem para a frente. "Abrir em outra
-  aba" continua disponível.
-- **Progresso de leitura na referência** (`refs.progress`): o leitor grava a página ao
-  navegar, e o total vem do PDF. Só navegar grava: um leitor apenas aberto em outro
-  dispositivo não desfaz o progresso. A tabela ganhou a coluna **Leitura** (%).
-- **Widget Leitura**: "Vincular a uma referência…" passa a mostrar e editar o progresso dela
-  (com "Ler o PDF"); sem vínculo, funciona como antes.
-- **DOI pelo texto das páginas**: ao anexar um PDF sem DOI, o app também lê o texto das duas
-  primeiras páginas (o DOI costuma estar no cabeçalho ou no rodapé).
-- O pdf.js (versão "legacy", com complementos para o WebKitGTK do app no Linux) e o pdf-lib
-  só carregam ao abrir ou exportar um PDF. Fontes padrão, CMaps e decodificadores WASM do
-  pdf.js vêm junto com o app (`/pdfjs/`, ver `vite.config.ts`), então o leitor funciona sem
-  internet. O CSP do Tauri ganhou `'wasm-unsafe-eval'` para esses decodificadores.
-- Depois de atualizar o código: `npm install` (dependências novas: `pdfjs-dist`, `pdf-lib`).
+O app guarda a mesa no dispositivo. Para usar uma conta, informe o endereço do servidor
+em Conta > Servidor. Cada sistema é compilado nele mesmo (Windows no Windows).
 
-## Etapa 5, fase 4: bibliografia
-
-- **Widget Bibliografia** (menu + Widget → Escrita), inspirado no JabRef. A biblioteca é da
-  conta (coleção `refs`): todo widget Bibliografia, em qualquer mesa, mostra as mesmas
-  referências; o widget guarda só a vista (colunas, ordem, grupo, seleção).
-- **Tabela**: colunas escolhidas em "Colunas" (Arquivo, Chave, Autor(es), Título, Ano,
-  Periódico/evento, Tipo, DOI, Grupos, Adicionada), ordenação por clique no cabeçalho, busca,
-  setas para navegar e Enter (ou duplo clique) para editar.
-- **Coluna de arquivo**: `PDF` (verde: com cópia neste dispositivo; tracejado: baixa ao abrir),
-  `Drive`, `+` (sem arquivo: clique ou solte um PDF na linha) e `!` (vínculo perdido).
-  Clicar abre o PDF.
-- **Grupos** à esquerda (tags com scope `bib`), mais as vistas Todas, Sem arquivo,
-  Incompletas (faltam campos obrigatórios do tipo, marcadas na tabela) e Sem grupo.
-  Duplo clique renomeia um grupo.
-- **Editor** em abas: Principal (tipo, chave, campos do tipo, outros campos, grupos,
-  "Completar pelo DOI"), Arquivos e links, Comentários e BibTeX (editar o código e aplicar).
-- **Entrada**: "Importar BibTeX" (colar uma citação ou escolher um `.bib`) mostra o que foi
-  lido, marca o que já existe ou se repete no mesmo texto (mesmo DOI, chave, ou título e
-  ano) e as entradas com erro; depois pede o PDF de cada referência importada, uma a uma.
-  "Por DOI" cria a referência com os dados da Crossref.
-- **Nome do PDF**: com DOI, o próprio DOI com os caracteres proibidos trocados por `_`
-  (`10.1038/s41586-020-2649-2` → `10.1038_s41586-020-2649-2.pdf`). Sem DOI, o app procura
-  um nos metadados e no texto não comprimido do PDF; se achar, ele entra na referência. Se
-  não achar, sugere `Sobrenome_Ano_PalavraDoTitulo.pdf`, que você confirma ou edita.
-- Os PDFs vão para o Google Drive ou para o servidor, como no widget PDF (fase 3).
-- **Vínculo perdido**: se o PDF sumiu do Drive, o app pergunta se você quer vincular de novo
-  ou manter a referência sem arquivo; ela continua, com as citações.
-- **Mesa compartilhada**: quem vê a mesa vê as fichas, só para leitura, com o aviso de que
-  os PDFs ficam na conta ou no Drive de quem compartilhou (o app não compartilha arquivos).
-- "Exportar .bib" exporta a vista atual. O backup leva as referências (sem os PDFs).
-- A limpeza diária de arquivos do servidor passa a respeitar os PDFs ligados a referências.
-- `npm run test:bib` testa o leitor e a escrita de BibTeX (também no CI).
-- Correções: o botão "Abrir" do widget PDF baixava o arquivo além de abrir a aba; e a mesa
-  compartilhada quebrava ao abrir se tivesse um widget de Tarefas.
-
-## Etapa 5, fase 3: conexão com o Google (Drive)
-
-- **Menu da conta → Google Drive e Agenda**: cada pessoa conecta a própria conta Google.
-  Permissões pedidas: `drive.file` (o app só enxerga os arquivos que ele criou ou que a
-  pessoa escolheu no seletor do Drive) e Agenda só leitura (usada na fase 6).
-- **A autorização nunca passa pelo servidor da Mesa**, e o Administrador não tem acesso a ela:
-  - **app instalado**: o login abre o navegador do sistema e volta para um endereço local
-    temporário (`127.0.0.1`), com PKCE. A autorização permanente fica no cofre de senhas do
-    sistema (Secret Service no Linux, Credential Manager no Windows, Keychain no macOS); o
-    JavaScript só recebe tokens de cerca de 1 hora (`src-tauri/src/google.rs`);
-  - **web**: o Google entrega um token de cerca de 1 hora que fica só na memória da aba.
-    Renovar usa a sessão Google do navegador e pede um clique.
-- **PDFs no Drive**: com a conta conectada, os PDFs novos vão para a pasta
-  `Mesa de Estudos/Bibliografia` do Drive (ou para o servidor, conforme a escolha no mesmo
-  diálogo). O envio e o download vão direto do app ao Google; o servidor guarda só a ficha
-  (`files.storage = drive`), fora da cota. Uma cópia fica no dispositivo.
-- **Vincular do Drive** (widget PDF): escolhe um PDF que já está no Drive. Na web, abre o
-  seletor do Google; no app instalado, o seletor abre no navegador do sistema, com uma
-  autorização à parte só para ler o arquivo escolhido.
-- **Vínculo perdido**: se o PDF sumiu do Drive, o app pergunta se você quer vincular de novo
-  ou manter o widget sem arquivo (o nome e as citações ficam).
-- **Abrir no Drive**: link direto para o arquivo, útil na web sem a autorização ativa.
-- Enquanto o projeto Google estiver em modo de teste, a autorização do app instalado vence
-  em cerca de 7 dias; a Mesa mostra um aviso com "Conectar de novo".
-
-### Configurar o Google (uma vez, pelo Administrador)
+## Configurar o Google (uma vez, pelo Administrador)
 
 No [Google Cloud Console](https://console.cloud.google.com/):
 
@@ -254,297 +119,18 @@ No [Google Cloud Console](https://console.cloud.google.com/):
 
 Depois, cada pessoa conecta a própria conta em **menu da conta → Google Drive e Agenda**.
 
-## Etapa 5, fase 2: arquivos em geral (PDF)
+## Lançar uma versão
 
-- A coleção `files`, que guardava só imagens, passa a guardar também **PDFs** e a dizer onde
-  cada arquivo está (`storage`): `server` (os bytes estão no PocketBase) ou `drive` (só a
-  ficha; os bytes ficam no Google Drive da dona, a partir da fase 3). Campos novos: `kind`
-  (image ou doc), `name` (nome mostrado e usado no download), `driveId`, `driveLink`, `md5`.
-- O servidor confere o tipo pelo conteúdo do arquivo. Limites: imagem até 15 MB; PDF até o
-  valor de **PDF no servidor, por arquivo (MB)** nas opções do Administrador (padrão 30 MB).
-  Os bytes contam na cota da conta; fichas do Drive não contam.
-- A fila de envio sem rede, a cota, a limpeza diária e a cópia no dispositivo valem para
-  qualquer tipo. Um PDF baixado uma vez abre sem rede.
-- **Widget PDF** (menu + Widget → Escrita): escolher ou soltar um PDF, ver onde ele está
-  (só neste dispositivo, na fila, na conta, com cópia aqui), abrir e baixar com o nome
-  guardado. Na fase 5 ele ganha o leitor com anotações.
-- O backup continua levando só as imagens: PDFs ficam na conta (ou, depois, no Drive).
-
-## Etapa 5, fase 1: barra de ferramentas ocultável
-
-- **Esconder a barra de ferramentas** de um widget pelo botão de barra no cabeçalho, nos tipos
-  que têm barra: Nota adesiva, Notas incorporadas, Cards, Caderno, Repetição espaçada e
-  Imagem. O cabeçalho (barra de título) fica sempre visível.
-- Com a barra visível, o botão aparece ao passar o mouse, como o de fixar; com a barra
-  escondida, ele fica à vista e destacado.
-- **Ctrl+Alt+B** (personalizável na tela de atalhos) mostra por um momento a barra escondida do
-  widget em foco; ela volta a esconder quando o foco sai do widget. Os atalhos de formatação
-  funcionam com a barra escondida.
-- A escolha é de cada widget e sincroniza com a conta (campo `widgets.toolsHidden`). Em
-  **Aparência**, "Widgets novos com a barra de ferramentas visível" define como os novos nascem.
-- Widgets anteriores a esta fase continuam com a barra visível.
-
-## Etapa 4, fase 5: importação com merge e backup com imagens (parte 3)
-
-- **Backup (versão 4)** leva as mesas, todos os widgets, a Gaveta, o mapa global e, se
-  marcado, as imagens citadas pelos widgets (do dispositivo ou baixadas da conta).
-- **Importar não substitui mais nada.** Entra o que não existe (mesas e widgets apagados
-  voltam); o que já está igual é ignorado; e os conflitos abrem uma revisão lado a lado, com
-  as diferenças marcadas por palavra (jsdiff):
-  - a mesma chave com conteúdo diferente (outra versão do mesmo widget);
-  - outro widget do mesmo tipo e título (o mesmo widget vindo de outra conta).
-  Em cada um: manter o atual, usar o importado ou manter os dois (o importado entra como
-  "(importado)"); há botões para escolher o mesmo em todos. Cancelar não muda nada.
-- **Listas da conta:** ideias, itens e ligações do mapa entram se faltam; com a mesma chave
-  vale a versão mais recente. Tags com o mesmo nome viram a mesma tag.
-- **Imagens importadas** mantêm a chave (os widgets continuam citando a mesma imagem). Com
-  conta, entram na fila de envio; se o servidor já tem a imagem, o envio só confirma.
-- Backups das versões 1 a 3 continuam sendo aceitos (os sem mesas entram na principal).
-
-## Etapa 4, fase 5: PDF vetorial por widget (parte 2)
-
-- **Exportar em PDF** no menu de copiar da moldura (agora em todos os widgets). O PDF tem o
-  título do widget, a mesa e a data, e o conteúdo inteiro: o que estava com rolagem é aberto,
-  e conteúdo longo continua em outras páginas A4, sem cortar linha de texto.
-- **Vetorial e legível.** O texto é texto de verdade (selecionável e pesquisável) com as
-  fontes do app embutidas; fundos, bordas, marcadores de lista e os traços do Mapa mental e do
-  Foco são vetores. Imagens coladas e desenhos à mão entram como imagem. O widget é copiado
-  para fora da tela no tema claro, sobre fundo branco; botões, barras e campos vazios saem;
-  campos preenchidos viram texto; texto, traços e bordas claros demais escurecem, e
-  preenchimentos claros mantêm a cor.
-- **Fontes.** O jsPDF precisa de TTF: os WOFF do Fontsource (os mesmos da tela) são
-  convertidos no navegador na hora de exportar (`src/lib/pdf/fonts.ts`). O módulo do PDF e as
-  fontes só carregam na primeira exportação. O PDF do widget Imagem passou a usar as mesmas
-  fontes embutidas.
-- **Extensões.** A mesa pede o conteúdo à extensão pela ponte de mensagens; a extensão
-  responde com `export(dados)` → `{ svg }` (vetorial) ou `{ png }`. Sem resposta, o PDF leva
-  um aviso no lugar. O kit (`kit-extensao/src/main.js`) traz um exemplo.
-
-## Etapa 4, fase 5: amigos e mesas compartilhadas (parte 1)
-
-- **Amigos.** Conta → Amigos: pedido pelo e-mail de quem já tem conta no servidor; a outra
-  pessoa aceita ou recusa; qualquer um dos dois desfaz. Se os dois pedem, a amizade vale.
-- **Compartilhar uma mesa** (botão de compartilhar no seletor de mesas): escolhe-se o amigo e
-  a validade (1, 7 ou 30 dias, uma data ou permanente). A dona vê com quem está
-  compartilhada, revoga quando quiser e vê o histórico. Desfazer a amizade revoga tudo
-  entre os dois; excluir a mesa também.
-- **Quem recebe** vê a mesa em "Compartilhadas comigo", no seletor, com uma faixa de
-  somente leitura: sem mover, editar, fechar ou exportar. Atualiza ao vivo. Pode sair do
-  compartilhamento. Menções a widgets de outras mesas aparecem como "não compartilhado";
-  widget de extensão que o amigo não tem aparece como aviso; extensões em avaliação, widgets
-  salvos e permanentes de outras mesas ficam de fora.
-- **Servidor.** Coleções `friendships`, `desk_shares` e `share_audit` (só o servidor
-  escreve). As regras de leitura de `widgets`, `desks` e `files` não mudaram: o amigo lê a
-  mesa pelas rotas `/api/mesa/shared/{id}` e `/api/mesa/shared/{id}/file/{chave}`, que
-  conferem amizade aceita, validade e o que pode aparecer, e respondem 404 em qualquer
-  outro caso. O "ao vivo" é um aviso pelo tempo real (tópico `mesa_share`) mandado só para
-  as conexões do amigo; o app então busca a mesa de novo. Vencidos saem a cada 10 minutos
-  (e a leitura já os recusa na hora).
-
-## Etapa 4, fase 4: organização (parte 3, notas, Gaveta e mapa global)
-
-- **Incorporar notas.** No menu "+", "Incorporar notas (n)" junta as notas adesivas abertas
-  da mesa num só widget, com ‹ ›, "2 de 5" e a cor de cada nota. Nunca entram notas de
-  outras mesas nem permanentes (eles aparecem em várias mesas; tirá-los daqui os tiraria de
-  todas). "Desagrupar" devolve cada nota à mesa com a mesma chave: quem citava uma nota
-  passa a apontar para o bloco enquanto ela está nele, e volta para a nota depois.
-- **Gaveta de ideias.** As ideias são da conta e aparecem em qualquer Gaveta, de qualquer
-  mesa. Cada ideia tem tags e uma tag fixa com a mesa onde nasceu; cada Gaveta filtra por
-  tags e pela mesa. Ideia nova entra com as tags do filtro ativo. O texto aceita menções
-  (`@`), mas uma ideia não é widget: ela não aparece em "quem me cita".
-- **Mapa mental global** (botão "Mapa global" ou Ctrl+Alt+G). Tela própria, fora das mesas.
-  Cada item aponta para um widget de qualquer mesa; dois cliques abrem a mesa e destacam o
-  widget. Ligações feitas à mão ("Ligar") são contínuas e se apagam (Delete); as que vêm
-  das menções entre widgets são tracejadas e cinzas e só somem quando a menção some. Tags
-  do mapa têm cor e grupo (`tag / grupo` ao acrescentar) e destacam os itens que as têm.
-  Widget excluído aparece como "widget removido".
-- **Servidor.** Coleções `ideas`, `tags`, `map_items` e `map_links`, isoladas por conta,
-  com limite por conta; tag fixa não se apaga. Todas usam o módulo de coleção sincronizada.
-- **Backup** na versão 3, com ideias, tags e o mapa global.
-
-## Etapa 4, fase 4: organização (parte 2, menções entre widgets)
-
-- **Citar outro widget.** Em qualquer campo de texto, `@` abre uma lista filtrável dos
-  widgets de todas as mesas (os da mesa aberta primeiro); setas e Enter escolhem. A menção
-  aparece como `@widget:[Mesa]:[Tipo]:[Nome]` e, com `:número` no fim da busca, aponta uma
-  linha: `@widget:[Mesa]:[Tipo]:[Nome]:[3]`.
-- **Por baixo, a chave.** No texto rico a menção é um elemento próprio
-  (`<span data-mention="chave" data-line="3">`); nos campos simples fica `@[w:chave:3]`.
-  O nome mostrado é sempre o atual: renomear ou mover não quebra a menção.
-- **Abrir o citado.** Ctrl+clique na menção abre a mesa do widget, o traz para a frente e o
-  destaca (a linha também, se houver). Onde o texto só é mostrado, como nos cartões do
-  Kanban e nos eventos do Calendário, basta o clique.
-- **Quem me cita.** Selo `↩ n` na moldura; o clique lista quem cita e leva até ele.
-- **Widget removido.** Se outro widget o cita, fica só o nome (`gone`), e a menção mostra
-  "widget removido". Numa cadeia W1 → W2 → W3, ao excluir W2 o app pergunta se W1 herda
-  (passa a apontar para W3); excluindo vários de uma vez (uma mesa, por exemplo), pergunta
-  uma vez só. O removido sai de vez quando ninguém mais o cita, direto ou por herança.
-- **Permanente de mesa excluída.** A origem passa para a mesa que mais o cita (empate ou
-  nenhuma citação: a principal).
-- **Campo de menções.** Cada widget guarda as chaves que cita (`mentions`), recalculadas a
-  cada gravação. O servidor limpa a lista e deixa de fora as extensões ainda não aprovadas:
-  o widget delas não cita ninguém e ninguém as cita.
-- **Copiar como** WhatsApp, Markdown ou formatado leva a menção em texto, com os nomes atuais.
-
-## Etapa 4, fase 4: organização (parte 1, mesas e permanentes)
-
-- **Várias mesas, uma aberta por vez.** O seletor ao lado do nome do app (ou Ctrl+Alt+M)
-  troca, cria, renomeia, duplica e exclui mesas. Ctrl+Alt+PageUp e Ctrl+Alt+PageDown passam
-  para a mesa anterior e a próxima. Cada dispositivo lembra a última mesa aberta.
-- **Mesa principal.** Tem a chave fixa `principal` e não pode ser excluída (o servidor
-  confere). Widgets anteriores à fase 4 ficam nela, e um widget de mesa que não existe mais
-  aparece nela.
-- **Excluir uma mesa** leva os widgets dela, abertos e salvos. Os permanentes criados nela
-  continuam: a origem passa para a mesa principal (quando as menções chegarem, para a mesa
-  que mais os menciona). Se o permanente já tinha um ajuste na mesa nova, esse ajuste vira a
-  posição de origem.
-- **Duplicar uma mesa** copia os widgets dela. Os permanentes não são copiados, mas a cópia
-  herda o ajuste e a ocultação que eles tinham na mesa original.
-- **Widget permanente.** O pino na moldura (aparece ao passar o mouse) faz o widget aparecer
-  em todas as mesas, na posição da mesa de origem. Mover ou redimensionar em outra mesa
-  guarda um ajuste só daquela mesa. Fora da origem, fechar só oculta ali (reabre pelo menu
-  "+") e não há exclusão definitiva; ligar e desligar o pino também só na origem. Desligar
-  descarta os ajustes e as ocultações.
-- **Sincronização.** As mesas usam um módulo genérico de coleção (`coll.svelte.ts`), com
-  pendências sem rede, cópia local e tempo real; Gaveta, tags e mapa global vão usar o mesmo
-  módulo. O tempo real dos widgets acompanha só a mesa aberta e os permanentes; ao trocar
-  de mesa, os widgets dela são conferidos com o servidor.
-- **Backup** na versão 2, com as mesas. Um backup antigo (sem mesas) é importado inteiro na
-  mesa principal.
-- **Servidor.** Coleção `desks` (dona, chave, nome, ordem), no máximo 50 por conta. Em
-  `widgets`: `desk`, `permanent`, `hiddenIn` e `places`.
-
-## Etapa 4, fase 3: imagens
-
-- **Imagens guardadas à parte.** O widget guarda só a chave da imagem. Sem conta, os bytes
-  ficam no IndexedDB do dispositivo; com conta, sobem para a coleção `files` do servidor
-  (arquivo protegido: só a dona baixa, com token de curta duração) e entram na cota de dados
-  da conta. Imagens com o lado maior acima de 3200 px são reduzidas antes de guardar; o
-  limite por arquivo é 15 MB.
-- **Sem rede.** Imagem colada sem conexão fica na fila do dispositivo e sobe sozinha quando a
-  rede volta. Outro dispositivo baixa a versão de tela (até 1600 px de largura) e guarda uma
-  cópia para abrir sem rede; exportar usa sempre o original.
-- **Barra no rodapé.** Mostra o espaço usado (na conta, com o limite) e o progresso do envio;
-  um clique abre o detalhe e a lista do que falta subir, com o motivo de cada recusa e
-  "Tentar de novo".
-- **Imagens no Caderno.** Colar, arrastar ou o botão "Imagem"; um puxador no canto muda a
-  largura. "Copiar como" marca a posição com `[imagem]`.
-- **Widget Imagem.** Imagem por baixo e uma camada de anotações por cima, guardada em JSON
-  no widget (cada traço e caixa de texto pode ser apagado ou desfeito depois):
-  - lápis fino; marca-texto largo, de ponta reta, que não escurece onde se sobrepõe; caneta
-    com ponta redonda, chanfrada, quadrada ou pincel, com espessura pela pressão da caneta
-    digital ou, no mouse, pela velocidade;
-  - caixas de texto com negrito, itálico, sublinhado, tachado, fonte e tamanho;
-  - cinco cores sugeridas, HEX, paleta do sistema e as últimas cores usadas;
-  - borracha (apaga o traço inteiro), desfazer e refazer (Ctrl+Z, Ctrl+Y), zoom (Ctrl+roda,
-    botões, "Ajustar") e mover (ferramenta Mover, botão do meio ou espaço + arrastar);
-  - exportar em PNG (tamanho original) e PDF (a imagem com os traços, e o texto das caixas
-    como texto de verdade, que se seleciona e se busca).
-- **Limpeza.** Imagens que nenhum widget cita há mais de 7 dias são apagadas: no servidor,
-  todo dia às 04:10 (o Administrador também pode rodar `POST /api/mesa/files/cleanup`); no
-  dispositivo, ao abrir a mesa.
-
-## Etapa 4, fase 2: editor rico
-
-- **Editor novo (TipTap).** Caderno, notas adesivas e cards (frente e verso, inclusive na
-  Repetição espaçada) usam o mesmo editor (`src/lib/rich/`), carregado só quando um widget
-  de texto aparece pela primeira vez.
-- **Caderno.** Tab recua o parágrafo e, numa lista, desce um nível (Shift+Tab volta; Esc
-  sai do editor). Listas com "•", "-", "1.", "a)" e checkbox; digitar `- `, `* `, `1. `,
-  `a) ` ou `[ ] ` no início da linha cria a lista. Fonte, tamanho e marca-texto continuam.
-- **Migração.** O HTML do editor antigo (fontes, tamanhos, marca-texto, uma `<div>` por
-  linha) é convertido na primeira abertura e gravado de volta; a versão anterior fica no
-  widget por 30 dias, com "Ver a anterior", "Restaurar" e "Dispensar". Notas e cards eram
-  texto puro: a conversão não perde nada, então não guarda cópia.
-- **WhatsApp e Markdown.** Colar texto com `*negrito*`, `_itálico_`, `~tachado~`, listas e
-  ``` monoespaçado ``` (WhatsApp) ou Markdown (títulos, `**`, `~~`, `==`, `- [ ]`) vira
-  formatação; o dialeto é detectado sozinho e Ctrl+Shift+V cola sem converter. O botão de
-  copiar na moldura copia o widget como WhatsApp, Markdown ou com formatação (Caderno,
-  notas, cards, Repetição espaçada, Tarefas, Kanban, Notas Cornell e Mapa mental).
-- **Atalhos personalizáveis.** A tecla `?` (ou o botão `?` da barra) abre a tela de atalhos:
-  cada ação pode receber outra combinação, a tela avisa quando ela já pertence a outra ação
-  (e oferece trocar) ou costuma ser do sistema, e recusa teclas sozinhas que atrapalhariam a
-  escrita. Letras e números valem pela posição da tecla, então Ctrl+Shift+7 funciona igual no
-  ABNT2. Os atalhos ficam no dispositivo e, com conta, em `users.prefs.shortcuts`.
-- **Tipos de widget** ganharam dois ganchos opcionais: `migrate(data)` converte dados de
-  versões anteriores (a mesa grava o resultado) e `toHtml(data)` alimenta o "Copiar como".
-
-## Etapa 4, fase 1: fundações
-
-- **Armazenamento local em IndexedDB.** A mesa sem conta, a cópia para abrir sem rede, as
-  pendências e as extensões locais saem do `localStorage` e vão para o IndexedDB
-  (`src/lib/core/localstore.ts`), sem o limite de cerca de 5 MB. Os dados das versões
-  anteriores são migrados sozinhos na primeira abertura.
-- **Identificador do widget por conta.** Cada widget tem uma chave (`key`) única dentro da
-  conta; a chave completa é conta + chave. O id do registro fica só no servidor, então um
-  backup de outra conta nunca colide. Widgets existentes recebem `key = id` na migração.
-- **Menu "+".** Um só botão (ou Ctrl+Alt+N) abre todos os tipos de widget, em grupos; os
-  salvos de cada tipo aparecem ali, para reabrir ou excluir de vez.
-- **Fechar com detecção de alterações.** Widget intocado fecha sem perguntar; alterado e
-  nunca salvo pergunta se salva; com versão salva, fecha guardando, e a exclusão definitiva
-  só acontece pela lixeira do menu "+".
-- **Selo de contagem na moldura.** Tarefas mostra as abertas; Repetição espaçada, os cards
-  para revisar agora. Qualquer tipo pode informar um selo (`badge` em `registerWidget`).
-- **Aparência.** Cor de fundo da mesa (sugestões, HEX ou paleta) e grade ligada ou não; com
-  conta, fica nas preferências da conta (`users.prefs`).
-- **PgUp e PgDown** com o foco num widget rolam só o widget, inclusive nas extensões.
-
-## Etapa 3: sincronização, administração e distribuição
-
-**Sincronização**
-
-- O que ainda não chegou ao servidor fica guardado no dispositivo e sobe quando a rede
-  volta, mesmo depois de fechar e reabrir a aplicação.
-- A última mesa conhecida fica em cópia local: o app instalado abre a mesa da conta sem rede.
-- Alterações feitas em outro dispositivo da mesma conta aparecem ao vivo. Em caso de
-  conflito no mesmo widget, vale a alteração mais recente.
-
-**Administração** (Conta > Administração, só o Administrador)
-
-- Cadastro aberto, só com convite ou fechado. Convites valem 7 dias e servem uma vez.
-- Exigir e-mail confirmado para gravar. Requer o envio de e-mails configurado no painel do
-  PocketBase (Settings > Mail settings).
-- Cotas por conta: número de widgets (padrão 300) e total de dados (padrão 50 MB).
-- Backup automático diário do banco às 03:00, mantendo os 7 últimos, em
-  `server/pb_data/backups`. Ajuste ou envie para S3 no painel (Settings > Backups).
-
-**Distribuição**
-
-- `.github/workflows/ci.yml`: tipos, build e teste das regras do servidor a cada push.
-- `.github/workflows/release.yml`: ao empurrar uma tag `v*`, gera instaladores para Linux e
-  Windows e cria um rascunho de release.
+`.github/workflows/release.yml`: ao empurrar uma tag `v*`, gera os instaladores para Linux
+(.deb, .rpm, .AppImage) e Windows (.msi, .exe) e cria um rascunho de release.
 
 ```bash
-npm version 0.3.1          # atualiza package.json e cria a tag v0.3.1
+npm version 0.5.0 --sign-git-tag   # atualiza package.json e cria a tag v0.5.0 assinada
 git push --follow-tags
 ```
 
-A versão do app instalável vem de `package.json`. Para commits e tags assinados, use
-`npm version --sign-git-tag` com `commit.gpgsign` ligado.
-
-## Publicar na web
-
-O PocketBase serve a aplicação e a API na mesma origem:
-
-```bash
-npm run build
-./server/pocketbase serve mesa.exemplo.org \
-  --dir server/pb_data --migrationsDir server/pb_migrations \
-  --hooksDir server/pb_hooks --publicDir dist
-```
-
-Com um domínio como argumento, o PocketBase emite o certificado HTTPS sozinho.
-Faça cópia de segurança de `server/pb_data`: é ali que ficam contas e mesas.
-
-## App instalável
-
-```bash
-npm run tauri dev      # desenvolvimento
-npm run tauri build    # instaladores em src-tauri/target/release/bundle/
-```
-
-O app guarda a mesa no dispositivo. Para usar uma conta, informe o endereço do servidor
-em Conta > Servidor. Cada sistema é compilado nele mesmo (Windows no Windows).
+A versão do app instalável vem de `package.json`. Para o commit da versão também sair
+assinado, deixe `commit.gpgsign` ligado no Git.
 
 ## Estrutura
 
@@ -556,29 +142,45 @@ src/
     registry.svelte.ts     tipos de widget registrados
     desk.svelte.ts         estado da mesa aberta, permanentes, ações e gravação agrupada
     desks.svelte.ts        várias mesas: criar, renomear, duplicar, excluir e trocar
-    coll.svelte.ts         coleção pequena da conta sincronizada (mesas; depois Gaveta e mapa)
+    coll.svelte.ts         coleção da conta sincronizada (mesas, ideias, tags, mapa, refs, anotações)
+    account.svelte.ts      listas da conta: ideias, tags, mapa global, referências e anotações
     mentions.svelte.ts     menções: nomes, lista do @, campos simples, quem cita, herança
     mentiontext.ts         menções no texto guardado (cálculo do campo mentions)
-    account.svelte.ts      listas da conta: ideias, tags e mapa global
     notestack.ts           incorporar e desagrupar notas adesivas
     importer.ts            backup (com imagens) e importação com merge
     social.svelte.ts       amigos, compartilhamentos e a mesa compartilhada aberta
-  lib/pdf/
-    widgetpdf.ts           PDF vetorial de um widget (cópia fora da tela, texto, vetores, páginas)
-    fonts.ts               fontes do app embutidas no PDF (WOFF → TTF no navegador)
     backend.ts             LocalBackend (dispositivo) e PocketBackend (servidor)
     session.svelte.ts      servidor, login, papel da conta, opções e convites
     shortcuts.svelte.ts    atalhos de teclado personalizáveis
-    files.svelte.ts        imagens: guardar, fila de envio, baixar, limpeza
+    files.svelte.ts        imagens e PDFs: guardar, fila de envio, baixar, limpeza
     sync.ts                pendências sem rede, cópia local e atualização ao vivo
+    google.svelte.ts       conexão com o Google (token no dispositivo, nunca no servidor)
+    drive.ts               Google Drive: pasta do app, envio, download e seletor
+    gcal.ts                Google Agenda, só leitura
     seed.ts                widgets de exemplo da primeira abertura
-  lib/desk/                barra, superfície, moldura dos widgets e tela de atalhos
+  lib/desk/                barra, superfície, moldura dos widgets, mesas, mapa global, diálogos
   lib/rich/
-    editor.ts              editor TipTap (carregado sob demanda), listas, recuo e atalhos
+    editor.ts              editor TipTap (carregado sob demanda), listas, recuo, cor e atalhos
     RichText.svelte        campo de texto rico usado pelos widgets
     convert.ts             limpeza de HTML, WhatsApp/Markdown nos dois sentidos, editor antigo
   lib/widgets/             um componente por tipo + index.ts com os registros
     image/                 widget Imagem: traços (ink.ts), exportação PNG/PDF (export.ts)
+  lib/pdf/
+    pdfjs.ts               pdf.js sob demanda (abrir, texto das páginas)
+    PdfReader.svelte       leitor: páginas, zoom, ferramentas, lista de anotações, tela cheia
+    PdfPage.svelte         uma página: canvas, camada de texto, anotações e frase lida
+    annot.ts               anotações (traços, destaques) e "Exportar anotado" (pdf-lib)
+    widgetpdf.ts           PDF vetorial de um widget (cópia fora da tela, texto, vetores, páginas)
+    fonts.ts               fontes do app embutidas no PDF (WOFF → TTF no navegador)
+  lib/bib/                 Bibliografia: BibTeX, biblioteca, tabela, editor, importação, PDFs
+  lib/tts/
+    text.ts                texto para ouvir: frases, hifenização, idioma
+    supertonic.ts          voz neural Supertonic 3 (ONNX Runtime)
+    tts.worker.ts          worker da síntese de voz
+    store.ts               arquivos do modelo no IndexedDB do dispositivo
+    voice.svelte.ts        download do modelo, narrador, voz do sistema
+    VoiceBar.svelte        barra "Ouvir" do leitor de PDF
+  lib/calc/                calculadora flutuante e avaliador de expressões
   lib/auth/                login e diálogos (backup, usuários, servidor), revisão da importação
   lib/ext/
     sandbox.ts             documento do iframe isolado, verificação e teste de carga
@@ -587,21 +189,30 @@ src/
     exportbridge.ts        pedido de exportação (PDF) à extensão e limpeza do SVG recebido
     ExtWidget.svelte       widget que hospeda uma extensão
     ExtManager.svelte      tela Extensões (minhas, catálogo, avaliação, auditoria)
+  lib/ui/                  ícones, cores e diálogos de confirmação
 server/
-  pb_migrations/           papéis, widgets, extensões, instalações, auditoria e imagens
+  pb_migrations/           coleções e regras de acesso, uma migração por fase
   pb_hooks/
     papeis.pb.js           cadastro: primeira conta Administrador, convites, cadastro fechado
-    admin.pb.js            configuração pública e geração de convites
+    admin.pb.js            configuração pública, credenciais do Google e convites
     extensoes.pb.js        rotas /api/mesa/ext e limites dos widgets de extensão
-    arquivos.pb.js         imagens: tamanho real e cota no envio, uso da conta, limpeza diária
+    arquivos.pb.js         imagens e PDFs: tamanho real e cota no envio, uso da conta, limpeza
     mesas.pb.js            mesas: e-mail confirmado (se exigido) e limite por conta
-    conta.pb.js            ideias, tags e mapa global: limites, tag fixa, chaves válidas
+    conta.pb.js            coleções da conta: limites, tag fixa, chaves válidas
     amigos.pb.js           amigos, compartilhamentos, leitura da mesa compartilhada, avisos
-    compartilhar.js        conferências do compartilhamento (amizade, validade, o que aparece)
+    compartilhar.js        o que vai na mesa compartilhada (amizade, validade, o que aparece)
     mesa.js                funções compartilhadas pelos hooks
 kit-extensao/              projeto modelo para escrever uma extensão em Svelte
 src-tauri/                 casca do app instalável
-scripts/                   baixar o PocketBase; testar as regras do servidor
+  src/google.rs            login do Google no navegador do sistema e cofre de senhas
+scripts/
+  get-pocketbase.js        baixa o PocketBase (npm run server:get)
+  server.js                sobe o PocketBase (npm run server)
+  test-server.sh           regras de acesso do servidor (npm run test:server)
+  test-bibtex.mts          leitor de BibTeX (npm run test:bib)
+  test-tts.mts             texto da leitura em voz alta (npm run test:tts)
+  test-calc.mts            calculadora (npm run test:calc)
+  baixar-voz.sh            baixa o modelo de voz (testes ou espelho)
 ```
 
 ## Criar um tipo de widget
@@ -703,6 +314,466 @@ conta só lê e altera os próprios widgets.
   conectado ao Google: confira no primeiro `npm run tauri dev`.
 - No Linux, o cofre de senhas usa o Secret Service (GNOME Keyring ou KWallet); sem um
   deles ativo, conectar o Google no app instalado falha com uma mensagem.
+
+## Histórico por etapa
+
+Da mais recente para a mais antiga.
+
+### Etapa 5: ajustes antes da versão
+
+- **Calendário geral**: no widget Calendário, "Esta mesa" / "Geral" alterna entre os itens
+  deste calendário e os de todos os calendários de todas as mesas (cada item mostra a mesa de
+  origem). Itens novos entram no calendário desta mesa; remover no geral tira do calendário
+  de origem.
+- **Só hoje**: recolhe o calendário para o dia de hoje (itens de hoje, "Depois:" com os
+  próximos e "Anteriores" com o histórico), encolhendo o widget; "Expandir" volta ao mês e ao
+  tamanho de antes. Nada é apagado ao recolher.
+- **Calculadora**: botão "Calculadora" no topo. Fica por cima de qualquer mesa, sem pertencer
+  a nenhuma (não sincroniza nem entra nos backups). Aceita teclado e o teclado na tela,
+  + − × ÷, potência, raiz, parênteses, porcentagem como nas calculadoras de mão
+  (200 + 10% = 220) e vírgula decimal; mostra o resultado enquanto se digita, copia o
+  resultado e guarda o histórico e a posição neste dispositivo. Testes: `npm run test:calc`.
+- **Caderno**: cor do texto (seis cores básicas, legíveis no tema claro e no escuro) e
+  "Sem quebra" na barra, para desligar a quebra de linha automática da folha (linhas longas
+  rolam para o lado). A opção fica guardada em cada folha.
+
+### Etapa 5, fase 7: leitura em voz alta
+
+- **Ouvir**, na barra do leitor de PDF, abre a leitura em voz alta: Ler/Pausar/Continuar,
+  frase anterior e seguinte, Parar. A frase lida fica destacada no PDF e o leitor acompanha
+  a leitura (dá para desligar em "Voz…"). Começa no trecho selecionado ou no início da
+  página atual.
+- **Voz neural (Supertonic 3)**: roda no próprio dispositivo, num Web Worker com o ONNX
+  Runtime (WebGPU quando há, senão WebAssembly), em português e inglês, com 10 vozes.
+  O texto do PDF não sai do dispositivo. Na primeira vez, o app baixa o modelo (~400 MB),
+  que fica guardado no IndexedDB deste dispositivo ("Voz…" → "Remover do dispositivo").
+- **Voz do sistema** (Web Speech): sem download, com as vozes que o sistema oferecer;
+  escolhe uma voz para português e outra para inglês.
+- **Idioma automático por frase**: um resumo em inglês num artigo em português é lido com
+  pronúncia inglesa. Também dá para fixar o idioma.
+- **Texto limpo para ouvir**: desfaz a hifenização de fim de linha, não lê o número da
+  página e não corta frases em abreviações ("Dr.", "et al.", "Fig.", "e.g.").
+- **De onde vem o modelo**: do arquivo do Supertonic 3 no Hugging Face, numa revisão fixada.
+  A Supertone encerrou as atividades em 2026 e o repositório foi arquivado; por isso o
+  Administrador pode apontar um **espelho próprio** em Administração → "Leitura em voz alta".
+  Para montar o espelho: `scripts/baixar-voz.sh pasta-do-espelho` e publicar a pasta (com
+  CORS liberado) num servidor web.
+- Licença do modelo: Open RAIL-M (uso pessoal permitido; não pode ser usado para imitar a voz
+  de alguém sem consentimento). O código adaptado do exemplo oficial é MIT.
+- Preferências da voz (motor, voz, velocidade, qualidade, idioma) ficam neste dispositivo.
+- Testes: `npm run test:tts` (texto: frases, hifenização, idioma).
+
+### Etapa 5, fase 6: Google Agenda (só leitura)
+
+- **No widget Calendário**, o botão do globo abre o painel da Google Agenda: "Mostrar eventos
+  da Google Agenda" liga a camada, e a lista de agendas escolhe quais aparecem (de início,
+  as que estão visíveis no próprio Google Agenda).
+- Os eventos aparecem com a cor da agenda: marcadores nos dias, a lista do dia (horário,
+  local e "↗" para abrir no Google Agenda) e os "Próximos". Eventos de dia inteiro e de
+  vários dias ocupam cada dia do período; repetições vêm expandidas; cancelados não aparecem.
+- **Ocultar no app (⊘)**: esconde o evento só na Mesa, sem mexer no Google. Num evento que
+  se repete, o app pergunta se oculta só este ou a série. "Ocultos no app" lista tudo, com
+  "Mostrar" e a opção de ver os ocultos riscados no calendário.
+- **Só leitura e direto do Google**: a Mesa não cria nem altera eventos. Os eventos vêm do
+  Google para o app e ficam só na memória (cache de 5 minutos); o widget guarda apenas a
+  escolha de agendas e os ocultos (id e nome, para a lista). Na mesa compartilhada, o
+  Calendário vai sem a camada do Google (`compartilhar.js` tira essa configuração).
+- No app instalado, os eventos carregam sozinhos. Na web, depois de recarregar a página, o
+  calendário mostra "Carregar a Google Agenda" (renovar o acesso abre a janela do Google e
+  precisa de um clique). A permissão `calendar.readonly` já era pedida desde a fase 3; se ela
+  foi desmarcada na tela do Google, o app pede para conectar de novo.
+
+### Etapa 5, fase 5: leitor de PDF
+
+- **O widget PDF virou leitor**: páginas com texto selecionável, navegação (setas, número
+  da página, PgUp/PgDn), zoom (+/−, "Ajustar" à largura) e **Tela cheia** (Esc sai). Ao
+  anexar um PDF, o widget cresce para dar espaço à leitura.
+- **Ferramentas**: Selecionar (com "Destacar seleção"), Destacar (selecione o texto), Lápis,
+  Caneta, Nota (clique na página; o texto abre num balão) e Borracha (clique na anotação),
+  em seis cores. "Desfazer" (Ctrl+Z) tira a última anotação feita no leitor.
+- **Anotações à parte do PDF** (coleção `annots`): o arquivo não muda e elas sincronizam
+  entre os dispositivos como o resto da conta. Para um PDF da bibliografia, elas são da
+  referência: voltam se o PDF for vinculado de novo. "Anotações (n)" lista tudo por página.
+- **Exportar anotado** baixa uma cópia do PDF com os destaques, traços e notas desenhados
+  (pdf-lib). O original fica intacto.
+- **Bibliografia → Ler**: clicar no PDF da tabela (ou "Ler", no editor) abre a referência no
+  leitor da mesa; se já houver um leitor dela aberto, ele vem para a frente. "Abrir em outra
+  aba" continua disponível.
+- **Progresso de leitura na referência** (`refs.progress`): o leitor grava a página ao
+  navegar, e o total vem do PDF. Só navegar grava: um leitor apenas aberto em outro
+  dispositivo não desfaz o progresso. A tabela ganhou a coluna **Leitura** (%).
+- **Widget Leitura**: "Vincular a uma referência…" passa a mostrar e editar o progresso dela
+  (com "Ler o PDF"); sem vínculo, funciona como antes.
+- **DOI pelo texto das páginas**: ao anexar um PDF sem DOI, o app também lê o texto das duas
+  primeiras páginas (o DOI costuma estar no cabeçalho ou no rodapé).
+- O pdf.js (versão "legacy", com complementos para o WebKitGTK do app no Linux) e o pdf-lib
+  só carregam ao abrir ou exportar um PDF. Fontes padrão, CMaps e decodificadores WASM do
+  pdf.js vêm junto com o app (`/pdfjs/`, ver `vite.config.ts`), então o leitor funciona sem
+  internet. O CSP do Tauri ganhou `'wasm-unsafe-eval'` para esses decodificadores.
+- Depois de atualizar o código: `npm install` (dependências novas: `pdfjs-dist`, `pdf-lib`).
+
+### Etapa 5, fase 4: bibliografia
+
+- **Widget Bibliografia** (menu + Widget → Escrita), inspirado no JabRef. A biblioteca é da
+  conta (coleção `refs`): todo widget Bibliografia, em qualquer mesa, mostra as mesmas
+  referências; o widget guarda só a vista (colunas, ordem, grupo, seleção).
+- **Tabela**: colunas escolhidas em "Colunas" (Arquivo, Chave, Autor(es), Título, Ano,
+  Periódico/evento, Tipo, DOI, Grupos, Adicionada), ordenação por clique no cabeçalho, busca,
+  setas para navegar e Enter (ou duplo clique) para editar.
+- **Coluna de arquivo**: `PDF` (verde: com cópia neste dispositivo; tracejado: baixa ao abrir),
+  `Drive`, `+` (sem arquivo: clique ou solte um PDF na linha) e `!` (vínculo perdido).
+  Clicar abre o PDF.
+- **Grupos** à esquerda (tags com scope `bib`), mais as vistas Todas, Sem arquivo,
+  Incompletas (faltam campos obrigatórios do tipo, marcadas na tabela) e Sem grupo.
+  Duplo clique renomeia um grupo.
+- **Editor** em abas: Principal (tipo, chave, campos do tipo, outros campos, grupos,
+  "Completar pelo DOI"), Arquivos e links, Comentários e BibTeX (editar o código e aplicar).
+- **Entrada**: "Importar BibTeX" (colar uma citação ou escolher um `.bib`) mostra o que foi
+  lido, marca o que já existe ou se repete no mesmo texto (mesmo DOI, chave, ou título e
+  ano) e as entradas com erro; depois pede o PDF de cada referência importada, uma a uma.
+  "Por DOI" cria a referência com os dados da Crossref.
+- **Nome do PDF**: com DOI, o próprio DOI com os caracteres proibidos trocados por `_`
+  (`10.1038/s41586-020-2649-2` → `10.1038_s41586-020-2649-2.pdf`). Sem DOI, o app procura
+  um nos metadados e no texto não comprimido do PDF; se achar, ele entra na referência. Se
+  não achar, sugere `Sobrenome_Ano_PalavraDoTitulo.pdf`, que você confirma ou edita.
+- Os PDFs vão para o Google Drive ou para o servidor, como no widget PDF (fase 3).
+- **Vínculo perdido**: se o PDF sumiu do Drive, o app pergunta se você quer vincular de novo
+  ou manter a referência sem arquivo; ela continua, com as citações.
+- **Mesa compartilhada**: quem vê a mesa vê as fichas, só para leitura, com o aviso de que
+  os PDFs ficam na conta ou no Drive de quem compartilhou (o app não compartilha arquivos).
+- "Exportar .bib" exporta a vista atual. O backup leva as referências (sem os PDFs).
+- A limpeza diária de arquivos do servidor passa a respeitar os PDFs ligados a referências.
+- `npm run test:bib` testa o leitor e a escrita de BibTeX (também no CI).
+- Correções: o botão "Abrir" do widget PDF baixava o arquivo além de abrir a aba; e a mesa
+  compartilhada quebrava ao abrir se tivesse um widget de Tarefas.
+
+### Etapa 5, fase 3: conexão com o Google (Drive)
+
+- **Menu da conta → Google Drive e Agenda**: cada pessoa conecta a própria conta Google.
+  Permissões pedidas: `drive.file` (o app só enxerga os arquivos que ele criou ou que a
+  pessoa escolheu no seletor do Drive) e Agenda só leitura (usada na fase 6).
+- **A autorização nunca passa pelo servidor da Mesa**, e o Administrador não tem acesso a ela:
+  - **app instalado**: o login abre o navegador do sistema e volta para um endereço local
+    temporário (`127.0.0.1`), com PKCE. A autorização permanente fica no cofre de senhas do
+    sistema (Secret Service no Linux, Credential Manager no Windows, Keychain no macOS); o
+    JavaScript só recebe tokens de cerca de 1 hora (`src-tauri/src/google.rs`);
+  - **web**: o Google entrega um token de cerca de 1 hora que fica só na memória da aba.
+    Renovar usa a sessão Google do navegador e pede um clique.
+- **PDFs no Drive**: com a conta conectada, os PDFs novos vão para a pasta
+  `Mesa de Estudos/Bibliografia` do Drive (ou para o servidor, conforme a escolha no mesmo
+  diálogo). O envio e o download vão direto do app ao Google; o servidor guarda só a ficha
+  (`files.storage = drive`), fora da cota. Uma cópia fica no dispositivo.
+- **Vincular do Drive** (widget PDF): escolhe um PDF que já está no Drive. Na web, abre o
+  seletor do Google; no app instalado, o seletor abre no navegador do sistema, com uma
+  autorização à parte só para ler o arquivo escolhido.
+- **Vínculo perdido**: se o PDF sumiu do Drive, o app pergunta se você quer vincular de novo
+  ou manter o widget sem arquivo (o nome e as citações ficam).
+- **Abrir no Drive**: link direto para o arquivo, útil na web sem a autorização ativa.
+- Enquanto o projeto Google estiver em modo de teste, a autorização do app instalado vence
+  em cerca de 7 dias; a Mesa mostra um aviso com "Conectar de novo".
+
+Como configurar: veja "Configurar o Google" acima.
+
+### Etapa 5, fase 2: arquivos em geral (PDF)
+
+- A coleção `files`, que guardava só imagens, passa a guardar também **PDFs** e a dizer onde
+  cada arquivo está (`storage`): `server` (os bytes estão no PocketBase) ou `drive` (só a
+  ficha; os bytes ficam no Google Drive da dona, a partir da fase 3). Campos novos: `kind`
+  (image ou doc), `name` (nome mostrado e usado no download), `driveId`, `driveLink`, `md5`.
+- O servidor confere o tipo pelo conteúdo do arquivo. Limites: imagem até 15 MB; PDF até o
+  valor de **PDF no servidor, por arquivo (MB)** nas opções do Administrador (padrão 30 MB).
+  Os bytes contam na cota da conta; fichas do Drive não contam.
+- A fila de envio sem rede, a cota, a limpeza diária e a cópia no dispositivo valem para
+  qualquer tipo. Um PDF baixado uma vez abre sem rede.
+- **Widget PDF** (menu + Widget → Escrita): escolher ou soltar um PDF, ver onde ele está
+  (só neste dispositivo, na fila, na conta, com cópia aqui), abrir e baixar com o nome
+  guardado. Na fase 5 ele ganha o leitor com anotações.
+- O backup continua levando só as imagens: PDFs ficam na conta (ou, depois, no Drive).
+
+### Etapa 5, fase 1: barra de ferramentas ocultável
+
+- **Esconder a barra de ferramentas** de um widget pelo botão de barra no cabeçalho, nos tipos
+  que têm barra: Nota adesiva, Notas incorporadas, Cards, Caderno, Repetição espaçada e
+  Imagem. O cabeçalho (barra de título) fica sempre visível.
+- Com a barra visível, o botão aparece ao passar o mouse, como o de fixar; com a barra
+  escondida, ele fica à vista e destacado.
+- **Ctrl+Alt+B** (personalizável na tela de atalhos) mostra por um momento a barra escondida do
+  widget em foco; ela volta a esconder quando o foco sai do widget. Os atalhos de formatação
+  funcionam com a barra escondida.
+- A escolha é de cada widget e sincroniza com a conta (campo `widgets.toolsHidden`). Em
+  **Aparência**, "Widgets novos com a barra de ferramentas visível" define como os novos nascem.
+- Widgets anteriores a esta fase continuam com a barra visível.
+
+### Etapa 4, fase 5: importação com merge e backup com imagens (parte 3)
+
+- **Backup (versão 4)** leva as mesas, todos os widgets, a Gaveta, o mapa global e, se
+  marcado, as imagens citadas pelos widgets (do dispositivo ou baixadas da conta).
+- **Importar não substitui mais nada.** Entra o que não existe (mesas e widgets apagados
+  voltam); o que já está igual é ignorado; e os conflitos abrem uma revisão lado a lado, com
+  as diferenças marcadas por palavra (jsdiff):
+  - a mesma chave com conteúdo diferente (outra versão do mesmo widget);
+  - outro widget do mesmo tipo e título (o mesmo widget vindo de outra conta).
+  Em cada um: manter o atual, usar o importado ou manter os dois (o importado entra como
+  "(importado)"); há botões para escolher o mesmo em todos. Cancelar não muda nada.
+- **Listas da conta:** ideias, itens e ligações do mapa entram se faltam; com a mesma chave
+  vale a versão mais recente. Tags com o mesmo nome viram a mesma tag.
+- **Imagens importadas** mantêm a chave (os widgets continuam citando a mesma imagem). Com
+  conta, entram na fila de envio; se o servidor já tem a imagem, o envio só confirma.
+- Backups das versões 1 a 3 continuam sendo aceitos (os sem mesas entram na principal).
+
+### Etapa 4, fase 5: PDF vetorial por widget (parte 2)
+
+- **Exportar em PDF** no menu de copiar da moldura (agora em todos os widgets). O PDF tem o
+  título do widget, a mesa e a data, e o conteúdo inteiro: o que estava com rolagem é aberto,
+  e conteúdo longo continua em outras páginas A4, sem cortar linha de texto.
+- **Vetorial e legível.** O texto é texto de verdade (selecionável e pesquisável) com as
+  fontes do app embutidas; fundos, bordas, marcadores de lista e os traços do Mapa mental e do
+  Foco são vetores. Imagens coladas e desenhos à mão entram como imagem. O widget é copiado
+  para fora da tela no tema claro, sobre fundo branco; botões, barras e campos vazios saem;
+  campos preenchidos viram texto; texto, traços e bordas claros demais escurecem, e
+  preenchimentos claros mantêm a cor.
+- **Fontes.** O jsPDF precisa de TTF: os WOFF do Fontsource (os mesmos da tela) são
+  convertidos no navegador na hora de exportar (`src/lib/pdf/fonts.ts`). O módulo do PDF e as
+  fontes só carregam na primeira exportação. O PDF do widget Imagem passou a usar as mesmas
+  fontes embutidas.
+- **Extensões.** A mesa pede o conteúdo à extensão pela ponte de mensagens; a extensão
+  responde com `export(dados)` → `{ svg }` (vetorial) ou `{ png }`. Sem resposta, o PDF leva
+  um aviso no lugar. O kit (`kit-extensao/src/main.js`) traz um exemplo.
+
+### Etapa 4, fase 5: amigos e mesas compartilhadas (parte 1)
+
+- **Amigos.** Conta → Amigos: pedido pelo e-mail de quem já tem conta no servidor; a outra
+  pessoa aceita ou recusa; qualquer um dos dois desfaz. Se os dois pedem, a amizade vale.
+- **Compartilhar uma mesa** (botão de compartilhar no seletor de mesas): escolhe-se o amigo e
+  a validade (1, 7 ou 30 dias, uma data ou permanente). A dona vê com quem está
+  compartilhada, revoga quando quiser e vê o histórico. Desfazer a amizade revoga tudo
+  entre os dois; excluir a mesa também.
+- **Quem recebe** vê a mesa em "Compartilhadas comigo", no seletor, com uma faixa de
+  somente leitura: sem mover, editar, fechar ou exportar. Atualiza ao vivo. Pode sair do
+  compartilhamento. Menções a widgets de outras mesas aparecem como "não compartilhado";
+  widget de extensão que o amigo não tem aparece como aviso; extensões em avaliação, widgets
+  salvos e permanentes de outras mesas ficam de fora.
+- **Servidor.** Coleções `friendships`, `desk_shares` e `share_audit` (só o servidor
+  escreve). As regras de leitura de `widgets`, `desks` e `files` não mudaram: o amigo lê a
+  mesa pelas rotas `/api/mesa/shared/{id}` e `/api/mesa/shared/{id}/file/{chave}`, que
+  conferem amizade aceita, validade e o que pode aparecer, e respondem 404 em qualquer
+  outro caso. O "ao vivo" é um aviso pelo tempo real (tópico `mesa_share`) mandado só para
+  as conexões do amigo; o app então busca a mesa de novo. Vencidos saem a cada 10 minutos
+  (e a leitura já os recusa na hora).
+
+### Etapa 4, fase 4: organização (parte 3, notas, Gaveta e mapa global)
+
+- **Incorporar notas.** No menu "+", "Incorporar notas (n)" junta as notas adesivas abertas
+  da mesa num só widget, com ‹ ›, "2 de 5" e a cor de cada nota. Nunca entram notas de
+  outras mesas nem permanentes (eles aparecem em várias mesas; tirá-los daqui os tiraria de
+  todas). "Desagrupar" devolve cada nota à mesa com a mesma chave: quem citava uma nota
+  passa a apontar para o bloco enquanto ela está nele, e volta para a nota depois.
+- **Gaveta de ideias.** As ideias são da conta e aparecem em qualquer Gaveta, de qualquer
+  mesa. Cada ideia tem tags e uma tag fixa com a mesa onde nasceu; cada Gaveta filtra por
+  tags e pela mesa. Ideia nova entra com as tags do filtro ativo. O texto aceita menções
+  (`@`), mas uma ideia não é widget: ela não aparece em "quem me cita".
+- **Mapa mental global** (botão "Mapa global" ou Ctrl+Alt+G). Tela própria, fora das mesas.
+  Cada item aponta para um widget de qualquer mesa; dois cliques abrem a mesa e destacam o
+  widget. Ligações feitas à mão ("Ligar") são contínuas e se apagam (Delete); as que vêm
+  das menções entre widgets são tracejadas e cinzas e só somem quando a menção some. Tags
+  do mapa têm cor e grupo (`tag / grupo` ao acrescentar) e destacam os itens que as têm.
+  Widget excluído aparece como "widget removido".
+- **Servidor.** Coleções `ideas`, `tags`, `map_items` e `map_links`, isoladas por conta,
+  com limite por conta; tag fixa não se apaga. Todas usam o módulo de coleção sincronizada.
+- **Backup** na versão 3, com ideias, tags e o mapa global.
+
+### Etapa 4, fase 4: organização (parte 2, menções entre widgets)
+
+- **Citar outro widget.** Em qualquer campo de texto, `@` abre uma lista filtrável dos
+  widgets de todas as mesas (os da mesa aberta primeiro); setas e Enter escolhem. A menção
+  aparece como `@widget:[Mesa]:[Tipo]:[Nome]` e, com `:número` no fim da busca, aponta uma
+  linha: `@widget:[Mesa]:[Tipo]:[Nome]:[3]`.
+- **Por baixo, a chave.** No texto rico a menção é um elemento próprio
+  (`<span data-mention="chave" data-line="3">`); nos campos simples fica `@[w:chave:3]`.
+  O nome mostrado é sempre o atual: renomear ou mover não quebra a menção.
+- **Abrir o citado.** Ctrl+clique na menção abre a mesa do widget, o traz para a frente e o
+  destaca (a linha também, se houver). Onde o texto só é mostrado, como nos cartões do
+  Kanban e nos eventos do Calendário, basta o clique.
+- **Quem me cita.** Selo `↩ n` na moldura; o clique lista quem cita e leva até ele.
+- **Widget removido.** Se outro widget o cita, fica só o nome (`gone`), e a menção mostra
+  "widget removido". Numa cadeia W1 → W2 → W3, ao excluir W2 o app pergunta se W1 herda
+  (passa a apontar para W3); excluindo vários de uma vez (uma mesa, por exemplo), pergunta
+  uma vez só. O removido sai de vez quando ninguém mais o cita, direto ou por herança.
+- **Permanente de mesa excluída.** A origem passa para a mesa que mais o cita (empate ou
+  nenhuma citação: a principal).
+- **Campo de menções.** Cada widget guarda as chaves que cita (`mentions`), recalculadas a
+  cada gravação. O servidor limpa a lista e deixa de fora as extensões ainda não aprovadas:
+  o widget delas não cita ninguém e ninguém as cita.
+- **Copiar como** WhatsApp, Markdown ou formatado leva a menção em texto, com os nomes atuais.
+
+### Etapa 4, fase 4: organização (parte 1, mesas e permanentes)
+
+- **Várias mesas, uma aberta por vez.** O seletor ao lado do nome do app (ou Ctrl+Alt+M)
+  troca, cria, renomeia, duplica e exclui mesas. Ctrl+Alt+PageUp e Ctrl+Alt+PageDown passam
+  para a mesa anterior e a próxima. Cada dispositivo lembra a última mesa aberta.
+- **Mesa principal.** Tem a chave fixa `principal` e não pode ser excluída (o servidor
+  confere). Widgets anteriores à fase 4 ficam nela, e um widget de mesa que não existe mais
+  aparece nela.
+- **Excluir uma mesa** leva os widgets dela, abertos e salvos. Os permanentes criados nela
+  continuam: a origem passa para a mesa principal (quando as menções chegarem, para a mesa
+  que mais os menciona). Se o permanente já tinha um ajuste na mesa nova, esse ajuste vira a
+  posição de origem.
+- **Duplicar uma mesa** copia os widgets dela. Os permanentes não são copiados, mas a cópia
+  herda o ajuste e a ocultação que eles tinham na mesa original.
+- **Widget permanente.** O pino na moldura (aparece ao passar o mouse) faz o widget aparecer
+  em todas as mesas, na posição da mesa de origem. Mover ou redimensionar em outra mesa
+  guarda um ajuste só daquela mesa. Fora da origem, fechar só oculta ali (reabre pelo menu
+  "+") e não há exclusão definitiva; ligar e desligar o pino também só na origem. Desligar
+  descarta os ajustes e as ocultações.
+- **Sincronização.** As mesas usam um módulo genérico de coleção (`coll.svelte.ts`), com
+  pendências sem rede, cópia local e tempo real; Gaveta, tags e mapa global vão usar o mesmo
+  módulo. O tempo real dos widgets acompanha só a mesa aberta e os permanentes; ao trocar
+  de mesa, os widgets dela são conferidos com o servidor.
+- **Backup** na versão 2, com as mesas. Um backup antigo (sem mesas) é importado inteiro na
+  mesa principal.
+- **Servidor.** Coleção `desks` (dona, chave, nome, ordem), no máximo 50 por conta. Em
+  `widgets`: `desk`, `permanent`, `hiddenIn` e `places`.
+
+### Etapa 4, fase 3: imagens
+
+- **Imagens guardadas à parte.** O widget guarda só a chave da imagem. Sem conta, os bytes
+  ficam no IndexedDB do dispositivo; com conta, sobem para a coleção `files` do servidor
+  (arquivo protegido: só a dona baixa, com token de curta duração) e entram na cota de dados
+  da conta. Imagens com o lado maior acima de 3200 px são reduzidas antes de guardar; o
+  limite por arquivo é 15 MB.
+- **Sem rede.** Imagem colada sem conexão fica na fila do dispositivo e sobe sozinha quando a
+  rede volta. Outro dispositivo baixa a versão de tela (até 1600 px de largura) e guarda uma
+  cópia para abrir sem rede; exportar usa sempre o original.
+- **Barra no rodapé.** Mostra o espaço usado (na conta, com o limite) e o progresso do envio;
+  um clique abre o detalhe e a lista do que falta subir, com o motivo de cada recusa e
+  "Tentar de novo".
+- **Imagens no Caderno.** Colar, arrastar ou o botão "Imagem"; um puxador no canto muda a
+  largura. "Copiar como" marca a posição com `[imagem]`.
+- **Widget Imagem.** Imagem por baixo e uma camada de anotações por cima, guardada em JSON
+  no widget (cada traço e caixa de texto pode ser apagado ou desfeito depois):
+  - lápis fino; marca-texto largo, de ponta reta, que não escurece onde se sobrepõe; caneta
+    com ponta redonda, chanfrada, quadrada ou pincel, com espessura pela pressão da caneta
+    digital ou, no mouse, pela velocidade;
+  - caixas de texto com negrito, itálico, sublinhado, tachado, fonte e tamanho;
+  - cinco cores sugeridas, HEX, paleta do sistema e as últimas cores usadas;
+  - borracha (apaga o traço inteiro), desfazer e refazer (Ctrl+Z, Ctrl+Y), zoom (Ctrl+roda,
+    botões, "Ajustar") e mover (ferramenta Mover, botão do meio ou espaço + arrastar);
+  - exportar em PNG (tamanho original) e PDF (a imagem com os traços, e o texto das caixas
+    como texto de verdade, que se seleciona e se busca).
+- **Limpeza.** Imagens que nenhum widget cita há mais de 7 dias são apagadas: no servidor,
+  todo dia às 04:10 (o Administrador também pode rodar `POST /api/mesa/files/cleanup`); no
+  dispositivo, ao abrir a mesa.
+
+### Etapa 4, fase 2: editor rico
+
+- **Editor novo (TipTap).** Caderno, notas adesivas e cards (frente e verso, inclusive na
+  Repetição espaçada) usam o mesmo editor (`src/lib/rich/`), carregado só quando um widget
+  de texto aparece pela primeira vez.
+- **Caderno.** Tab recua o parágrafo e, numa lista, desce um nível (Shift+Tab volta; Esc
+  sai do editor). Listas com "•", "-", "1.", "a)" e checkbox; digitar `- `, `* `, `1. `,
+  `a) ` ou `[ ] ` no início da linha cria a lista. Fonte, tamanho e marca-texto continuam.
+- **Migração.** O HTML do editor antigo (fontes, tamanhos, marca-texto, uma `<div>` por
+  linha) é convertido na primeira abertura e gravado de volta; a versão anterior fica no
+  widget por 30 dias, com "Ver a anterior", "Restaurar" e "Dispensar". Notas e cards eram
+  texto puro: a conversão não perde nada, então não guarda cópia.
+- **WhatsApp e Markdown.** Colar texto com `*negrito*`, `_itálico_`, `~tachado~`, listas e
+  ``` monoespaçado ``` (WhatsApp) ou Markdown (títulos, `**`, `~~`, `==`, `- [ ]`) vira
+  formatação; o dialeto é detectado sozinho e Ctrl+Shift+V cola sem converter. O botão de
+  copiar na moldura copia o widget como WhatsApp, Markdown ou com formatação (Caderno,
+  notas, cards, Repetição espaçada, Tarefas, Kanban, Notas Cornell e Mapa mental).
+- **Atalhos personalizáveis.** A tecla `?` (ou o botão `?` da barra) abre a tela de atalhos:
+  cada ação pode receber outra combinação, a tela avisa quando ela já pertence a outra ação
+  (e oferece trocar) ou costuma ser do sistema, e recusa teclas sozinhas que atrapalhariam a
+  escrita. Letras e números valem pela posição da tecla, então Ctrl+Shift+7 funciona igual no
+  ABNT2. Os atalhos ficam no dispositivo e, com conta, em `users.prefs.shortcuts`.
+- **Tipos de widget** ganharam dois ganchos opcionais: `migrate(data)` converte dados de
+  versões anteriores (a mesa grava o resultado) e `toHtml(data)` alimenta o "Copiar como".
+
+### Etapa 4, fase 1: fundações
+
+- **Armazenamento local em IndexedDB.** A mesa sem conta, a cópia para abrir sem rede, as
+  pendências e as extensões locais saem do `localStorage` e vão para o IndexedDB
+  (`src/lib/core/localstore.ts`), sem o limite de cerca de 5 MB. Os dados das versões
+  anteriores são migrados sozinhos na primeira abertura.
+- **Identificador do widget por conta.** Cada widget tem uma chave (`key`) única dentro da
+  conta; a chave completa é conta + chave. O id do registro fica só no servidor, então um
+  backup de outra conta nunca colide. Widgets existentes recebem `key = id` na migração.
+- **Menu "+".** Um só botão (ou Ctrl+Alt+N) abre todos os tipos de widget, em grupos; os
+  salvos de cada tipo aparecem ali, para reabrir ou excluir de vez.
+- **Fechar com detecção de alterações.** Widget intocado fecha sem perguntar; alterado e
+  nunca salvo pergunta se salva; com versão salva, fecha guardando, e a exclusão definitiva
+  só acontece pela lixeira do menu "+".
+- **Selo de contagem na moldura.** Tarefas mostra as abertas; Repetição espaçada, os cards
+  para revisar agora. Qualquer tipo pode informar um selo (`badge` em `registerWidget`).
+- **Aparência.** Cor de fundo da mesa (sugestões, HEX ou paleta) e grade ligada ou não; com
+  conta, fica nas preferências da conta (`users.prefs`).
+- **PgUp e PgDown** com o foco num widget rolam só o widget, inclusive nas extensões.
+
+### Etapa 3: sincronização, administração e distribuição
+
+**Sincronização**
+
+- O que ainda não chegou ao servidor fica guardado no dispositivo e sobe quando a rede
+  volta, mesmo depois de fechar e reabrir a aplicação.
+- A última mesa conhecida fica em cópia local: o app instalado abre a mesa da conta sem rede.
+- Alterações feitas em outro dispositivo da mesma conta aparecem ao vivo. Em caso de
+  conflito no mesmo widget, vale a alteração mais recente.
+
+**Administração** (Conta > Administração, só o Administrador)
+
+- Cadastro aberto, só com convite ou fechado. Convites valem 7 dias e servem uma vez.
+- Exigir e-mail confirmado para gravar. Requer o envio de e-mails configurado no painel do
+  PocketBase (Settings > Mail settings).
+- Cotas por conta: número de widgets (padrão 300) e total de dados (padrão 50 MB).
+- Backup automático diário do banco às 03:00, mantendo os 7 últimos, em
+  `server/pb_data/backups`. Ajuste ou envie para S3 no painel (Settings > Backups).
+
+**Distribuição**
+
+- `.github/workflows/ci.yml`: tipos, build e teste das regras do servidor a cada push.
+- `.github/workflows/release.yml`: ao empurrar uma tag `v*`, gera instaladores para Linux e
+  Windows e cria um rascunho de release.
+
+```bash
+npm version 0.3.1          # atualiza package.json e cria a tag v0.3.1
+git push --follow-tags
+```
+
+A versão do app instalável vem de `package.json`. Para commits e tags assinados, use
+`npm version --sign-git-tag` com `commit.gpgsign` ligado.
+
+### Etapa 2: extensões
+
+Um widget novo pode ser instalado como extensão: um arquivo `.js` (em geral um componente
+Svelte compilado com o kit em `kit-extensao/`) enviado pelo botão **Extensões**.
+
+- **Isolamento, sempre:** a extensão roda num iframe com `sandbox`, sem rede e sem acesso à
+  página, aos outros widgets ou ao armazenamento do navegador.
+- **No envio:** verificação estática do código e teste de carga; o que trava é recusado.
+- **Em uso:** sinal de vida a cada segundo; 5 segundos sem resposta fecham o widget à força
+  (o conteúdo fica salvo) e, na reincidência, a extensão vai para quarentena.
+- **Uso limitado até a aprovação:** 2 widgets abertos e 16 KB de dados por widget. O servidor
+  confere esses limites a cada gravação.
+- **Avaliação:** todo envio entra na fila do Avaliador, que lê o código e aprova ou recusa.
+- **Compartilhamento:** só com permissão do dono e arquivo de licença, no envio ou depois.
+- **Retirada:** o dono retira do catálogo quando quiser; quem instalou antes continua com a
+  própria cópia.
+- **Auditoria:** quem enviou, quando, compartilhamento, retirada e decisões. Só o servidor
+  escreve nesse histórico.
+
+As extensões valem a partir do próximo carregamento da página. Sem conta, ficam só no
+dispositivo, sempre em uso limitado.
+
+### Etapa 1: a mesa e os widgets básicos
+
+- Mesa com posição livre, empilhamento, organizar, backup em arquivo.
+- Onze widgets: nota adesiva, cards de leitura rápida, mapa mental, caderno pautado,
+  cronômetro/alarme, tarefas, progresso de leitura, repetição espaçada, notas Cornell,
+  calendário de revisões e kanban.
+- Fechar com detecção de alterações; widgets salvos reabrem pelo menu "+".
+- Três modos de uso: sem conta (dados no dispositivo), com conta (dados no servidor) e
+  app instalado apontando ou não para um servidor.
+- Papéis no servidor: Leitor, Usuário, Avaliador e Administrador.
 
 ## Licença
 
