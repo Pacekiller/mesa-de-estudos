@@ -140,6 +140,8 @@ function sharedWidgets(app, share) {
       updated: w.getInt("clientUpdated"),
     });
   }
+  // Calendário: o que liga a Google Agenda (agendas e eventos ocultos) é de quem compartilhou.
+  for (const w of out) if (w.type === "calendar" && w.data && w.data.google) { w.data = Object.assign({}, w.data); delete w.data.google; }
   // Bibliografia: a biblioteca é da conta, não do widget. Vão as fichas (sem os arquivos:
   // os PDFs ficam na conta ou no Google Drive de quem compartilhou).
   if (out.some((w) => w.type === "bib" && !w.gone)) {

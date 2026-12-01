@@ -143,6 +143,9 @@ export function resetGoogle() {
 
 export const googleReady = () => google.status === 'on' || google.status === 'sleep';
 
+/** Há um token válido na memória (na web, usá-lo não abre a janela do Google). */
+export const tokenFresh = () => !!token && token.expiresAt - Date.now() > 60_000;
+
 /* ------------------------------------------------------------- conectar */
 
 export async function connect(): Promise<void> {

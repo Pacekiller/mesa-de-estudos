@@ -60,7 +60,7 @@
       <p>O Administrador deste servidor ainda não configurou o Google{isDesktop() ? ' para o app instalado' : ' para a web'}.</p>
     {/if}
   {:else}
-    <p>Os PDFs ficam no seu Google Drive, na pasta <b>{ROOT_NAME}/{BIB_NAME}</b>. O app só enxerga os arquivos que ele mesmo criou ou que você escolher no seletor do Drive. A Agenda é usada só para leitura.</p>
+    <p>Os PDFs ficam no seu Google Drive, na pasta <b>{ROOT_NAME}/{BIB_NAME}</b>. O app só enxerga os arquivos que ele mesmo criou ou que você escolher no seletor do Drive. A Agenda é só leitura: ligue-a no widget Calendário, no botão do globo.</p>
     <p class="g-status" class:warn={google.status === 'expired' || google.status === 'error'} role="status">{statusText}</p>
     <div class="row">
       {#if connected}

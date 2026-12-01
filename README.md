@@ -73,6 +73,26 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:server    # 238 conferências das regras de acesso, num banco temporário
 ```
 
+## Etapa 5, fase 6: Google Agenda (só leitura)
+
+- **No widget Calendário**, o botão do globo abre o painel da Google Agenda: "Mostrar eventos
+  da Google Agenda" liga a camada, e a lista de agendas escolhe quais aparecem (de início,
+  as que estão visíveis no próprio Google Agenda).
+- Os eventos aparecem com a cor da agenda: marcadores nos dias, a lista do dia (horário,
+  local e "↗" para abrir no Google Agenda) e os "Próximos". Eventos de dia inteiro e de
+  vários dias ocupam cada dia do período; repetições vêm expandidas; cancelados não aparecem.
+- **Ocultar no app (⊘)**: esconde o evento só na Mesa, sem mexer no Google. Num evento que
+  se repete, o app pergunta se oculta só este ou a série. "Ocultos no app" lista tudo, com
+  "Mostrar" e a opção de ver os ocultos riscados no calendário.
+- **Só leitura e direto do Google**: a Mesa não cria nem altera eventos. Os eventos vêm do
+  Google para o app e ficam só na memória (cache de 5 minutos); o widget guarda apenas a
+  escolha de agendas e os ocultos (id e nome, para a lista). Na mesa compartilhada, o
+  Calendário vai sem a camada do Google (`compartilhar.js` tira essa configuração).
+- No app instalado, os eventos carregam sozinhos. Na web, depois de recarregar a página, o
+  calendário mostra "Carregar a Google Agenda" (renovar o acesso abre a janela do Google e
+  precisa de um clique). A permissão `calendar.readonly` já era pedida desde a fase 3; se ela
+  foi desmarcada na tela do Google, o app pede para conectar de novo.
+
 ## Etapa 5, fase 5: leitor de PDF
 
 - **O widget PDF virou leitor**: páginas com texto selecionável, navegação (setas, número
@@ -619,6 +639,8 @@ conta só lê e altera os próprios widgets.
   anotada como se não estivessem giradas; notas exportadas usam a fonte padrão do PDF, então
   caracteres fora do alfabeto latino viram "?".
 - Na mesa compartilhada, os widgets PDF mostram só o nome: o arquivo é de quem compartilhou.
+- Google Agenda: sem rede não há eventos do Google (não ficam guardados no dispositivo);
+  convites e eventos só podem ser respondidos ou editados no próprio Google Agenda.
 - O leitor no app instalado (Tauri) foi testado no navegador; confira no primeiro
   `npm run tauri dev` (pdf.js legacy e WASM no WebKitGTK).
 - A Crossref é consultada direto do navegador; sem rede, "Por DOI" e "Completar pelo DOI"

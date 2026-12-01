@@ -328,6 +328,11 @@ expect "as regras dos widgets não mudam para o amigo" "$(code "$R/$WID" -H "Aut
 expect "amigo baixa a imagem citada" "$(code "$B/mesa/shared/$SID/file/imgshr0001" -H "Authorization: $TC")" 200
 expect "amigo não baixa imagem não citada" "$(code "$B/mesa/shared/$SID/file/imgshr0002" -H "Authorization: $TC")" 404
 expect "terceira pessoa não baixa a imagem" "$(code "$B/mesa/shared/$SID/file/imgshr0001" -H "Authorization: $TA")" 404
+expect "calendário com a Google Agenda ligada" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(SW sh000007 compart1 false calendar '{"events":[{"id":"e1","date":"2026-12-01","text":"prova","kind":"prova"}],"google":{"on":true,"cals":["bia@gmail.com"],"hidden":[{"id":"x","t":"Médico"}],"series":[]}}')")" 200
+WCAL="$(field 'd["id"]')"
+code "$B/mesa/shared/$SID" -H "Authorization: $TC" >/dev/null
+expect "mesa compartilhada não leva a configuração da Agenda" "$(field '(lambda c: "google" not in c and len(c["events"])==1)([w for w in d["widgets"] if w["id"]=="sh000007"][0]["data"])')" True
+code -X PATCH "$R/$WCAL" -H "Authorization: $TB" -d '{"closed":true}' >/dev/null
 code "$C/desk_shares/records" -H "Authorization: $TC" >/dev/null
 expect "amigo vê o compartilhamento na lista" "$(field 'd["totalItems"]')" 1
 code "$SH" -H "Authorization: $TC" >/dev/null

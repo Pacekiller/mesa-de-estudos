@@ -387,6 +387,20 @@ dialog.wide{width:min(720px,calc(100vw - 32px))}
 .cal-day.on .cal-dots i{outline:1px solid var(--accent-ink)}
 .cal-side{display:flex;flex-direction:column;gap:6px;font-size:13px}
 .cal-next{font-size:12px;color:var(--muted)}
+.cal .btn.ic.on{color:var(--accent);border-color:var(--accent)}
+.cal-g{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.cal-g p{margin:0}
+.cal .err{color:var(--warn);font-size:12px;margin:0}
+.cal-cals{flex:none;max-height:180px;overflow:auto}
+.cal-cals label{gap:6px;flex:1;min-width:0;cursor:pointer}
+.cal-ev-t{flex:1;min-width:0;overflow-wrap:anywhere}
+.cal-time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+.cal-gev.hid{opacity:.5} .cal-gev.hid .cal-ev-t{text-decoration:line-through}
+.cal-gev a.hb{text-decoration:none;color:inherit}
+.cal-ask{gap:4px;flex:none} .cal-ask .btn{padding:2px 6px;font-size:12px}
+.cal-hid summary{cursor:pointer;color:var(--muted)}
+.cal-hid li{gap:6px}
+.cal-gbtn{align-self:flex-start}
 /* kanban */
 .kb{display:flex;gap:8px;padding:10px;flex:1;min-height:0;overflow-x:auto}
 .kb-col{flex:1;min-width:150px;display:flex;flex-direction:column;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:0}

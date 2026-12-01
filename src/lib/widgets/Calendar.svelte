@@ -1,21 +1,29 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { uid } from '../core/util';
   import Icon from '../ui/Icon.svelte';
   import { mentionable } from '../core/mentions.svelte';
   import MentionText from '../desk/MentionText.svelte';
+  import { google, googleUi } from '../core/google.svelte';
+  import { canAutoLoad, forgetCalendar, isoDay, listCalendars, listEvents, timeLabel, type GCal, type GEvent } from '../core/gcal';
 
   type Kind = 'prova' | 'revisao' | 'entrega';
   type Ev = { id: string; date: string; text: string; kind: Kind };
-  let { data }: { data: { events: Ev[] } } = $props();
+  /** Eventos do Google ocultos só no app: um evento (`id`) ou uma série inteira. */
+  type Hid = { id: string; t: string; d?: string };
+  type GConf = { on: boolean; cals: string[] | null; hidden: Hid[]; series: Hid[] };
+  let { data, readonly = false }: { data: { events: Ev[]; google?: GConf }; readonly?: boolean } = $props();
 
   const KINDS: [Kind, string][] = [['revisao', 'Revisão'], ['prova', 'Prova'], ['entrega', 'Entrega']];
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const today = iso(new Date());
+  const today = isoDay(new Date());
+  const HID_MAX = 500;
 
   let month = $state(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   let picked = $state(today);
   let text = $state('');
   let kind = $state<Kind>('revisao');
+  let panel = $state(false);
+  let asking = $state(''); // id do evento recorrente com a pergunta "só este / a série"
 
   const title = $derived(month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }));
   const cells = $derived.by(() => {
@@ -25,7 +33,7 @@
     return Array.from({ length: 42 }, (_, i) => {
       const d = new Date(start);
       d.setDate(start.getDate() + i);
-      return { date: iso(d), day: d.getDate(), out: d.getMonth() !== month.getMonth() };
+      return { date: isoDay(d), day: d.getDate(), out: d.getMonth() !== month.getMonth() };
     });
   });
   const byDate = $derived.by(() => {
@@ -33,8 +41,6 @@
     for (const e of data.events) (map[e.date] ??= []).push(e);
     return map;
   });
-  const dayEvents = $derived(byDate[picked] ?? []);
-  const upcoming = $derived(data.events.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4));
   const label = (d: string) => new Date(d + 'T12:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
   const shift = (n: number) => (month = new Date(month.getFullYear(), month.getMonth() + n, 1));
 
@@ -44,6 +50,116 @@
     data.events.push({ id: uid(), date: picked, text: text.trim(), kind });
     text = '';
   }
+
+  /* ------------------------------------------------------ Google Agenda */
+
+  const conf = $derived(data.google);
+  const gOn = $derived(!readonly && !!conf?.on);
+  let cals = $state<GCal[]>([]);
+  let gEvents = $state<GEvent[]>([]);
+  /** idle · loading · click (na web, precisa de um clique para renovar) · error · ok */
+  let gState = $state<'idle' | 'loading' | 'click' | 'error' | 'ok'>('idle');
+  let gErr = $state('');
+  let showHidden = $state(false);
+  let seq = 0;
+
+  const range = $derived.by(() => {
+    const ahead = new Date();
+    ahead.setDate(ahead.getDate() + 30);
+    const a = cells[0].date, b = cells[41].date, t30 = isoDay(ahead);
+    return { from: a < today ? a : today, to: b > t30 ? b : t30 };
+  });
+  const active = $derived(cals.filter((c) => (conf?.cals ? conf.cals.includes(c.id) : c.selected || c.primary)));
+  const connected = $derived(google.status === 'on' || google.status === 'sleep');
+
+  function setConf(patch: Partial<GConf>) {
+    data.google = { on: false, cals: null, hidden: [], series: [], ...(data.google ?? {}), ...patch };
+  }
+
+  async function load(force = false, click = false) {
+    const my = ++seq;
+    if (!gOn || !connected) {
+      gEvents = [];
+      gState = 'idle';
+      return;
+    }
+    if (!click && !canAutoLoad()) {
+      gState = 'click';
+      return;
+    }
+    gState = 'loading';
+    gErr = '';
+    try {
+      const list = await listCalendars(force);
+      if (my !== seq) return;
+      cals = list;
+      const { from, to } = untrack(() => range);
+      const use = untrack(() => active);
+      const all = (await Promise.all(use.map((c) => listEvents(c, from, to, force)))).flat();
+      if (my !== seq) return;
+      gEvents = all.sort((a, b) => a.start - b.start || Number(b.allDay) - Number(a.allDay));
+      gState = 'ok';
+    } catch (e: any) {
+      if (my !== seq) return;
+      gErr = e?.message ?? 'Falha ao ler a Google Agenda.';
+      gState = google.status === 'sleep' ? 'click' : 'error';
+    }
+  }
+
+  // Busca de novo quando muda o mês, a escolha de agendas, a conexão ou o liga/desliga.
+  $effect(() => {
+    void [range.from, range.to, gOn, google.status, google.email, JSON.stringify(conf?.cals ?? null)];
+    untrack(() => load());
+  });
+
+  // Voltou para a janela depois de um tempo: atualiza (o cache dura 5 minutos).
+  $effect(() => {
+    if (!gOn) return;
+    const f = () => {
+      if (document.visibilityState === 'visible' && canAutoLoad()) load();
+    };
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  });
+
+  const hiddenIds = $derived(new Set((conf?.hidden ?? []).map((h) => h.id)));
+  const hiddenSeries = $derived(new Set((conf?.series ?? []).map((h) => h.id)));
+  const isHidden = (e: GEvent) => hiddenIds.has(e.id) || (!!e.series && hiddenSeries.has(e.series));
+  const shown = $derived(gOn ? gEvents.filter((e) => showHidden || !isHidden(e)) : []);
+  const gByDate = $derived.by(() => {
+    const map: Record<string, GEvent[]> = {};
+    for (const e of shown) for (const d of e.days) (map[d] ??= []).push(e);
+    return map;
+  });
+
+  function hide(e: GEvent, series: boolean) {
+    asking = '';
+    if (series && e.series) setConf({ series: [{ id: e.series, t: e.title }, ...(conf?.series ?? []).filter((h) => h.id !== e.series)].slice(0, HID_MAX) });
+    else setConf({ hidden: [{ id: e.id, t: e.title, d: e.days[0] }, ...(conf?.hidden ?? []).filter((h) => h.id !== e.id)].slice(0, HID_MAX) });
+  }
+  function unhide(id: string, series: boolean) {
+    if (series) setConf({ series: (conf?.series ?? []).filter((h) => h.id !== id) });
+    else setConf({ hidden: (conf?.hidden ?? []).filter((h) => h.id !== id) });
+  }
+  function toggleCal(c: GCal) {
+    const cur = conf?.cals ?? active.map((x) => x.id);
+    setConf({ cals: cur.includes(c.id) ? cur.filter((x) => x !== c.id) : [...cur, c.id] });
+  }
+  function refresh() {
+    forgetCalendar();
+    load(true, true);
+  }
+
+  const dayEvents = $derived(byDate[picked] ?? []);
+  const dayG = $derived(gByDate[picked] ?? []);
+  type Up = { key: string; date: string; at: number; local?: Ev; g?: GEvent };
+  const upcoming = $derived.by(() => {
+    const now = Date.now();
+    const list: Up[] = data.events.filter((e) => e.date >= today).map((e) => ({ key: e.id, date: e.date, at: new Date(e.date + 'T00:00').getTime(), local: e }));
+    for (const e of shown) if (e.end > now && !isHidden(e)) list.push({ key: 'g' + e.id, date: e.days[0] < today ? today : e.days[0], at: e.start, g: e });
+    return list.sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at).slice(0, 4);
+  });
+  const nHidden = $derived((conf?.hidden.length ?? 0) + (conf?.series.length ?? 0));
 </script>
 
 <div class="cal">
@@ -51,31 +167,101 @@
     <button class="btn ic" type="button" aria-label="Mês anterior" onclick={() => shift(-1)}>‹</button>
     <b class="cal-title">{title}</b>
     <button class="btn ic" type="button" aria-label="Próximo mês" onclick={() => shift(1)}>›</button>
-  </div>
-  <div class="cal-grid" role="grid" aria-label={title}>
-    {#each ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as d}<span class="cal-dow">{d}</span>{/each}
-    {#each cells as c (c.date)}
-      <button type="button" class="cal-day" class:out={c.out} class:today={c.date === today} class:on={c.date === picked} aria-label={label(c.date)} aria-pressed={c.date === picked} onclick={() => (picked = c.date)}>
-        {c.day}
-        {#if byDate[c.date]}<span class="cal-dots">{#each byDate[c.date]!.slice(0, 3) as e (e.id)}<i class="k-{e.kind}"></i>{/each}</span>{/if}
-      </button>
-    {/each}
-  </div>
-  <div class="cal-side">
-    <b>{label(picked)}</b>
-    <ul class="ck-list" style="flex:none">
-      {#each dayEvents as e (e.id)}
-        <li><i class="cal-tag k-{e.kind}"></i><span style="flex:1;min-width:0;overflow-wrap:anywhere"><MentionText text={e.text} /></span>
-          <button class="hb" type="button" aria-label="Remover" onclick={() => (data.events = data.events.filter((x) => x.id !== e.id))}><Icon name="x" /></button></li>
-      {/each}
-    </ul>
-    <form class="row" onsubmit={add}>
-      <select class="btn" aria-label="Tipo" bind:value={kind}>{#each KINDS as [v, l]}<option value={v}>{l}</option>{/each}</select>
-      <input class="inp" type="text" placeholder="O que há neste dia?" aria-label="Descrição" style="flex:1;min-width:80px" use:mentionable={{ get: () => text, set: (v) => (text = v) }} />
-      <button class="btn" type="submit">Adicionar</button>
-    </form>
-    {#if upcoming.length}
-      <div class="cal-next">Próximos: {#each upcoming as e, i (e.id)}{i ? ' · ' : ''}<span><i class="cal-tag k-{e.kind}"></i> {label(e.date)} <MentionText text={e.text} /></span>{/each}</div>
+    {#if !readonly}
+      <button class="btn ic" type="button" aria-label="Google Agenda" title="Google Agenda" aria-expanded={panel} class:on={panel || gOn} onclick={() => (panel = !panel)}><Icon name="globe" /></button>
     {/if}
   </div>
+
+  {#if panel}
+    <div class="cal-g" role="region" aria-label="Google Agenda">
+      <b>Google Agenda <span class="muted">(só leitura)</span></b>
+      {#if google.status === 'unavailable'}
+        <p class="muted">A Agenda do Google precisa de uma conta num servidor com o Google configurado pelo Administrador.</p>
+      {:else if !connected}
+        <p class="muted">{google.status === 'expired' ? 'A conexão com o Google venceu.' : 'Sua conta Google não está conectada neste dispositivo.'}</p>
+        <button class="btn" type="button" onclick={() => (googleUi.open = true)}>Conectar conta Google…</button>
+      {:else}
+        <label class="row"><input type="checkbox" checked={gOn} onchange={(e) => setConf({ on: e.currentTarget.checked })} /> Mostrar eventos da Google Agenda</label>
+        {#if gOn}
+          <p class="muted">Conta: {google.email || 'Google'}. Os eventos vêm direto do Google e não são gravados na Mesa; ocultar só esconde aqui (a Mesa guarda o nome do evento oculto, para a lista abaixo).</p>
+          {#if gState === 'click'}
+            <button class="btn" type="button" onclick={() => load(true, true)}>Carregar a Agenda</button>
+          {:else if cals.length}
+            <ul class="ck-list cal-cals" aria-label="Agendas">
+              {#each cals as c (c.id)}
+                <li><label class="row"><input type="checkbox" checked={active.includes(c)} onchange={() => toggleCal(c)} /><i class="cal-tag" style="background:{c.color}"></i><span class="cal-ev-t">{c.name}</span></label></li>
+              {/each}
+            </ul>
+          {/if}
+          {#if gErr}<p class="err" role="alert">{gErr}</p>{/if}
+          <div class="row"><button class="btn" type="button" onclick={refresh} disabled={gState === 'loading'}>{gState === 'loading' ? 'Atualizando…' : 'Atualizar'}</button></div>
+          {#if nHidden}
+            <details class="cal-hid">
+              <summary>Ocultos no app ({nHidden})</summary>
+              <label class="row"><input type="checkbox" bind:checked={showHidden} /> Mostrar ocultos no calendário</label>
+              <ul class="ck-list">
+                {#each conf?.series ?? [] as h (h.id)}
+                  <li><span class="cal-ev-t">{h.t}<span class="muted">{' (série)'}</span></span><button class="btn" type="button" onclick={() => unhide(h.id, true)}>Mostrar</button></li>
+                {/each}
+                {#each conf?.hidden ?? [] as h (h.id)}
+                  <li><span class="cal-ev-t">{h.t}{#if h.d}<span class="muted">{' · ' + label(h.d)}</span>{/if}</span><button class="btn" type="button" onclick={() => unhide(h.id, false)}>Mostrar</button></li>
+                {/each}
+              </ul>
+            </details>
+          {/if}
+        {/if}
+      {/if}
+      <div class="row"><button class="btn" type="button" onclick={() => (panel = false)}>Voltar ao calendário</button></div>
+    </div>
+  {:else}
+    <div class="cal-grid" role="grid" aria-label={title}>
+      {#each ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as d}<span class="cal-dow">{d}</span>{/each}
+      {#each cells as c (c.date)}
+        {@const loc = byDate[c.date] ?? []}
+        {@const g = gByDate[c.date] ?? []}
+        <button type="button" class="cal-day" class:out={c.out} class:today={c.date === today} class:on={c.date === picked} aria-label={label(c.date) + (loc.length + g.length ? `, ${loc.length + g.length} evento(s)` : '')} aria-pressed={c.date === picked} onclick={() => (picked = c.date)}>
+          {c.day}
+          {#if loc.length || g.length}<span class="cal-dots">{#each loc.slice(0, 3) as e (e.id)}<i class="k-{e.kind}"></i>{/each}{#each g.slice(0, Math.max(0, 3 - loc.length)) as e (e.id)}<i style="background:{e.color}"></i>{/each}</span>{/if}
+        </button>
+      {/each}
+    </div>
+    <div class="cal-side">
+      <b>{label(picked)}</b>
+      <ul class="ck-list" style="flex:none">
+        {#each dayEvents as e (e.id)}
+          <li><i class="cal-tag k-{e.kind}"></i><span style="flex:1;min-width:0;overflow-wrap:anywhere"><MentionText text={e.text} /></span>
+            <button class="hb" type="button" aria-label="Remover" onclick={() => (data.events = data.events.filter((x) => x.id !== e.id))}><Icon name="x" /></button></li>
+        {/each}
+        {#each dayG as e (e.id)}
+          <li class="cal-gev" class:hid={isHidden(e)}>
+            <i class="cal-tag" style="background:{e.color}"></i>
+            <span class="cal-ev-t"><span class="cal-time">{timeLabel(e, picked)}</span> {e.title}{#if e.location}<span class="muted">{' · ' + e.location}</span>{/if}</span>
+            {#if asking === e.id}
+              <span class="row cal-ask"><button class="btn" type="button" onclick={() => hide(e, false)}>Só este</button><button class="btn" type="button" onclick={() => hide(e, true)}>A série</button><button class="hb" type="button" aria-label="Cancelar" onclick={() => (asking = '')}><Icon name="x" /></button></span>
+            {:else}
+              {#if e.link}<a class="hb" href={e.link} target="_blank" rel="noopener noreferrer" aria-label="Abrir no Google Agenda" title="Abrir no Google Agenda">↗</a>{/if}
+              {#if isHidden(e)}
+                <button class="hb" type="button" aria-label="Mostrar de novo" title="Mostrar de novo" onclick={() => (hiddenIds.has(e.id) ? unhide(e.id, false) : unhide(e.series, true))}>◉</button>
+              {:else}
+                <button class="hb" type="button" aria-label="Ocultar no app" title="Ocultar no app (não apaga do Google)" onclick={() => (e.series ? (asking = e.id) : hide(e, false))}>⊘</button>
+              {/if}
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      <form class="row" onsubmit={add}>
+        <select class="btn" aria-label="Tipo" bind:value={kind}>{#each KINDS as [v, l]}<option value={v}>{l}</option>{/each}</select>
+        <input class="inp" type="text" placeholder="O que há neste dia?" aria-label="Descrição" style="flex:1;min-width:80px" use:mentionable={{ get: () => text, set: (v) => (text = v) }} />
+        <button class="btn" type="submit">Adicionar</button>
+      </form>
+      {#if gOn && gState === 'click'}
+        <button class="btn cal-gbtn" type="button" onclick={() => load(true, true)}>Carregar a Google Agenda</button>
+      {:else if gOn && gState === 'error'}
+        <p class="err" role="alert">{gErr} <button class="btn" type="button" onclick={() => load(true, true)}>Tentar de novo</button></p>
+      {/if}
+      {#if upcoming.length}
+        <div class="cal-next">Próximos: {#each upcoming as u, i (u.key)}{i ? ' · ' : ''}{#if u.local}<span><i class="cal-tag k-{u.local.kind}"></i> {label(u.date)} <MentionText text={u.local.text} /></span>{:else if u.g}<span><i class="cal-tag" style="background:{u.g.color}"></i> {label(u.date)}{u.g.allDay ? '' : ' ' + timeLabel(u.g, u.g.days[0])} {u.g.title}</span>{/if}{/each}</div>
+      {/if}
+    </div>
+  {/if}
 </div>
