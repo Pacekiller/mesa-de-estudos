@@ -2,7 +2,8 @@
   import { untrack } from 'svelte';
   import type { WidgetRec } from '../core/types';
   import { getDef } from '../core/registry.svelte';
-  import { awayFromOrigin, bringToFront, closeAndSave, deskOf, duplicateWidget, hideHere, isRemoteEcho, isUntouched, placeOf, removeWidget, restoreWidget, sendToBack, setPermanent, setPlace, touch } from '../core/desk.svelte';
+  import { awayFromOrigin, bringToFront, closeAndSave, deskOf, duplicateWidget, hideHere, isRemoteEcho, isUntouched, placeOf, removeWidget, restoreWidget, sendToBack, setPermanent, setPlace, setToolsHidden, touch } from '../core/desk.svelte';
+  import { comboFor, matches } from '../core/shortcuts.svelte';
   import { deskName } from '../core/desks.svelte';
   import { citersOf, expandMentions, goTo, offerHeirs } from '../core/mentions.svelte';
   import { snap } from '../core/util';
@@ -18,6 +19,24 @@
   const away = $derived(awayFromOrigin(widget));
 
   let dragging = $state(false);
+  /** Barra escondida mostrada por um momento (atalho), até o foco sair do widget. */
+  let peek = $state(false);
+  const toolsOff = $derived(!!def?.tools && widget.toolsHidden);
+  const toolsTitle = $derived(
+    toolsOff
+      ? 'Mostrar a barra de ferramentas'
+      : `Esconder a barra de ferramentas${comboFor('w.tools') ? ` (escondida, ${comboFor('w.tools')} mostra por um momento)` : ''}`
+  );
+
+  function toggleTools() {
+    peek = false;
+    setToolsHidden(widget.id, !widget.toolsHidden);
+  }
+
+  function leave(ev: FocusEvent) {
+    const to = ev.relatedTarget as Node | null;
+    if (!to || !(ev.currentTarget as HTMLElement).contains(to)) peek = false;
+  }
   let renaming = $state(false);
   let titleEl: HTMLSpanElement;
 
@@ -243,6 +262,11 @@
    * próxima de onde está o foco), nunca a mesa.
    */
   function pageKeys(ev: KeyboardEvent) {
+    if (toolsOff && matches(ev, 'w.tools')) {
+      ev.preventDefault();
+      peek = !peek;
+      return;
+    }
     if (ev.key === 'Escape' && (copyOpen || citesOpen)) {
       copyOpen = citesOpen = false;
       return;
@@ -271,10 +295,12 @@
   class="w w-{widget.type}"
   class:dragging
   class:perm={widget.permanent}
+  class:tools-off={toolsOff && !peek}
   data-id={widget.id}
   style="left:{p.x}px;top:{p.y}px;width:{p.w}px;height:{p.h}px;z-index:{p.z || 1};{def?.frameStyle?.(widget.data) ?? ''}"
   onpointerdowncapture={() => bringToFront(widget.id)}
   onkeydown={pageKeys}
+  onfocusout={leave}
   role="group"
   aria-label={widget.title}
 >
@@ -295,6 +321,9 @@
     >{widget.title}</span>
     {#if citers.length}
       <button class="w-cites" type="button" aria-haspopup="menu" aria-expanded={citesOpen} title="Citado por {citers.length} widget{citers.length > 1 ? 's' : ''}" aria-label="Citado por {citers.length} widget{citers.length > 1 ? 's' : ''}" onclick={() => (citesOpen = !citesOpen)}>↩ {citers.length}</button>
+    {/if}
+    {#if def?.tools}
+      <button class="hb tools" class:off={toolsOff} type="button" aria-label="Barra de ferramentas" aria-pressed={!toolsOff} title={toolsTitle} onclick={toggleTools}><Icon name="tools" /></button>
     {/if}
     <button class="hb" type="button" aria-label="Copiar ou exportar" title={def?.toHtml ? 'Copiar como WhatsApp ou Markdown, ou exportar em PDF' : 'Exportar em PDF'} aria-haspopup="menu" aria-expanded={copyOpen} onclick={() => (copyOpen = !copyOpen)}><Icon name="copy" /></button>
     <button class="hb pin" class:on={widget.permanent} type="button" aria-label={widget.permanent ? 'Permanente' : 'Tornar permanente'} aria-pressed={widget.permanent} title={pinTitle} onclick={togglePermanent}><Icon name="pin" /></button>

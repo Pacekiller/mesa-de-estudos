@@ -4,6 +4,7 @@ import { clone, snap, uid } from './util';
 import { toast } from '../ui/dialogs.svelte';
 import { normalize } from './backend';
 import { extractMentions } from './mentiontext';
+import { look } from './appearance.svelte';
 
 /**
  * Estado da mesa e gravação. Os componentes alteram os registros diretamente
@@ -307,6 +308,8 @@ export function addWidget(type: string, at = { x: 0, y: 0 }, preset: Partial<Wid
     mentions: [],
     gone: false,
     heir: '',
+    // Tipos com barra de ferramentas nascem com ela visível ou não, conforme a preferência.
+    toolsHidden: !!def.tools && !look.tools,
     closed: false,
     kept: false,
     data: def.create(),
@@ -329,8 +332,17 @@ export function duplicateWidget(id: string) {
     w: p.w,
     h: p.h,
     kept: false,
+    toolsHidden: w.toolsHidden,
     data: clone($state.snapshot(w.data))
   });
+}
+
+/** Mostra ou esconde a barra de ferramentas do widget (o cabeçalho continua sempre visível). */
+export function setToolsHidden(id: string, hidden: boolean) {
+  const w = desk.widgets[id];
+  if (!w || w.toolsHidden === hidden) return;
+  w.toolsHidden = hidden;
+  touch(id);
 }
 
 /** Fecha guardando: o widget sai da mesa e fica no menu do seu tipo. */

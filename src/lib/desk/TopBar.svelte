@@ -224,6 +224,7 @@
     </div>
     <div class="err" role="status">{hex && !isHex(hex) ? 'Use o formato #RRGGBB ou #RGB.' : ''}</div>
     <label class="row" for="look-grid"><input id="look-grid" type="checkbox" checked={look.grid} onchange={(e) => setLook({ grid: e.currentTarget.checked })} /> Mostrar a grade</label>
+    <label class="row" for="look-tools" title="Vale para widgets novos. Em cada widget, o botão de barra no cabeçalho mostra ou esconde a dele."><input id="look-tools" type="checkbox" checked={look.tools} onchange={(e) => setLook({ tools: e.currentTarget.checked })} /> Widgets novos com a barra de ferramentas visível</label>
   </div>
 {/if}
 

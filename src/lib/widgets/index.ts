@@ -36,7 +36,7 @@ const richCards = (d: { cards: QA[]; v?: number }) =>
  * Para criar um tipo novo: um componente Svelte que recebe `data` e uma chamada a registerWidget().
  */
 registerWidget({
-  type: 'sticky', group: 'escrita', name: 'Nota adesiva', icon: 'sticky',
+  type: 'sticky', tools: true, group: 'escrita', name: 'Nota adesiva', icon: 'sticky',
   size: { w: 216, h: 204 }, min: { w: 144, h: 120 },
   create: () => ({ html: '', color: FILLS[0] }),
   component: Sticky,
@@ -45,7 +45,7 @@ registerWidget({
   frameStyle: (d) => `--sticky:${okColor(d.color, FILLS[0])}`
 });
 registerWidget({
-  type: 'notestack', group: 'escrita', name: 'Notas incorporadas', icon: 'stack',
+  type: 'notestack', tools: true, group: 'escrita', name: 'Notas incorporadas', icon: 'stack',
   size: { w: 260, h: 250 }, min: { w: 200, h: 160 },
   create: () => ({ notes: [], idx: 0 }),
   component: NoteStack,
@@ -74,7 +74,7 @@ registerWidget({
       : ''
 });
 registerWidget({
-  type: 'cards', group: 'memoria', name: 'Cards', icon: 'cards',
+  type: 'cards', tools: true, group: 'memoria', name: 'Cards', icon: 'cards',
   size: { w: 336, h: 312 }, min: { w: 264, h: 240 },
   create: () => ({ cards: [], idx: 0, v: 2 }),
   component: Cards,
@@ -112,7 +112,7 @@ registerWidget({
   }
 });
 registerWidget({
-  type: 'notebook', group: 'escrita', name: 'Caderno', icon: 'note',
+  type: 'notebook', tools: true, group: 'escrita', name: 'Caderno', icon: 'note',
   size: { w: 552, h: 396 }, min: { w: 300, h: 216 },
   create: () => ({ html: '', v: 2 }),
   component: Notebook,
@@ -158,7 +158,7 @@ registerWidget({
   component: Reading
 });
 registerWidget({
-  type: 'srs', group: 'memoria', name: 'Repetição espaçada', icon: 'repeat',
+  type: 'srs', tools: true, group: 'memoria', name: 'Repetição espaçada', icon: 'repeat',
   size: { w: 324, h: 300 }, min: { w: 264, h: 228 },
   create: () => ({ cards: [], v: 2 }),
   component: Srs,
@@ -201,7 +201,7 @@ registerWidget({
       .join('')
 });
 registerWidget({
-  type: 'image', group: 'escrita', name: 'Imagem', icon: 'image',
+  type: 'image', tools: true, group: 'escrita', name: 'Imagem', icon: 'image',
   size: { w: 600, h: 460 }, min: { w: 340, h: 280 },
   create: () => ({ file: null, iw: 0, ih: 0, strokes: [], texts: [] }),
   component: ImageWidget,

@@ -510,6 +510,10 @@ dialog.wide{width:min(720px,calc(100vw - 32px))}
 .dm-new{display:flex;gap:6px;padding:8px 2px 2px;border-top:1px solid var(--line);margin-top:4px}
 .dm-new .inp{flex:1;min-width:0}
 .hb.pin.on{opacity:1;color:var(--accent)}
+/* barra de ferramentas escondida: o cabeçalho fica; o botão destaca que há barra oculta */
+.hb.tools.off{opacity:1;color:var(--accent)}
+.w:not(:hover):not(:focus-within) .hb.tools:not(.off){display:none}
+.w.tools-off :is(.rt-bar,.im-bar){display:none!important}
 .w.perm{box-shadow:var(--shadow),0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent)}
 /* O pino só aparece ao passar o mouse ou com o foco no widget, a não ser que ele já seja permanente. */
 .w:not(:hover):not(:focus-within) .hb.pin:not(.on){display:none}

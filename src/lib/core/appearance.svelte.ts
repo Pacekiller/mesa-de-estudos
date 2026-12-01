@@ -9,6 +9,8 @@ export interface Look {
   /** Cor de fundo em HEX, ou null para seguir o tema claro/escuro. */
   bg: string | null;
   grid: boolean;
+  /** Widgets novos nascem com a barra de ferramentas visível. */
+  tools: boolean;
 }
 
 const KEY = 'mesa:look';
@@ -18,9 +20,9 @@ export const isHex = (s: string) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s.trim(
 function read(): Look {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (v && typeof v === 'object') return { bg: typeof v.bg === 'string' && isHex(v.bg) ? v.bg : null, grid: v.grid !== false };
+    if (v && typeof v === 'object') return { bg: typeof v.bg === 'string' && isHex(v.bg) ? v.bg : null, grid: v.grid !== false, tools: v.tools !== false };
   } catch {}
-  return { bg: null, grid: true };
+  return { bg: null, grid: true, tools: true };
 }
 
 export const look = $state<Look>(read());
@@ -74,5 +76,5 @@ export function setLook(patch: Partial<Look>, persist = true) {
 /** Ao entrar numa conta, a aparência gravada nela prevalece sobre a do dispositivo. */
 export function adoptAccountLook() {
   const a = session.user?.prefs?.appearance;
-  if (a && typeof a === 'object') setLook({ bg: typeof a.bg === 'string' && isHex(a.bg) ? a.bg : null, grid: a.grid !== false }, false);
+  if (a && typeof a === 'object') setLook({ bg: typeof a.bg === 'string' && isHex(a.bg) ? a.bg : null, grid: a.grid !== false, tools: a.tools !== false }, false);
 }

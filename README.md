@@ -73,6 +73,20 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:server    # 238 conferências das regras de acesso, num banco temporário
 ```
 
+## Etapa 5, fase 1: barra de ferramentas ocultável
+
+- **Esconder a barra de ferramentas** de um widget pelo botão de barra no cabeçalho, nos tipos
+  que têm barra: Nota adesiva, Notas incorporadas, Cards, Caderno, Repetição espaçada e
+  Imagem. O cabeçalho (barra de título) fica sempre visível.
+- Com a barra visível, o botão aparece ao passar o mouse, como o de fixar; com a barra
+  escondida, ele fica à vista e destacado.
+- **Ctrl+Alt+B** (personalizável na tela de atalhos) mostra por um momento a barra escondida do
+  widget em foco; ela volta a esconder quando o foco sai do widget. Os atalhos de formatação
+  funcionam com a barra escondida.
+- A escolha é de cada widget e sincroniza com a conta (campo `widgets.toolsHidden`). Em
+  **Aparência**, "Widgets novos com a barra de ferramentas visível" define como os novos nascem.
+- Widgets anteriores a esta fase continuam com a barra visível.
+
 ## Etapa 4, fase 5: importação com merge e backup com imagens (parte 3)
 
 - **Backup (versão 4)** leva as mesas, todos os widgets, a Gaveta, o mapa global e, se

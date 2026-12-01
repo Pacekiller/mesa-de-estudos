@@ -104,7 +104,8 @@ export function parseBackup(text: string): Backup {
         places: w.places && typeof w.places === 'object' ? w.places : {},
         mentions: Array.isArray(w.mentions) ? w.mentions.filter(okKey) : [],
         gone: !!w.gone,
-        heir: okKey(w.heir) ? w.heir : ''
+        heir: okKey(w.heir) ? w.heir : '',
+        toolsHidden: !!w.toolsHidden
       })
     );
   }

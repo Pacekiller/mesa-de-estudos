@@ -33,6 +33,8 @@ export interface WidgetRec<T = any> {
   gone: boolean;
   /** Herdeiro de um widget removido: as citações passam a apontar para ele. */
   heir: string;
+  /** Barra de ferramentas escondida (só nos tipos que têm barra; o cabeçalho fica sempre). */
+  toolsHidden: boolean;
 }
 
 /** Posição, tamanho e ordem de empilhamento de um widget numa mesa. */
@@ -70,6 +72,8 @@ export interface WidgetDef<T = any> {
   ext?: { id: string; name: string; code: string };
   /** Extensão ainda não aprovada: limite de widgets abertos (0 = sem limite). */
   maxOpen?: number;
+  /** O tipo tem barra de ferramentas que pode ser escondida (botão no cabeçalho). */
+  tools?: boolean;
   /** Grupo no menu "+". */
   group?: WidgetGroup;
   /** Número mostrado num selo antes do título (ex.: tarefas abertas). null esconde o selo. */

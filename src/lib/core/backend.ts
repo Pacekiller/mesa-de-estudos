@@ -21,7 +21,8 @@ export function normalize(w: WidgetRec): WidgetRec {
     places,
     mentions: Array.isArray(w.mentions) ? w.mentions.filter((k) => typeof k === 'string') : [],
     gone: !!w.gone,
-    heir: typeof w.heir === 'string' ? w.heir : ''
+    heir: typeof w.heir === 'string' ? w.heir : '',
+    toolsHidden: !!w.toolsHidden
   };
 }
 
@@ -76,7 +77,8 @@ export function toRec(r: any): WidgetRec {
     places: r.places,
     mentions: r.mentions,
     gone: !!r.gone,
-    heir: r.heir
+    heir: r.heir,
+    toolsHidden: !!r.toolsHidden
   });
 }
 
@@ -140,7 +142,8 @@ export class PocketBackend implements Backend {
       places: w.places,
       mentions: w.mentions,
       gone: w.gone,
-      heir: w.heir
+      heir: w.heir,
+      toolsHidden: w.toolsHidden
     };
     const col = this.pb.collection('widgets');
     const { key: _key, owner: _owner, ...changes } = body;
