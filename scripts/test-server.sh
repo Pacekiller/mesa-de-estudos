@@ -401,6 +401,8 @@ code -X DELETE "$R/$MR" -H "Authorization: $TB" >/dev/null
 AN="$C/annots/records"
 expect "cria a própria anotação" "$(code -X POST "$AN" -H "Authorization: $TB" -d "{\"owner\":\"$BI\",\"key\":\"anotbia001\",\"doc\":\"refbia0002\",\"page\":1,\"kind\":\"highlight\",\"color\":\"#F2C94C\",\"data\":{\"rects\":[[0.1,0.1,0.3,0.02]]},\"text\":\"trecho\"}")" 200
 ANID="$(field 'd["id"]')"
+expect "correção da voz (kind skip, 0.7.0)" "$(code -X POST "$AN" -H "Authorization: $TB" -d "{\"owner\":\"$BI\",\"key\":\"anotskip01\",\"doc\":\"refbia0002\",\"page\":2,\"kind\":\"skip\",\"color\":\"#888888\",\"data\":{\"read\":[3,4]}}")" 200
+expect "outra conta não lê a correção" "$(code "$AN/$(field 'd["id"]')" -H "Authorization: $TA")" 404
 expect "tipo de anotação inválido é recusado" "$(code -X POST "$AN" -H "Authorization: $TB" -d "{\"owner\":\"$BI\",\"key\":\"anotbia002\",\"doc\":\"refbia0002\",\"page\":1,\"kind\":\"script\"}")" 400
 expect "outra conta não lê a anotação" "$(code "$AN/$ANID" -H "Authorization: $TA")" 404
 expect "outra conta não altera a anotação" "$(code -X PATCH "$AN/$ANID" -H "Authorization: $TA" -d '{"text":"x"}')" 404

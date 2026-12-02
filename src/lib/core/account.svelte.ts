@@ -75,9 +75,10 @@ export interface AnnotRec {
   /** Chave da referência (PDF de uma referência) ou do arquivo (PDF solto). */
   doc: string;
   page: number;
-  kind: 'highlight' | 'ink' | 'note';
+  /** skip (0.7.0): correção da voz numa página: itens que a leitura em voz alta não pula. */
+  kind: 'highlight' | 'ink' | 'note' | 'skip';
   color: string;
-  data: { rects?: number[][]; strokes?: number[][][]; size?: number; pen?: 'pencil' | 'pen'; x?: number; y?: number };
+  data: { rects?: number[][]; strokes?: number[][][]; size?: number; pen?: 'pencil' | 'pen'; x?: number; y?: number; read?: number[] };
   text: string;
   createdAt: number;
   updatedAt: number;
@@ -180,7 +181,7 @@ export const annots = new Coll<AnnotRec>(
   'annots',
   (r) => {
     const d = r.data && typeof r.data === 'object' ? r.data : {};
-    const kind = r.kind === 'ink' || r.kind === 'note' ? r.kind : 'highlight';
+    const kind = r.kind === 'ink' || r.kind === 'note' || r.kind === 'skip' ? r.kind : 'highlight';
     return {
       id: String(r.id),
       doc: String(r.doc ?? ''),
@@ -192,7 +193,9 @@ export const annots = new Coll<AnnotRec>(
           ? { rects: pts(d.rects) }
           : kind === 'ink'
             ? { strokes: Array.isArray(d.strokes) ? d.strokes.map(pts) : [], size: num(d.size) || 2, pen: d.pen === 'pen' ? 'pen' : 'pencil' }
-            : { x: finite(d.x), y: finite(d.y) },
+            : kind === 'skip'
+              ? { read: Array.isArray(d.read) ? [...new Set<number>(d.read.map((n: unknown) => Math.round(num(n))).filter((n: number) => n >= 0))].slice(0, 5000) : [] }
+              : { x: finite(d.x), y: finite(d.y) },
       text: String(r.text ?? '').slice(0, 8000),
       createdAt: num(r.createdAt) || num(r.updatedAt),
       updatedAt: num(r.updatedAt)

@@ -2,6 +2,8 @@
   import type { AnnotRec } from '../core/account.svelte';
   import type { PdfLib, PDFDocumentProxy } from './pdfjs';
   import { HL_ALPHA, PEN_SIZE, strokePath, type Tool } from './annot';
+  import { autoSkips } from '../tts/skips.svelte';
+  import { voiceCfg } from '../tts/voice.svelte';
 
   /**
    * Uma página do leitor: canvas (desenhado só quando está perto da vista), camada de texto
@@ -24,7 +26,10 @@
     onerase,
     onnotetext,
     ondelete,
-    speak = null
+    speak = null,
+    voice = false,
+    readItems = [],
+    ontoggleskip
   }: {
     lib: PdfLib;
     pdf: PDFDocumentProxy;
@@ -44,22 +49,73 @@
     ondelete: (id: string) => void;
     /** Frase lida em voz alta nesta página: intervalo de itens de texto (um <span> por item). */
     speak?: { first: number; last: number } | null;
+    /** Barra de voz aberta: mostra o que a leitura pula (esmaecido) e aceita a correção. */
+    voice?: boolean;
+    /** Itens pulados automaticamente que a pessoa devolveu à leitura. */
+    readItems?: number[];
+    ontoggleskip?: (page: number, items: number[], read: boolean) => void;
   } = $props();
+
+  // O que a voz pula nesta página: esmaecido; o que foi devolvido à leitura, sublinhado.
+  let groups: number[][] = [];
+  $effect(() => {
+    void drawn;
+    const on = voice && rendered && !!textDiv;
+    void voiceCfg.skipHead;
+    void voiceCfg.skipNotes;
+    const read = new Set(readItems);
+    const div = textDiv;
+    if (!div) return;
+    for (const el of div.querySelectorAll('.tts-skip, .tts-keep')) el.classList.remove('tts-skip', 'tts-keep');
+    if (!on) return;
+    let alive = true;
+    void autoSkips(pdf, index + 1).then(({ auto, groups: g }) => {
+      if (!alive || !textDiv) return;
+      groups = g;
+      const spans = new Map([...textDiv.querySelectorAll<HTMLElement>('span[data-i]')].map((e) => [Number(e.dataset.i), e]));
+      for (const [i, why] of auto) {
+        const el = spans.get(i);
+        if (!el) continue;
+        el.classList.add(read.has(i) ? 'tts-keep' : 'tts-skip');
+        el.title = read.has(i) ? 'Lido em voz alta (clique para voltar a pular)' : `Pulado na leitura em voz alta (${WHY[why]}); clique para ler`;
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  });
+  const WHY = { head: 'cabeçalho ou rodapé', pageno: 'número de página', note: 'nota de rodapé', callout: 'chamada de nota', artifact: 'marcado como cabeçalho' } as const;
+
+  function skipClick(ev: MouseEvent) {
+    if (!voice || readonly || !ontoggleskip) return;
+    const el = (ev.target as HTMLElement).closest<HTMLElement>('.tts-skip, .tts-keep');
+    const sel = window.getSelection();
+    if (!el || !textDiv || (sel && !sel.isCollapsed)) return;
+    const i = Number(el.dataset.i ?? -1);
+    if (i < 0) return;
+    const g = groups.find((x) => x.includes(i)) ?? [i];
+    ontoggleskip(index + 1, g, el.classList.contains('tts-skip'));
+  }
 
   let canvas = $state<HTMLCanvasElement>();
   let textDiv = $state<HTMLDivElement>();
   let box = $state<HTMLDivElement>();
   let live = $state<number[][] | null>(null);
   let rendered = $state(false);
+  /** Conta as vezes que a camada de texto foi desenhada (o zoom a refaz, sem os realces). */
+  let drawn = $state(0);
 
   // Destaca a frase lida em voz alta (de novo a cada vez que a camada de texto é redesenhada).
   $effect(() => {
     const sp = speak;
+    void drawn;
     if (!rendered || !textDiv) return;
-    const spans = textDiv.querySelectorAll<HTMLElement>('span:not(.markedContent)');
     for (const el of textDiv.querySelectorAll('.tts-on')) el.classList.remove('tts-on');
     if (!sp) return;
-    for (let i = sp.first; i <= sp.last && i < spans.length; i++) spans[i].classList.add('tts-on');
+    for (const el of textDiv.querySelectorAll<HTMLElement>('span[data-i]')) {
+      const i = Number(el.dataset.i);
+      if (i >= sp.first && i <= sp.last) el.classList.add('tts-on');
+    }
   });
   const W = $derived(size.w * scale);
   const H = $derived(size.h * scale);
@@ -86,7 +142,13 @@
     text = tl;
     try {
       await Promise.all([t.promise, tl.render()]);
-      if (my === seq) rendered = true;
+      // Cada <span> leva o índice do item de texto do pdf.js: itens vazios não viram <span>,
+      // então a posição na camada não bate com o índice (a voz e as correções usam o índice).
+      tl.textDivs.forEach((d, i) => (d.dataset.i = String(i)));
+      if (my === seq) {
+        rendered = true;
+        drawn++;
+      }
     } catch {
       // cancelado (mudou o zoom ou saiu da vista)
     }
@@ -172,7 +234,8 @@
     {/each}
     {#if live}<path d={strokePath(live, W, H, PEN_SIZE[tool === 'pen' ? 'pen' : 'pencil'] * scale, tool === 'pen' ? 'pen' : 'pencil', false)} fill={color} fill-opacity={tool === 'pencil' ? 0.85 : 1} />{/if}
   </svg>
-  <div class="textLayer" bind:this={textDiv}></div>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="textLayer" bind:this={textDiv} onclick={skipClick}></div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="draw" class:on={drawing} class:erase={tool === 'erase'} class:note={tool === 'note'} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (live = null)}></div>
   {#each notes as n (n.id)}
@@ -223,6 +286,8 @@
   .pg :global(.textLayer span[role='img']) { user-select: none; -webkit-user-select: none; cursor: default; }
   .pg :global(.textLayer ::selection) { background: rgba(0, 0, 255, 0.25); background: color-mix(in srgb, AccentColor, transparent 50%); color: transparent; }
   .pg :global(.textLayer br::selection) { background: transparent; }
+  .pg :global(.textLayer .tts-skip) { background: rgba(255, 255, 255, 0.62); cursor: pointer; }
+  .pg :global(.textLayer .tts-keep) { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 70%, transparent); cursor: pointer; }
   .pg :global(.textLayer .tts-on) { background: color-mix(in srgb, var(--accent) 28%, transparent); border-radius: 2px; }
   .pg :global(.textLayer .endOfContent) { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; -webkit-user-select: none; }
   .pg :global(.textLayer.selecting .endOfContent) { top: 0; }

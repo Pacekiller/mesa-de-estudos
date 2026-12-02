@@ -7,7 +7,7 @@
   import { openPdf, pdfjs, type OpenedPdf, type PdfLib } from './pdfjs';
   import PdfPage from './PdfPage.svelte';
   import VoiceBar from '../tts/VoiceBar.svelte';
-  import { checkModel, model, narr, release, start as startVoice, voiceCfg, type Position } from '../tts/voice.svelte';
+  import { checkModel, model, narr, release, resetPages, start as startVoice, voiceCfg, type Position } from '../tts/voice.svelte';
   import ContextMenu, { type Item } from './ContextMenu.svelte';
   import { sendExcerpt, type Target } from '../desk/sendTo.svelte';
   import { copyText } from '../core/clipboard';
@@ -85,7 +85,36 @@
     });
     return v;
   });
-  const mine = $derived(annots.list.filter((a) => a.doc === doc));
+  const mine = $derived(annots.list.filter((a) => a.doc === doc && a.kind !== 'skip'));
+  /** Correções da voz (0.7.0): por página, os itens que voltam a ser lidos. */
+  const skipFix = $derived.by(() => {
+    const m: Record<number, AnnotRec> = {};
+    for (const a of annots.list) if (a.doc === doc && a.kind === 'skip') m[a.page] = a;
+    return m;
+  });
+  const adjust = (pg: number) => skipFix[pg]?.data.read ?? [];
+
+  /** Clique num item esmaecido: volta a ser lido; clique de novo: volta a ser pulado. */
+  function toggleSkip(pg: number, items: number[], read: boolean) {
+    if (readonly) return;
+    const cur = new Set(skipFix[pg]?.data.read ?? []);
+    for (const i of items) {
+      if (read) cur.add(i);
+      else cur.delete(i);
+    }
+    const old = skipFix[pg];
+    if (!cur.size) {
+      if (old) annots.remove(old.id);
+    } else if (old) {
+      old.data = { read: [...cur].sort((a, b) => a - b) };
+      annots.touch(old.id);
+    } else {
+      const now = Date.now();
+      annots.put({ id: uid(), doc, page: pg, kind: 'skip', color: '#888888', data: { read: [...cur].sort((a, b) => a - b) }, text: '', createdAt: now, updatedAt: now });
+    }
+    resetPages();
+    toast(read ? 'Este trecho volta a ser lido em voz alta neste PDF.' : 'Este trecho volta a ser pulado na leitura em voz alta.');
+  }
   const byPage = $derived.by(() => {
     const m: Record<number, AnnotRec[]> = {};
     for (const a of mine.slice().sort((x, y) => x.createdAt - y.createdAt)) (m[a.page] ??= []).push(a);
@@ -326,7 +355,7 @@
       const pg = span?.closest<HTMLElement>('.pg[data-page]');
       const layer = span?.closest('.textLayer');
       if (span && pg && layer) {
-        const item = [...layer.querySelectorAll('span:not(.markedContent)')].indexOf(span);
+        const item = Number(span.dataset.i ?? -1);
         if (item >= 0) return { page: Number(pg.dataset.page), item };
       }
     }
@@ -343,7 +372,7 @@
     const pg = span?.closest<HTMLElement>('.pg[data-page]');
     const layer = span?.closest('.textLayer');
     if (!span || !pg || !layer) return null;
-    const item = [...layer.querySelectorAll('span:not(.markedContent)')].indexOf(span);
+    const item = Number(span.dataset.i ?? -1);
     return item >= 0 ? { page: Number(pg.dataset.page), item } : null;
   }
 
@@ -382,7 +411,7 @@
         return;
       }
     }
-    void startVoice({ owner, doc: opened.doc, at });
+    void startVoice({ owner, doc: opened.doc, at, adjust });
   }
 
   function near(): { x: number; y: number } | undefined {
@@ -522,7 +551,7 @@
     {@render actions?.()}
   </div>
   {#if voiceOpen}
-    <VoiceBar {owner} doc={opened?.doc ?? null} at={startAt} hint={hasSel ? 'no trecho selecionado' : `no início da página ${page}`} onclose={() => (voiceOpen = false)} />
+    <VoiceBar {owner} doc={opened?.doc ?? null} at={startAt} {adjust} hint={hasSel ? 'no trecho selecionado' : `no início da página ${page}`} onclose={() => (voiceOpen = false)} />
   {/if}
   {#if busy}<p class="busy" role="status">{busy} {#if !busy.endsWith('…')}<button class="linkbtn" type="button" onclick={() => (busy = '')}>ok</button>{/if}</p>{/if}
 
@@ -553,6 +582,9 @@
             onnotetext={noteText}
             ondelete={(id) => annots.remove(id)}
             speak={speaking?.page === i + 1 ? speaking : null}
+            voice={voiceOpen}
+            readItems={skipFix[i + 1]?.data.read ?? []}
+            ontoggleskip={toggleSkip}
           />
         {/each}
       {/if}

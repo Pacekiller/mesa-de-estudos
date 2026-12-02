@@ -5,9 +5,10 @@
     cancelDownload, checkModel, defaultVoice, downloadModel, hasSystemVoice, importModel, importModelDesktop, model, MODEL_MB, modelSource, narr, pause, removeModel,
     resume, settingsChanged, skip, start, stop, systemVoices, voiceCfg, type Position
   } from './voice.svelte';
+  import type { Adjust } from './skips.svelte';
 
   /** Barra de leitura em voz alta do leitor de PDF (etapa 5, fase 7). */
-  let { owner, doc, at, hint, onclose }: { owner: string; doc: PDFDocumentProxy | null; at: () => Position; hint: string; onclose: () => void } = $props();
+  let { owner, doc, at, hint, onclose, adjust }: { owner: string; doc: PDFDocumentProxy | null; at: () => Position; hint: string; onclose: () => void; adjust?: Adjust } = $props();
 
   let cfgOpen = $state(false);
   let sysList = $state<{ pt: SpeechSynthesisVoice[]; en: SpeechSynthesisVoice[] }>({ pt: [], en: [] });
@@ -39,11 +40,11 @@
     if (playing && narr.paused) return resume();
     if (playing) return pause();
     if (!doc) return;
-    void start({ owner, doc, at: at() });
+    void start({ owner, doc, at: at(), adjust });
   }
   function change(restart = false) {
     settingsChanged();
-    if (restart && playing && narr.cur && doc) void start({ owner, doc, at: { page: narr.cur.page, index: narr.cur.index } });
+    if (restart && playing && narr.cur && doc) void start({ owner, doc, at: { page: narr.cur.page, index: narr.cur.index }, adjust });
   }
   function useSystem() {
     voiceCfg.engine = 'system';
@@ -138,6 +139,8 @@
         </select>
       </label>
       <label class="chk"><input type="checkbox" bind:checked={voiceCfg.follow} onchange={() => change()} /> Acompanhar a leitura no PDF</label>
+      <label class="chk" title="O que se repete no alto e no pé das páginas, e os números de página. Itens pulados aparecem esmaecidos no PDF; um clique devolve à leitura."><input type="checkbox" bind:checked={voiceCfg.skipHead} onchange={() => change(true)} /> Pular cabeçalho, rodapé e número de página</label>
+      <label class="chk" title="Notas no pé da página e chamadas de nota no texto"><input type="checkbox" bind:checked={voiceCfg.skipNotes} onchange={() => change(true)} /> Pular notas de rodapé</label>
       {#if neural && (model.state === 'stored' || model.state === 'ready')}
         <p class="muted small">
           Voz neural guardada neste dispositivo (~{MODEL_MB} MB){model.provider ? ` · rodando em ${model.provider}` : ''}.

@@ -1,5 +1,6 @@
 // Testes do texto da leitura em voz alta: npm run test:tts
 import { guessLang, joinItems, pageSentences, pastUntil, sentenceAt, splitLong, splitSentences } from '../src/lib/tts/text.ts';
+import { buildModel, samplePages, skipItems, type GeoItem, type PageGeo } from '../src/lib/tts/layout.ts';
 
 let fails = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -68,6 +69,51 @@ eq('frase que contém o fim: lê', pastUntil({ page: 2, first: 7 }, U), false);
 eq('frase depois do fim: para', pastUntil({ page: 2, first: 8 }, U), true);
 eq('página seguinte: para', pastUntil({ page: 3, first: 0 }, U), true);
 eq('página anterior: lê', pastUntil({ page: 1, first: 99 }, U), false);
+
+// ------------------------------------------------ voz só do corpo (0.7.0, M4)
+type L = [y: number, size: number, text: string] | GeoItem[];
+const pg = (page: number, lines: L[]): PageGeo => ({
+  page,
+  items: lines.flatMap((l) => (Array.isArray(l) && typeof l[0] === 'number' ? [{ str: l[2] as string, y: l[0] as number, size: l[1] as number, hasEOL: true }] : (l as GeoItem[])))
+});
+const WORDS = ['alfa', 'beta', 'gama', 'delta', 'épsilon', 'zeta', 'eta', 'teta', 'iota'];
+const bodyLines = (from = 0.12, n = 30, page = 1): L[] => Array.from({ length: n }, (_, i) => [from + i * 0.025, 10, `Linha ${WORDS[(page + i) % 9]} do corpo, texto comum de leitura.`] as L);
+const book = (n: number): PageGeo => pg(n, [
+  [0.05, 8, n % 2 ? 'Revista de Educação, v. 3, n. 2, 2021' : 'SILVA, A. — Leitura ativa'],
+  ...bodyLines(0.12, 30, n),
+  [0.95, 9, `Página ${n}`]
+]);
+const pagesB = [1, 2, 3, 4, 5, 6, 7, 8].map(book);
+const mB = buildModel(pagesB, 8);
+eq('corpo de 10 pt', mB.body, 10);
+eq('cabeçalho (par e ímpar na mesma altura) e rodapé repetidos', mB.heads.all.map((y) => +y.toFixed(2)), [0.05, 0.95]);
+const all = { head: true, notes: true };
+const whys = (p: PageGeo, o = all) => [...skipItems(p, mB, o).entries()].sort((a, b) => a[0] - b[0]).map(([i, w]) => `${p.items[i].str!.slice(0, 12)}:${w}`);
+eq('página 3: cabeçalho e "Página 3" saem', whys(pagesB[2]), ['Revista de E:head', 'Página 3:pageno']);
+eq('página 4: cabeçalho da página par sai', whys(pagesB[3]), ['SILVA, A. — :head', 'Página 4:pageno']);
+eq('primeira página: só o número sai', whys(pagesB[0]), ['Página 1:pageno']);
+eq('opção desligada: nada sai', whys(pagesB[2], { head: false, notes: false }), []);
+eq('primeira linha do corpo, sempre na mesma altura, fica', whys(pagesB[2]).some((w) => w.startsWith('Linha 0')), false);
+
+const noteP = pg(5, [
+  ...bodyLines(0.12, 26),
+  [{ str: 'Segundo o autor', y: 0.8, size: 10 }, { str: '1', y: 0.796, size: 6 }, { str: ', a prática conta.', y: 0.8, size: 10, hasEOL: true }],
+  [{ str: 'x', y: 0.825, size: 10 }, { str: '2', y: 0.827, size: 6 }, { str: ' é índice de fórmula.', y: 0.825, size: 10, hasEOL: true }],
+  [0.88, 8, '¹ Nota de rodapé com a fonte.'],
+  [0.895, 8, 'continuação da nota.'],
+  [0.91, 8, '† Outra nota marcada.']
+]);
+eq('nota de rodapé e chamada elevada saem; índice de fórmula fica', whys(noteP), ['1:callout', '¹ Nota de ro:note', 'continuação :note', '† Outra nota:note']);
+const caption = pg(5, [...bodyLines(0.12, 28), [0.86, 8, 'Figura 2 – Legenda em fonte menor.']]);
+eq('texto pequeno no pé sem número nem símbolo fica (legenda)', whys(caption), []);
+
+const two = [1, 2].map(book);
+const m2 = buildModel(two, 2);
+eq('PDF de 2 páginas: só números e notas', [m2.heads.all.length, [...skipItems(two[1], m2, all).values()]], [0, ['pageno']]);
+eq('amostra espalhada, com a primeira', samplePages(40).length <= 17 && samplePages(40)[0] === 1 && samplePages(40).at(-1) === 40, true);
+eq('documento curto: todas as páginas', samplePages(9), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+const art = pg(3, [{ str: 'Cabeçalho marcado', y: 0.04, size: 8, artifact: true, hasEOL: true }, ...bodyLines()]);
+eq('PDF marcado: Artifact sai', whys(art).slice(0, 1), ['Cabeçalho ma:artifact']);
 
 if (fails) {
   console.log(`${fails} teste(s) falharam.`);

@@ -2,6 +2,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PhononTTS } from 'phonon-tts';
 import { client, session } from '../core/session.svelte';
 import { guessLang, pageSentences, pastUntil, sentenceAt, type Lang, type Sentence } from './text';
+import { pageGeo, skippedItems, type Adjust } from './skips.svelte';
 import { dropOldModels, getFile, putFile, storedNames } from './store';
 
 /**
@@ -57,9 +58,13 @@ export interface VoiceSettings {
   sysEn: string;
   /** Rolar o PDF para acompanhar a leitura. */
   follow: boolean;
+  /** 0.7.0: pular cabeçalho, rodapé e número de página. */
+  skipHead: boolean;
+  /** 0.7.0: pular notas de rodapé e chamadas de nota. */
+  skipNotes: boolean;
 }
 const KEY = 'mesa:voz';
-const DEFAULTS: VoiceSettings = { engine: 'neural', voicePt: '', voiceEn: '', speed: 1, lang: 'auto', sysPt: '', sysEn: '', follow: true };
+const DEFAULTS: VoiceSettings = { engine: 'neural', voicePt: '', voiceEn: '', speed: 1, lang: 'auto', sysPt: '', sysEn: '', follow: true, skipHead: true, skipNotes: true };
 
 function loadSettings(): VoiceSettings {
   try {
@@ -69,6 +74,8 @@ function loadSettings(): VoiceSettings {
     if (typeof v.voicePt !== 'string') v.voicePt = '';
     if (typeof v.voiceEn !== 'string') v.voiceEn = '';
     v.speed = Math.min(1.6, Math.max(0.7, Number(v.speed) || 1));
+    v.skipHead = v.skipHead !== false;
+    v.skipNotes = v.skipNotes !== false;
     delete (v as Record<string, unknown>).voice; // da voz anterior (Supertonic)
     delete (v as Record<string, unknown>).steps;
     return v;
@@ -399,11 +406,25 @@ async function sentencesOf(p: number): Promise<Sentence[]> {
   if (!doc || p < 1 || p > doc.numPages) return [];
   let s = pages.get(p);
   if (!s) {
-    const tc = await (await doc.getPage(p)).getTextContent();
-    s = pageSentences(tc.items as { str?: string; hasEOL?: boolean }[], p, voiceCfg.lang, docLang);
+    const d = doc;
+    const geo = await pageGeo(d, p);
+    // o que a leitura pula (cabeçalho, notas…) entra como texto vazio: os índices dos itens
+    // continuam batendo com os <span> da camada de texto
+    const skip = await skippedItems(d, p, adjust);
+    const items = geo.items.map((it, i) => (skip.has(i) ? { str: '', hasEOL: it.hasEOL } : it));
+    s = pageSentences(items, p, voiceCfg.lang, docLang);
+    if (d !== doc) return s;
     pages.set(p, s);
   }
   return s;
+}
+
+/** Correções do leitor (itens que voltam a ser lidos), da leitura em curso. */
+let adjust: Adjust | undefined;
+
+/** As opções ou as correções mudaram: as frases das páginas são refeitas. */
+export function resetPages() {
+  pages.clear();
 }
 let docLang: Lang = 'pt';
 
@@ -430,6 +451,8 @@ export interface StartOpts {
   owner: string;
   doc: PDFDocumentProxy;
   at: Position;
+  /** Correções do leitor ao que é pulado (anotações skip). */
+  adjust?: Adjust;
 }
 
 /** Fim da leitura em curso (ler a seleção), mantido ao pular frase a frase. */
@@ -439,6 +462,8 @@ export async function start(o: StartOpts): Promise<void> {
   stop();
   const myGen = ++gen;
   curUntil = o.at.until;
+  if (adjust !== o.adjust) pages.clear();
+  adjust = o.adjust;
   narr.owner = o.owner;
   narr.error = '';
   if (doc !== o.doc) {
@@ -639,7 +664,7 @@ export async function skip(delta: 1 | -1) {
       index = 0;
     }
   }
-  void start({ owner: narr.owner, doc, at: { page, index, until: curUntil } });
+  void start({ owner: narr.owner, doc, at: { page, index, until: curUntil }, adjust });
 }
 
 /** Trocou idioma ou voz: as frases já separadas da página são refeitas. */
