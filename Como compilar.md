@@ -37,6 +37,10 @@ Com `"targets": "all"` em `src-tauri/tauri.conf.json`, o build gera de uma vez t
 formatos do sistema (no Linux: .deb, .rpm e .AppImage). Cada sistema é compilado nele mesmo
 (o instalador do Windows sai de um Windows).
 
+No Linux, o ícone na bandeja (0.7.0, para esconder a mesa) usa a libayatana-appindicator:
+para compilar, `libayatana-appindicator3-dev` (já está no workflow de lançamento). Sem ela no
+sistema, o app abre normalmente, só não oferece esconder a mesa.
+
 ## Conferências antes de uma versão
 
 As mesmas do CI (`.github/workflows/ci.yml`):
@@ -57,6 +61,29 @@ npm run check && npm run test:bib && npm run test:tts && npm run test:calc && np
 
 Antes de uma versão, vale abrir o app com `npm run tauri dev` e testar o leitor de PDF e a
 leitura em voz alta (voz neural), que ainda não foram validados no WebKitGTK do Linux.
+
+## Widgets em janela própria (roteiro manual)
+
+As janelas de widget (`src-tauri/src/janelas.rs`, `src/lib/float/`) dependem do sistema de
+janelas e não dá para testá-las no navegador; `cargo test` cobre só as partes puras (rótulo,
+título, monitor, script do KWin e edição do `kwinrulesrc`). Antes de uma versão, com
+`npm run tauri dev`, em Windows 11, KDE Plasma 6 (Wayland e X11) e, se der, GNOME:
+
+1. "Abrir em janela" num PDF: a janela abre sem moldura, com a barra do widget. Arrastar pela
+   barra, redimensionar pela alça do canto, minimizar.
+2. Levar a janela para o segundo monitor e anotar na mesa, no outro, com a voz lendo na janela.
+3. Menção ao widget na mesa: Ctrl+clique foca a janela.
+4. "Por cima": no Windows e no X11 a janela fica por cima na hora. No KDE Wayland o script do
+   KWin liga "manter acima"; se não confirmar, o app oferece a regra de janela (confira em
+   Configurações do sistema → Regras de janelas que as suas outras regras continuam lá).
+   Desligar "Por cima" tira a regra. No GNOME aparece a instrução (Alt+Espaço).
+5. "Abrir em janela e esconder a mesa": a mesa some e o ícone da Mesa aparece na bandeja;
+   clicar no ícone, ou "Mesa" na barra da janela, traz a mesa. Fechar a última janela com a
+   mesa escondida também a traz.
+6. Fechar o app com janelas abertas e abrir de novo: as janelas voltam (no Wayland, com o
+   tamanho; a posição é o KDE quem decide). Desconectar o segundo monitor: a janela abre no
+   principal.
+7. Alt+F4 na janela: o widget volta à mesa com o que foi escrito.
 
 ## Voz neural (Phonon 40M)
 

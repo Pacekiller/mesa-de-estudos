@@ -239,7 +239,7 @@ select.btn{padding-right:4px}
 .rt.field .ProseMirror,.rt.field .rt-loading{padding:6px 8px;min-height:62px}
 
 /* copiar como */
-.w-copy{position:absolute;top:34px;right:6px;z-index:5;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:4px;min-width:200px}
+.w-copy{position:absolute;top:34px;right:6px;z-index:30;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:4px;min-width:200px}
 .w-copy button{border:0;background:transparent;color:var(--ink);text-align:left;padding:6px 10px;border-radius:6px;cursor:pointer;font:inherit}
 .w-copy button:hover,.w-copy button:focus-visible{background:rgba(127,127,127,.16)}
 :is(.w-sticky,.w-notestack) .w-copy{color-scheme:light dark}

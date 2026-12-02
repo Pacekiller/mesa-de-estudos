@@ -8,6 +8,8 @@
 //! estão em janela e onde fica guardado no próprio dispositivo, pelo JavaScript (localStorage).
 
 use serde::{Deserialize, Serialize};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder, Window, WindowEvent};
 
 /// No máximo quatro janelas de widget ao mesmo tempo.
@@ -120,7 +122,97 @@ pub fn abrir(app: &AppHandle, a: Abrir) -> Result<(), String> {
     _ => b = b.center(),
   }
   b.build().map_err(|e| format!("Não foi possível abrir a janela: {e}"))?;
+  atualizar_bandeja(app);
   Ok(())
+}
+
+/* ------------------------------------------------------- mesa escondida e bandeja */
+
+const BANDEJA: &str = "mesa";
+
+/// Ícone na bandeja do sistema: Mostrar a mesa, as janelas de widget abertas e Sair. Clicar no
+/// ícone também traz a mesa. (Sem bandeja, como no GNOME sem extensão, a mesa não se esconde.)
+pub fn bandeja(app: &AppHandle) -> tauri::Result<()> {
+  let menu = menu_bandeja(app)?;
+  let mut b = TrayIconBuilder::with_id(BANDEJA)
+    .tooltip("Mesa de Estudos")
+    .menu(&menu)
+    .show_menu_on_left_click(false)
+    .on_menu_event(|app, ev| {
+      let id = ev.id().as_ref().to_string();
+      if id == "mostrar" {
+        mostrar_mesa(app);
+      } else if id == "sair" {
+        sair(app);
+      } else if let Some(j) = app.get_webview_window(&id) {
+        let _ = j.unminimize();
+        let _ = j.show();
+        let _ = j.set_focus();
+      }
+    })
+    .on_tray_icon_event(|t, ev| {
+      if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
+        mostrar_mesa(t.app_handle());
+      }
+    });
+  if let Some(i) = app.default_window_icon() {
+    b = b.icon(i.clone());
+  }
+  b.build(app)?;
+  Ok(())
+}
+
+fn menu_bandeja(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+  let menu = Menu::new(app)?;
+  menu.append(&MenuItem::with_id(app, "mostrar", "Mostrar a mesa", true, None::<&str>)?)?;
+  let mut janelas: Vec<_> = app.webview_windows().into_iter().filter(|(k, _)| k.starts_with(PREFIXO)).collect();
+  janelas.sort_by(|a, b| a.0.cmp(&b.0));
+  if !janelas.is_empty() {
+    menu.append(&PredefinedMenuItem::separator(app)?)?;
+    for (rot, j) in janelas {
+      let t = j.title().unwrap_or_default();
+      let nome = t.split(" · Mesa de Estudos").next().unwrap_or(&t).to_string();
+      menu.append(&MenuItem::with_id(app, rot, nome, true, None::<&str>)?)?;
+    }
+  }
+  menu.append(&PredefinedMenuItem::separator(app)?)?;
+  menu.append(&MenuItem::with_id(app, "sair", "Sair", true, None::<&str>)?)?;
+  Ok(menu)
+}
+
+pub fn atualizar_bandeja(app: &AppHandle) {
+  if let (Some(t), Ok(m)) = (app.tray_by_id(BANDEJA), menu_bandeja(app)) {
+    let _ = t.set_menu(Some(m));
+  }
+}
+
+pub fn tem_bandeja(app: &AppHandle) -> bool {
+  app.tray_by_id(BANDEJA).is_some()
+}
+
+pub fn mostrar_mesa(app: &AppHandle) {
+  if let Some(m) = app.get_webview_window("main") {
+    let _ = m.unminimize();
+    let _ = m.show();
+    let _ = m.set_focus();
+  }
+}
+
+pub fn esconder_mesa(app: &AppHandle) -> Result<(), String> {
+  if !tem_bandeja(app) {
+    return Err("Este sistema não mostrou o ícone da Mesa na bandeja: sem ele não haveria como trazer a mesa de volta, então ela fica aberta.".into());
+  }
+  app.get_webview_window("main").ok_or("Mesa não encontrada.")?.hide().map_err(|e| e.to_string())
+}
+
+/// Sair: as janelas de widget gravam primeiro (o mesmo aviso de fechar a mesa).
+pub fn sair(app: &AppHandle) {
+  let _ = app.emit("mesa:sair", ());
+  let app = app.clone();
+  tauri::async_runtime::spawn(async move {
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    app.exit(0);
+  });
 }
 
 pub fn com_janela<T>(app: &AppHandle, chave: &str, f: impl FnOnce(tauri::WebviewWindow) -> tauri::Result<T>) -> Result<T, String> {
@@ -155,11 +247,7 @@ pub fn evento(j: &Window, e: &WindowEvent) {
         return;
       }
       api.prevent_close();
-      let _ = app.emit("mesa:sair", ());
-      tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_millis(700)).await;
-        app.exit(0);
-      });
+      sair(&app);
     }
     WindowEvent::CloseRequested { api, .. } if chave_de(j.label()).is_some() => {
       api.prevent_close();
@@ -172,6 +260,14 @@ pub fn evento(j: &Window, e: &WindowEvent) {
           let _ = w.destroy();
         }
       });
+    }
+    WindowEvent::Destroyed if chave_de(j.label()).is_some() => {
+      atualizar_bandeja(&app);
+      // a última janela fechou com a mesa escondida: a mesa volta (o app não fica invisível)
+      let resta = app.webview_windows().keys().any(|k| k.starts_with(PREFIXO) && k != j.label());
+      if !resta && app.get_webview_window("main").and_then(|m| m.is_visible().ok()) == Some(false) {
+        mostrar_mesa(&app);
+      }
     }
     WindowEvent::Moved(_) | WindowEvent::Resized(_) if chave_de(j.label()).is_some() => {
       if let Some(g) = geometria(j) {

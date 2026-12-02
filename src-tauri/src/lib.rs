@@ -1,7 +1,9 @@
 mod google;
 mod janelas;
+mod kwin;
 mod voz;
 
+use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 
 /// Contas e credenciais chegam do JavaScript; a autorização permanente nunca volta para ele.
@@ -93,6 +95,63 @@ async fn janela_por_cima(app: tauri::AppHandle, chave: String, ligar: bool) -> R
 }
 
 #[tauri::command]
+fn janela_esconder_mesa(app: tauri::AppHandle) -> Result<(), String> {
+  janelas::esconder_mesa(&app)
+}
+
+#[tauri::command]
+fn janela_mostrar_mesa(app: tauri::AppHandle) {
+  janelas::mostrar_mesa(&app);
+}
+
+/// KDE Plasma com Wayland: "por cima" pelo script do KWin. Ok(true) quando o KWin confirmou.
+#[tauri::command]
+async fn janela_por_cima_kde(app: tauri::AppHandle, chave: String, ligar: bool) -> Result<bool, String> {
+  janelas::rotulo(&chave)?;
+  #[cfg(target_os = "linux")]
+  {
+    let pasta = app.path().app_data_dir().map_err(|e| e.to_string())?.join("kwin");
+    kwin::dbus::por_cima(&pasta, &chave, ligar).await
+  }
+  #[cfg(not(target_os = "linux"))]
+  {
+    let _ = (app, ligar);
+    Err("Só no KDE Plasma.".into())
+  }
+}
+
+/// Reserva no KDE: regra de janela "Manter acima" (ligar) ou tirá-la, em ~/.config/kwinrulesrc.
+/// Guarda uma cópia do arquivo antes da primeira mudança.
+#[tauri::command]
+async fn janela_regra_kde(chave: String, ligar: bool) -> Result<bool, String> {
+  janelas::rotulo(&chave)?;
+  #[cfg(target_os = "linux")]
+  {
+    let pasta = std::env::var_os("XDG_CONFIG_HOME")
+      .map(std::path::PathBuf::from)
+      .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))
+      .ok_or("Pasta de configuração não encontrada.")?;
+    let arquivo = pasta.join("kwinrulesrc");
+    let antes = std::fs::read_to_string(&arquivo).unwrap_or_default();
+    let depois = if ligar { kwin::com_regra(&antes, &chave) } else { kwin::sem_regra(&antes, &chave) };
+    if depois != antes {
+      let copia = pasta.join("kwinrulesrc.mesa-de-estudos.bak");
+      if !antes.is_empty() && !copia.exists() {
+        std::fs::write(&copia, &antes).map_err(|e| e.to_string())?;
+      }
+      std::fs::write(&arquivo, &depois).map_err(|e| format!("Não foi possível gravar {}: {e}", arquivo.display()))?;
+      kwin::dbus::reconfigurar().await?;
+    }
+    Ok(kwin::tem_regra(&depois, &chave))
+  }
+  #[cfg(not(target_os = "linux"))]
+  {
+    let _ = ligar;
+    Err("Só no KDE Plasma.".into())
+  }
+}
+
+#[tauri::command]
 fn janela_ambiente() -> janelas::Ambiente {
   janelas::ambiente()
 }
@@ -113,6 +172,10 @@ pub fn run() {
     .plugin(tauri_plugin_dialog::init())
     .manage(voz::Escolhidos::default())
     .setup(|app| {
+      // Bandeja (0.7.0): sem ela (sistema sem bandeja), a mesa só não pode ser escondida.
+      if let Err(e) = janelas::bandeja(app.handle()) {
+        log::warn!("sem ícone na bandeja: {e}");
+      }
       if cfg!(debug_assertions) {
         app.handle().plugin(
           tauri_plugin_log::Builder::default()
@@ -137,7 +200,11 @@ pub fn run() {
       janela_por_cima,
       janela_ambiente,
       janela_tamanho,
-      janela_mover
+      janela_mover,
+      janela_esconder_mesa,
+      janela_mostrar_mesa,
+      janela_por_cima_kde,
+      janela_regra_kde
     ])
     .run(tauri::generate_context!())
     .expect("error while building tauri application");

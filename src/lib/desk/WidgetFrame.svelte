@@ -292,6 +292,17 @@
         : 'Tornar permanente (aparece em todas as mesas)'
   );
 
+  /* ---- abrir em janela (app instalado) ---- */
+  let winOpen = $state(false);
+  $effect(() => {
+    if (!winOpen) return;
+    const off = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest('.w-win-menu, [aria-label="Abrir em janela"]')) winOpen = false;
+    };
+    document.addEventListener('pointerdown', off, true);
+    return () => document.removeEventListener('pointerdown', off, true);
+  });
+
   /* ---- copiar o conteúdo como WhatsApp, Markdown ou com formatação ---- */
   let copyOpen = $state(false);
 
@@ -410,7 +421,7 @@
     {/if}
     <button class="hb" type="button" aria-label="Copiar ou exportar" title={def?.toHtml ? 'Copiar como WhatsApp ou Markdown, ou exportar em PDF' : 'Exportar em PDF'} aria-haspopup="menu" aria-expanded={copyOpen} onclick={() => (copyOpen = !copyOpen)}><Icon name="copy" /></button>
     {#if windowable && !inWindow}
-      <button class="hb" type="button" aria-label="Abrir em janela" title="Abrir em janela própria (pode ir para outro monitor; a mesa continua aberta)" onclick={() => void openInWindow(widget)}><Icon name="share" /></button>
+      <button class="hb" type="button" aria-label="Abrir em janela" aria-haspopup="menu" aria-expanded={winOpen} title="Abrir em janela própria (pode ir para outro monitor)" onclick={() => (winOpen = !winOpen)}><Icon name="share" /></button>
     {/if}
     {#if def?.globalizable}
       {#if isGlobal}
@@ -431,6 +442,12 @@
     <button class="hb" type="button" aria-label="Duplicar" title="Duplicar" onclick={() => duplicateWidget(widget.id)}><Icon name="dup" /></button>
     <button class="hb" type="button" aria-label="Fechar" title="Fechar" onclick={close}><Icon name="x" /></button>
   </header>
+  {#if winOpen}
+    <div class="w-copy w-win-menu" role="menu" aria-label="Abrir em janela">
+      <button type="button" role="menuitem" onclick={() => { winOpen = false; void openInWindow(widget); }}>Abrir em janela <small>· a mesa continua aberta</small></button>
+      <button type="button" role="menuitem" onclick={() => { winOpen = false; void openInWindow(widget, true); }}>Abrir em janela e esconder a mesa</button>
+    </div>
+  {/if}
   {#if copyOpen}
     <div class="w-copy" role="menu" aria-label="Copiar ou exportar">
       {#if def?.toHtml}

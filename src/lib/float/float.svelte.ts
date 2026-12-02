@@ -2,7 +2,7 @@ import type { WidgetRec } from '../core/types';
 import { applyRemote, desk, flushNow, placeOf, setPartialDesk, setTouchGuard } from '../core/desk.svelte';
 import { normalize } from '../core/backend';
 import { isTauri } from '../core/util';
-import { toast } from '../ui/dialogs.svelte';
+import { ask, toast } from '../ui/dialogs.svelte';
 
 /**
  * Widgets em janela própria no app instalado (0.7.0, M5).
@@ -28,6 +28,8 @@ export interface Saved {
   y?: number;
   /** Fixada por cima das outras janelas. */
   top?: boolean;
+  /** KDE Wayland: há uma regra de janela "Manter acima" para ela no kwinrulesrc. */
+  rule?: boolean;
 }
 export interface Env {
   sistema: 'windows' | 'linux' | 'macos';
@@ -87,8 +89,18 @@ function open(w: WidgetRec, s: Saved) {
   return invoke('janela_abrir', { abrir: { chave: w.id, nome: w.title, w: s.w, h: s.h, x: s.x ?? null, y: s.y ?? null, porCima: !!s.top } });
 }
 
-/** Abre o widget numa janela própria. */
-export async function openInWindow(w: WidgetRec) {
+/** Esconde a mesa (fica o ícone na bandeja; a última janela fechada a traz de volta). */
+export async function hideDesk() {
+  try {
+    await invoke('janela_esconder_mesa');
+  } catch (e) {
+    toast(String(e));
+  }
+}
+export const showDesk = () => invoke('janela_mostrar_mesa').catch(() => {});
+
+/** Abre o widget numa janela própria (`hide`: e esconde a mesa, para quem usa um monitor só). */
+export async function openInWindow(w: WidgetRec, hide = false) {
   if (!canFloat() || floatUi.open[w.id]) return focusWindow(w.id);
   if (Object.keys(floatUi.open).length >= MAX_WINDOWS) {
     toast(`No máximo ${MAX_WINDOWS} widgets em janela ao mesmo tempo. Volte um deles à mesa antes.`);
@@ -101,7 +113,8 @@ export async function openInWindow(w: WidgetRec) {
   persist();
   try {
     await open(w, s);
-    toast(`“${w.title}” abriu numa janela própria. A mesa continua aberta; a janela pode ir para outro monitor.`);
+    if (hide) await hideDesk();
+    else toast(`“${w.title}” abriu numa janela própria. A mesa continua aberta; a janela pode ir para outro monitor.`);
   } catch (e) {
     delete floatUi.open[w.id];
     persist();
@@ -207,25 +220,54 @@ export async function startFloat() {
       void emit('janela:onde', { chave: floatKey, saved }).catch(() => {});
     }, 400);
   });
+  // fixada por cima da última vez: liga de novo (no KDE Wayland, a regra já cuida disso)
+  const s = floatUi.open[floatKey];
+  if (s?.top && !s.rule) setTimeout(() => void setOnTop(true, true), 700);
   void env();
 }
 
-/** Por cima das outras janelas. No Wayland o app não decide: explica como fazer. */
-export async function setOnTop(on: boolean) {
+const kdeWayland = (e: Env | null) => !!e?.wayland && /kde/i.test(e.area);
+
+/**
+ * Por cima das outras janelas. Windows e X11: o app decide. KDE com Wayland: script do KWin
+ * e, se ele não confirmar, a regra de janela (com a confirmação da pessoa). Outros Wayland:
+ * explica como fazer pelo menu da janela.
+ */
+export async function setOnTop(on: boolean, quiet = false): Promise<boolean> {
   const e = await env();
-  const ok = await invoke<boolean>('janela_por_cima', { chave: floatKey, ligar: on }).catch(() => false);
   const cur = floatUi.open[floatKey];
-  if (cur) {
-    cur.top = on;
+  const save = (patch: Partial<Saved>) => {
+    if (!floatUi.open[floatKey]) return;
+    Object.assign(floatUi.open[floatKey], patch);
     persist();
-  }
-  if (on && !ok) {
-    const kde = /kde/i.test(e?.area ?? '');
-    toast(
-      kde
-        ? 'No KDE com Wayland o app não consegue se pôr por cima sozinho: use Alt+F3 nesta janela, Mais ações, “Manter acima das outras”.'
-        : 'No Wayland o app não consegue se pôr por cima sozinho: use o menu da janela do sistema (no GNOME, Alt+Espaço, “Sempre por cima”).'
+  };
+  if (kdeWayland(e)) {
+    if (!on && cur?.rule) {
+      await invoke('janela_regra_kde', { chave: floatKey, ligar: false }).catch((x) => toast(String(x)));
+      save({ rule: false });
+    }
+    const done = await invoke<boolean>('janela_por_cima_kde', { chave: floatKey, ligar: on }).catch(() => false);
+    save({ top: on });
+    if (done || !on) return done || !on;
+    if (quiet) return false;
+    const r = await ask(
+      'O KDE não confirmou',
+      'O script do KWin não conseguiu pôr esta janela por cima. A alternativa é uma regra de janela do KDE (“Manter acima”, só para esta janela), gravada em ~/.config/kwinrulesrc sem mexer nas suas outras regras. Ela sai quando você desligar “Por cima”.',
+      [['y', 'Criar a regra', 'pri'], ['', 'Agora não']]
     );
+    if (r !== 'y') return false;
+    const ok = await invoke<boolean>('janela_regra_kde', { chave: floatKey, ligar: true }).catch((x) => {
+      toast(String(x));
+      return false;
+    });
+    save({ rule: ok });
+    if (ok) toast('Regra criada. Se a janela ainda não ficou por cima, feche e abra de novo.');
+    return ok;
+  }
+  const ok = await invoke<boolean>('janela_por_cima', { chave: floatKey, ligar: on }).catch(() => false);
+  save({ top: on });
+  if (on && !ok && !quiet) {
+    toast('No Wayland o app não consegue se pôr por cima sozinho: use o menu da janela do sistema (no GNOME, Alt+Espaço, “Sempre por cima”).');
   }
   return ok;
 }

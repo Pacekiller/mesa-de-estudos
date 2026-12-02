@@ -18,6 +18,7 @@
   import { ask } from '../ui/dialogs.svelte';
   import Icon from '../ui/Icon.svelte';
   import ShortcutsDialog from './ShortcutsDialog.svelte';
+  import { canFloat, floatUi, hideDesk } from '../float/float.svelte';
   import { comboFor, keysUi, matches, typing } from '../core/shortcuts.svelte';
 
   let { scroller, onbackup, onusers, onserver, onexts }: {
@@ -175,6 +176,9 @@
     {/if}
     <button class="btn" type="button" aria-pressed={globalUi.bib} title="Bibliografia da conta (fica por cima de qualquer mesa)" onclick={() => (globalUi.bib ? closeBib() : openBib())}>Bibliografia</button>
     <button class="btn" type="button" aria-pressed={calcUi.open} title="Calculadora (fica por cima de qualquer mesa)" onclick={() => { globalUi.hidden = false; calcUi.open = !calcUi.open; }}>Calculadora</button>
+    {#if canFloat() && Object.keys(floatUi.open).length}
+      <button class="btn" type="button" title="Esconde a mesa e deixa só as janelas dos widgets; o ícone da Mesa na bandeja do sistema a traz de volta" onclick={() => void hideDesk()}>Esconder mesa</button>
+    {/if}
     <button class="btn" type="button" onclick={onexts}>Extensões</button>
     <button class="btn look-btn" type="button" bind:this={lookBtn} aria-haspopup="dialog" aria-expanded={lookOpen} onclick={toggleLook}>Aparência</button>
     <button class="btn" type="button" onclick={onbackup}>Backup</button>

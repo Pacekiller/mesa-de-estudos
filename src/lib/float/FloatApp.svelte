@@ -4,7 +4,7 @@
   import { getDef } from '../core/registry.svelte';
   import { whereName } from '../core/desks.svelte';
   import Icon from '../ui/Icon.svelte';
-  import { announce, floatKey, floatUi, leaveWindow, setOnTop } from './float.svelte';
+  import { announce, floatKey, floatUi, leaveWindow, setOnTop, showDesk } from './float.svelte';
 
   /**
    * Janela de um widget (0.7.0, M5): só o widget, com uma barra própria que arrasta a janela
@@ -57,6 +57,7 @@
       <span class="fw-title" data-tauri-drag-region>Mesa de Estudos</span>
     {/if}
     <button class="hb" class:on={top} type="button" aria-pressed={top} title="Manter por cima das outras janelas" onclick={async () => { top = !top; await setOnTop(top); }}><Icon name="pin" /></button>
+    <button class="btn" type="button" title="Mostra a mesa (se estiver escondida, ela volta)" onclick={() => void showDesk()}>Mesa</button>
     <button class="btn" type="button" title="Fecha esta janela e devolve o widget à mesa" onclick={() => void leaveWindow()}>Voltar à mesa</button>
     <button class="hb" type="button" aria-label="Minimizar" title="Minimizar" onclick={minimize}>–</button>
   </header>
