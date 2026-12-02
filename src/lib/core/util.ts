@@ -21,6 +21,11 @@ export const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS
 
 /** Entrega um arquivo para download (no app instalado, vai para a pasta de downloads). */
 export function saveBlob(blob: Blob, name: string) {
+  // No app instalado, a janela "Salvar como" do sistema (savefile.ts).
+  if (isTauri()) {
+    void import('./savefile').then((m) => m.saveFile(blob, name)).catch(() => {});
+    return;
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;

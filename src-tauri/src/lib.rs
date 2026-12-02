@@ -61,6 +61,39 @@ async fn voz_ler(nome: String, estado: tauri::State<'_, voz::Escolhidos>) -> Res
   Ok(tauri::ipc::Response::new(dados))
 }
 
+/* ------------------------------------------------------------- salvar arquivo */
+
+/// Nome sugerido seguro: sem pastas nem caracteres que algum sistema recusa.
+fn nome_seguro(nome: &str) -> String {
+  let limpo: String = nome.chars().map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c }).collect();
+  let limpo = limpo.trim().trim_start_matches('.').to_string();
+  if limpo.is_empty() { "arquivo".into() } else { limpo.chars().take(180).collect() }
+}
+
+/// "Salvar como" do sistema e grava os bytes recebidos (backup, exportações). Devolve o
+/// caminho gravado, ou None se a pessoa cancelou.
+#[tauri::command]
+async fn arquivo_salvar(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> Result<Option<String>, String> {
+  let tauri::ipc::InvokeBody::Raw(dados) = request.body() else {
+    return Err("conteúdo inválido".into());
+  };
+  let nome = request
+    .headers()
+    .get("x-nome")
+    .and_then(|v| v.to_str().ok())
+    .map(|v| url::form_urlencoded::parse(format!("n={v}").as_bytes()).next().map(|(_, n)| n.into_owned()).unwrap_or_default())
+    .unwrap_or_default();
+  let nome = nome_seguro(&nome);
+  let mut dialogo = app.dialog().file().set_title("Salvar").set_file_name(&nome);
+  if let Some((_, ext)) = nome.rsplit_once('.') {
+    dialogo = dialogo.add_filter(ext.to_uppercase(), &[ext]);
+  }
+  let Some(destino) = dialogo.blocking_save_file() else { return Ok(None) };
+  let caminho = destino.into_path().map_err(|e| format!("Caminho inválido: {e}"))?;
+  tokio::fs::write(&caminho, dados).await.map_err(|e| format!("Não foi possível gravar {}: {e}", caminho.display()))?;
+  Ok(Some(caminho.display().to_string()))
+}
+
 /* ------------------------------------------------ widgets em janela (0.7.0, M5) */
 
 #[tauri::command]
@@ -194,6 +227,7 @@ pub fn run() {
       google_sign_out,
       voz_escolher,
       voz_ler,
+      arquivo_salvar,
       janela_abrir,
       janela_fechar,
       janela_focar,
@@ -208,4 +242,15 @@ pub fn run() {
     ])
     .run(tauri::generate_context!())
     .expect("error while building tauri application");
+}
+
+#[cfg(test)]
+mod testes {
+  #[test]
+  fn nome_seguro_sem_pastas() {
+    assert_eq!(super::nome_seguro("mesa-de-estudos-2026-12-02.zip"), "mesa-de-estudos-2026-12-02.zip");
+    assert_eq!(super::nome_seguro("../../etc/passwd"), "_.._etc_passwd");
+    assert_eq!(super::nome_seguro("  "), "arquivo");
+    assert_eq!(super::nome_seguro("a:b?.zip"), "a_b_.zip");
+  }
 }

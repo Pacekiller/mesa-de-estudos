@@ -3,14 +3,19 @@ import { normalize } from './backend';
 import { desk, deskOf, exportAll, restoreWidget, touch } from './desk.svelte';
 import { desks, NAME_MAX } from './desks.svelte';
 import { annots, exportAccount, ideas, mapItems, mapLinks, refs, tags, type AnnotRec, type IdeaRec, type MapItem, type MapLink, type RefRec, type TagRec } from './account.svelte';
-import { citedImageKeys, imageBlob, importImage } from './files.svelte';
+import { citedImageKeys, imageBlob, importDocument, importImage, PDF } from './files.svelte';
+import { Zip, ZipPassThrough, strToU8, strFromU8, unzip } from 'fflate';
 import { clone, uid } from './util';
 import { localStore } from './localstore';
 
 /**
  * Backup e importação com merge.
  *
- * O backup (versão 4) leva as mesas, os widgets, a Gaveta, o mapa global e as imagens citadas.
+ * O backup (versão 5, 0.7.0) é um .zip: backup.json com as mesas, os widgets, a Gaveta, o mapa
+ * global, a Bibliografia e as anotações, e a pasta arquivos/ com as imagens citadas e os PDFs
+ * (das referências e dos widgets PDF), com as mesmas chaves. Assim um app sem conta importa a
+ * mesa inteira de outro. O backup antigo (versão 4, um .json com as imagens dentro) continua
+ * sendo lido.
  * Importar não substitui nada: entra o que não existe; widget idêntico ao que já está aqui é
  * ignorado; e os conflitos vão para uma tela de revisão, lado a lado:
  *   - a mesma chave com conteúdo diferente (versões do mesmo widget);
@@ -27,6 +32,14 @@ export interface BackupImage {
   data: string;
 }
 
+/** Arquivo do backup .zip: imagem ou PDF, com a chave que os widgets e as referências citam. */
+export interface BackupFile {
+  key: string;
+  name: string;
+  mime: string;
+  data: Uint8Array;
+}
+
 export interface Backup {
   desks: DeskRec[];
   widgets: WidgetRec[];
@@ -39,31 +52,105 @@ export interface Backup {
   /** Anotações dos PDFs (fase 5). */
   annots: AnnotRec[] | null;
   images: BackupImage[];
+  /** Backup .zip (versão 5): imagens e PDFs em arquivos. */
+  files: BackupFile[];
 }
 
 /* ------------------------------------------------------------------ gerar */
 
-const toDataUrl = (b: Blob) =>
-  new Promise<string>((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(String(r.result));
-    r.onerror = () => rej(r.error);
-    r.readAsDataURL(b);
-  });
-
-export async function buildBackup(withImages: boolean): Promise<{ text: string; images: number; missing: number }> {
-  const widgets = exportAll();
-  const images: BackupImage[] = [];
-  let missing = 0;
-  if (withImages) {
-    for (const key of await citedImageKeys(widgets.map((w) => JSON.stringify(w.data)))) {
-      const got = await imageBlob(key);
-      if (got) images.push({ key, name: got.name, data: await toDataUrl(got.blob) });
-      else missing++;
-    }
+/** Chaves dos PDFs: os das referências e os dos widgets PDF soltos. */
+function docKeys(widgets: WidgetRec[]): string[] {
+  const out = new Set<string>();
+  for (const r of refs.list) if (r.file) out.add(r.file);
+  for (const w of widgets) {
+    const d = w.data as { file?: unknown; ref?: unknown };
+    if (w.type === 'pdf' && !d?.ref && typeof d?.file === 'string' && okKey(d.file)) out.add(d.file);
   }
-  const text = JSON.stringify({ app: 'mesa-de-estudos', v: 4, desks: desks.snapshot(), widgets, ...exportAccount(), images }, null, 1);
-  return { text, images: images.length, missing };
+  return [...out];
+}
+
+const extOf = (mime: string) => ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', [PDF]: 'pdf' })[mime] ?? 'bin';
+
+export interface ZipResult {
+  blob: Blob;
+  images: number;
+  docs: number;
+  /** Arquivos que não estavam disponíveis agora (sem rede, Drive sem conexão, apagado). */
+  missing: number;
+}
+
+/**
+ * Backup .zip. `withFiles`: inclui as imagens citadas e os PDFs. Os arquivos vão sem
+ * compressão (imagem e PDF já são comprimidos) e são escritos um de cada vez.
+ */
+export async function buildBackupZip(withFiles: boolean, progress?: (done: number, total: number) => void): Promise<ZipResult> {
+  const widgets = exportAll();
+  const chunks: Uint8Array[] = [];
+  let fail: unknown = null;
+  const zip = new Zip((err, data) => {
+    if (err) fail = err;
+    else chunks.push(data);
+  });
+  const put = (path: string, data: Uint8Array) => {
+    const f = new ZipPassThrough(path);
+    zip.add(f);
+    f.push(data, true);
+  };
+  const manifest: { key: string; name: string; mime: string; path: string }[] = [];
+  let images = 0;
+  let docs = 0;
+  let missing = 0;
+  if (withFiles) {
+    const imgKeys = await citedImageKeys(widgets.map((w) => JSON.stringify(w.data)));
+    const all = [...imgKeys.map((k) => ({ k, doc: false })), ...docKeys(widgets).map((k) => ({ k, doc: true }))];
+    let done = 0;
+    for (const { k, doc } of all) {
+      progress?.(done++, all.length);
+      const got = await imageBlob(k).catch(() => null);
+      if (!got) {
+        missing++;
+        continue;
+      }
+      const mime = got.blob.type || (doc ? PDF : 'image/png');
+      const path = `arquivos/${k}.${extOf(mime)}`;
+      put(path, new Uint8Array(await got.blob.arrayBuffer()));
+      manifest.push({ key: k, name: got.name, mime, path });
+      if (doc) docs++;
+      else images++;
+    }
+    progress?.(all.length, all.length);
+  }
+  const json = JSON.stringify({ app: 'mesa-de-estudos', v: 5, desks: desks.snapshot(), widgets, ...exportAccount(), images: [], files: manifest }, null, 1);
+  put('backup.json', strToU8(json));
+  zip.end();
+  if (fail) throw fail;
+  return { blob: new Blob(chunks as BlobPart[], { type: 'application/zip' }), images, docs, missing };
+}
+
+/** Lê um backup: .zip (versão 5) ou .json (versões anteriores). */
+export async function readBackupFile(f: Blob): Promise<Backup> {
+  const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+  if (!(head[0] === 0x50 && head[1] === 0x4b)) return parseBackup(await f.text());
+  const raw = new Uint8Array(await f.arrayBuffer());
+  const entries = await new Promise<Record<string, Uint8Array>>((res, rej) =>
+    unzip(raw, (err, data) => (err ? rej(new Error('Este .zip não pôde ser lido (arquivo corrompido?).')) : res(data)))
+  );
+  const main = entries['backup.json'];
+  if (!main) throw new Error('Este .zip não é um backup da Mesa de Estudos (falta o backup.json).');
+  const b = parseBackup(strFromU8(main));
+  let p: any = {};
+  try {
+    p = JSON.parse(strFromU8(main));
+  } catch {}
+  for (const m of Array.isArray(p.files) ? p.files : []) {
+    if (!m || !okKey(m.key) || typeof m.path !== 'string') continue;
+    const data = entries[m.path];
+    if (!data) continue;
+    const mime = typeof m.mime === 'string' ? m.mime : '';
+    if (mime !== PDF && !/^image\/(png|jpeg|webp|gif)$/.test(mime)) continue;
+    b.files.push({ key: m.key, name: String(m.name ?? '').slice(0, 180), mime, data });
+  }
+  return b;
 }
 
 /* ------------------------------------------------------------------- ler */
@@ -119,7 +206,7 @@ export function parseBackup(text: string): Backup {
   const images = (Array.isArray(p?.images) ? p.images : []).filter(
     (i: any) => i && okKey(i.key) && typeof i.data === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(i.data)
   ) as BackupImage[];
-  return { desks: deskRows, widgets, ideas: rows(p.ideas), tags: rows(p.tags), mapItems: rows(p.mapItems), mapLinks: rows(p.mapLinks), refs: rows(p.refs), annots: rows(p.annots), images };
+  return { desks: deskRows, widgets, ideas: rows(p.ideas), tags: rows(p.tags), mapItems: rows(p.mapItems), mapLinks: rows(p.mapLinks), refs: rows(p.refs), annots: rows(p.annots), images, files: [] };
 }
 
 /* ------------------------------------------------- mesa sem conta → conta */
@@ -147,7 +234,8 @@ export async function localBackup(): Promise<Backup | null> {
       mapLinks: await list('map_links'),
       refs: await list('refs'),
       annots: await list('annots'),
-      images: []
+      images: [],
+      files: []
     })
   );
 }
@@ -235,6 +323,8 @@ export interface Summary {
   kept: number;
   same: number;
   images: number;
+  /** PDFs (0.7.0, backup .zip). */
+  docs: number;
   ideas: number;
   mapItems: number;
   refs: number;
@@ -257,12 +347,21 @@ function mergeList<T extends { id: string; updatedAt: number }>(coll: { items: R
 
 export async function applyImport(plan: Plan): Promise<Summary> {
   const b = plan.backup;
-  const sum: Summary = { desks: 0, added: 0, replaced: 0, both: 0, kept: 0, same: plan.same, images: 0, ideas: 0, mapItems: 0, refs: 0 };
+  const sum: Summary = { desks: 0, added: 0, replaced: 0, both: 0, kept: 0, same: plan.same, images: 0, docs: 0, ideas: 0, mapItems: 0, refs: 0 };
   // Imagens antes dos widgets, para já estarem no lugar quando eles abrirem.
   for (const img of b.images) {
     try {
       const blob = await (await fetch(img.data)).blob();
       if (await importImage(img.key, blob, img.name)) sum.images++;
+    } catch {}
+  }
+  // Backup .zip: imagens e PDFs com as mesmas chaves (o que já está aqui não muda).
+  for (const f of b.files) {
+    try {
+      const blob = new Blob([f.data as BlobPart], { type: f.mime });
+      if (f.mime === PDF) {
+        if (await importDocument(f.key, blob, f.name)) sum.docs++;
+      } else if (await importImage(f.key, blob, f.name)) sum.images++;
     } catch {}
   }
   for (const d of plan.newDesks) {
@@ -303,7 +402,7 @@ export async function applyImport(plan: Plan): Promise<Summary> {
   const onMap = new Set(mapItems.list.map((i) => i.widget));
   sum.mapItems = mergeList(mapItems, b.mapItems ?? [], (i) => (onMap.has(i.widget) && !mapItems.items[i.id] ? null : { ...i, tags: mapTags(i.tags) }));
   mergeList(mapLinks, b.mapLinks ?? [], (l) => (mapItems.items[l.a] && mapItems.items[l.b] ? l : null));
-  // Referências: entram com os grupos trocados; o PDF só fica se o arquivo existe aqui.
+  // Referências: entram com os grupos trocados; o PDF vem no backup .zip (mesma chave).
   sum.refs = mergeList(refs, b.refs ?? [], (r) => ({ ...r, tags: mapTags(r.tags) }));
   mergeList(annots, b.annots ?? [], (a) => a);
   return sum;

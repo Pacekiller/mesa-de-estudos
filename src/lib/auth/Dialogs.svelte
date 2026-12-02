@@ -5,9 +5,10 @@
     type Account, type Invite, type ServerSettings
   } from '../core/session.svelte';
   import { ROLE_HELP, ROLE_LABEL, type Role } from '../core/types';
-  import { saveBlob } from '../core/util';
   import { desks } from '../core/desks.svelte';
-  import { applyImport, buildBackup, parseBackup, planImport, type Plan } from '../core/importer';
+  import { applyImport, buildBackupZip, planImport, readBackupFile, type Plan } from '../core/importer';
+  import { saveFile } from '../core/savefile';
+  import { fmtBytes } from '../core/files.svelte';
   import MergeReview from './MergeReview.svelte';
 
   let {
@@ -110,11 +111,20 @@
     busy = true;
     msg = 'Gerando o backup…';
     try {
-      const r = await buildBackup(withImages);
-      saveBlob(new Blob([r.text], { type: 'application/json' }), `mesa-de-estudos-${new Date().toISOString().slice(0, 10)}.json`);
-      msg = `Backup gerado${withImages ? ` com ${r.images} imagem${r.images === 1 ? '' : 's'}` : ', sem as imagens'}.` + (r.missing ? ` ${r.missing} imagem${r.missing > 1 ? 's' : ''} não ${r.missing > 1 ? 'estavam disponíveis' : 'estava disponível'} agora (sem rede?) e ficou de fora.` : '');
-    } catch {
-      msg = 'Não foi possível gerar o backup.';
+      const r = await buildBackupZip(withImages, (done, total) => (msg = `Gerando o backup… arquivo ${Math.min(done + 1, total)} de ${total}`));
+      msg = 'Salvando…';
+      const where = await saveFile(r.blob, `mesa-de-estudos-${new Date().toISOString().slice(0, 10)}.zip`);
+      if (where === null) {
+        msg = 'Backup cancelado.';
+        busy = false;
+        return;
+      }
+      const n = (k: number, um: string, varios: string) => `${k} ${k === 1 ? um : varios}`;
+      msg =
+        `Backup gerado (${fmtBytes(r.blob.size)})${withImages ? ` com ${n(r.images, 'imagem', 'imagens')} e ${n(r.docs, 'PDF', 'PDFs')}` : ', sem as imagens e os PDFs'}${where ? ` em ${where}` : ''}.` +
+        (r.missing ? ` ${n(r.missing, 'arquivo não estava disponível', 'arquivos não estavam disponíveis')} agora (sem rede, ou o Google Drive desconectado) e ${r.missing > 1 ? 'ficaram' : 'ficou'} de fora.` : '');
+    } catch (e) {
+      msg = `Não foi possível gerar o backup${e instanceof Error && e.message ? `: ${e.message}` : '.'}`;
     }
     busy = false;
   }
@@ -124,7 +134,8 @@
     if (fileInput) fileInput.value = '';
     if (!f) return;
     try {
-      const p = planImport(parseBackup(await f.text()));
+      msg = 'Lendo o backup…';
+      const p = planImport(await readBackupFile(f));
       if (p.conflicts.length) {
         plan = p;
         msg = '';
@@ -149,6 +160,7 @@
       s.same ? n(s.same, 'já estava igual', 'já estavam iguais') : '',
       s.desks ? n(s.desks, 'mesa nova', 'mesas novas') : '',
       s.images ? n(s.images, 'imagem', 'imagens') : '',
+      s.docs ? n(s.docs, 'PDF', 'PDFs') : '',
       s.ideas ? n(s.ideas, 'ideia', 'ideias') : '',
       s.mapItems ? n(s.mapItems, 'item do mapa global', 'itens do mapa global') : '',
       s.refs ? n(s.refs, 'referência', 'referências') : ''
@@ -171,13 +183,13 @@
     {#if plan}
       <MergeReview {plan} onapply={() => plan && finish(plan)} oncancel={() => { plan = null; msg = 'Importação cancelada: nada mudou.'; }} />
     {:else}
-      <p>O arquivo leva todas as suas mesas ({desks.list.length}), todos os widgets, abertos e salvos ({Object.keys(desk.widgets).length}), a Gaveta de ideias, o mapa global e, se marcado, as imagens.</p>
+      <p>O arquivo (.zip) leva todas as suas mesas ({desks.list.length}), todos os widgets, abertos e salvos ({Object.keys(desk.widgets).length}), a Gaveta de ideias, o mapa global, a Bibliografia com as anotações e, se marcado, as imagens e os PDFs (das referências e dos widgets PDF, inclusive os do Google Drive). Serve para levar a mesa inteira a outro computador, com ou sem conta.</p>
       <p>Importar não apaga nada: entra o que não existe, o que já está igual é ignorado, e os conflitos (o mesmo widget em outra versão, ou outro com o mesmo tipo e título) abrem uma revisão lado a lado.</p>
-      <label class="row" for="bk-img"><input id="bk-img" type="checkbox" bind:checked={withImages} /> Incluir as imagens (o arquivo fica maior)</label>
+      <label class="row" for="bk-img"><input id="bk-img" type="checkbox" bind:checked={withImages} /> Incluir as imagens e os PDFs (o arquivo fica maior)</label>
       <div class="row">
         <button class="btn pri" type="button" disabled={busy} onclick={download}>Baixar backup</button>
         <label class="btn" for="bk-file">Importar de um arquivo…</label>
-        <input id="bk-file" type="file" accept=".json,application/json" bind:this={fileInput} onchange={importFile} hidden />
+        <input id="bk-file" type="file" accept=".zip,.json,application/zip,application/json" bind:this={fileInput} onchange={importFile} hidden />
       </div>
     {/if}
   {:else if which === 'users'}

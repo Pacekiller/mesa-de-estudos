@@ -608,6 +608,26 @@ export async function imageBlob(key: string): Promise<{ blob: Blob; w: number; h
 }
 
 /**
+ * Importação de backup (0.7.0): guarda o PDF com a chave que a referência ou o widget cita.
+ * Se ele já está aqui, nada muda; com conta, entra na fila de envio ao servidor. Devolve true
+ * quando o PDF era novo.
+ */
+export async function importDocument(key: string, input: Blob, name = ''): Promise<boolean> {
+  if (!/^[a-z0-9]{6,40}$/.test(key)) return false;
+  if (!(await looksLikePdf(input))) return false;
+  const st = await localStore();
+  if (await st.getFile(files.scope, key)) return false;
+  const blob = input.type === PDF ? input : new Blob([input], { type: PDF });
+  await st.putFile({
+    scope: files.scope, key, blob, mime: PDF, size: blob.size, w: 0, h: 0,
+    created: Date.now(), state: files.account ? 'pending' : 'local', name: safeName(name || 'documento.pdf')
+  });
+  await refresh();
+  kick();
+  return true;
+}
+
+/**
  * Importação de backup: guarda a imagem com a chave que os widgets citam. Se ela já está aqui,
  * nada muda; com conta, entra na fila de envio (se o servidor já a tem, o envio só confirma).
  * Devolve true quando a imagem era nova.
