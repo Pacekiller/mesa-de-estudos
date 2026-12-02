@@ -203,22 +203,21 @@ export function modelPath(rel: string): string | null {
   return null;
 }
 
-/** Importa a pasta baixada com scripts/baixar-voz.sh (sem servidor, ou sem rede). */
-export async function importModel(list: FileList | File[]): Promise<void> {
+/** Guarda arquivos da voz vindos do disco e confere se a voz ficou completa. */
+async function storeImported(items: { name: string; size: number; read: () => Promise<Blob> }[]): Promise<void> {
   model.error = '';
-  const files = [...list].map((f) => ({ f, name: modelPath((f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name) })).filter((x) => x.name);
-  if (!files.some((x) => x.name === 'vozes.json') && !(await storedNames()).has('vozes.json')) {
+  if (!items.some((x) => x.name === 'vozes.json') && !(await storedNames()).has('vozes.json')) {
     model.state = 'error';
     model.error = 'Esta pasta não tem a voz: escolha a pasta "phonon" que o scripts/baixar-voz.sh criou (com pt/, en/, voices/ e vozes.json).';
     return;
   }
   model.state = 'downloading';
-  model.total = files.reduce((a, x) => a + x.f.size, 0);
+  model.total = items.reduce((a, x) => a + x.size, 0);
   model.loaded = 0;
   try {
-    for (const { f, name } of files) {
-      await putFile(name!, f);
-      model.loaded += f.size;
+    for (const x of items) {
+      await putFile(x.name, await x.read());
+      model.loaded += x.size;
     }
     const miss = await missing();
     model.voices = await readVoices();
@@ -230,6 +229,37 @@ export async function importModel(list: FileList | File[]): Promise<void> {
     model.state = 'error';
     model.error = /QuotaExceeded|quota/i.test(String(e)) ? 'Sem espaço neste dispositivo para guardar a voz.' : `Não foi possível importar: ${String((e as Error)?.message ?? e)}`;
   }
+}
+
+/** Importa a pasta baixada com scripts/baixar-voz.sh (no navegador: seletor de pasta da página). */
+export async function importModel(list: FileList | File[]): Promise<void> {
+  const files = [...list]
+    .map((f) => ({ f, name: modelPath((f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name) }))
+    .filter((x): x is { f: File; name: string } => !!x.name);
+  await storeImported(files.map(({ f, name }) => ({ name, size: f.size, read: async () => f })));
+}
+
+/**
+ * No app instalado: o WebView do Linux não escolhe pastas, então o seletor nativo abre no
+ * Rust (src-tauri/src/voz.rs), que devolve os arquivos da voz achados na pasta.
+ */
+export async function importModelDesktop(): Promise<void> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  let list: { nome: string; tamanho: number }[];
+  try {
+    list = await invoke('voz_escolher');
+  } catch (e) {
+    model.state = 'error';
+    model.error = `Não foi possível abrir o seletor de pastas: ${String(e)}`;
+    return;
+  }
+  if (!list.length) {
+    if (model.state !== 'stored') {
+      model.error = 'Nenhum arquivo da voz nessa pasta (ou a escolha foi cancelada). Escolha a pasta "phonon".';
+    }
+    return;
+  }
+  await storeImported(list.map((x) => ({ name: x.nome, size: x.tamanho, read: async () => new Blob([await invoke<ArrayBuffer>('voz_ler', { nome: x.nome })]) })));
 }
 
 export async function removeModel(): Promise<void> {

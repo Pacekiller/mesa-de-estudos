@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+  import { isDesktop } from '../core/google.svelte';
   import {
-    cancelDownload, checkModel, defaultVoice, downloadModel, hasSystemVoice, importModel, model, MODEL_MB, modelSource, narr, pause, removeModel,
+    cancelDownload, checkModel, defaultVoice, downloadModel, hasSystemVoice, importModel, importModelDesktop, model, MODEL_MB, modelSource, narr, pause, removeModel,
     resume, settingsChanged, skip, start, stop, systemVoices, voiceCfg, type Position
   } from './voice.svelte';
 
@@ -83,7 +84,7 @@
         {#if model.error}<p class="err" role="alert">{model.error}</p>{/if}
         <div class="row">
           {#if source}<button class="btn pri" type="button" onclick={downloadModel}>Baixar a voz</button>{/if}
-          <button class="btn" class:pri={!source} type="button" onclick={() => picker?.click()}>Importar do disco…</button>
+          <button class="btn" class:pri={!source} type="button" onclick={() => (isDesktop() ? importModelDesktop() : picker?.click())}>Importar do disco…</button>
           {#if hasSystemVoice()}<button class="btn" type="button" onclick={useSystem}>Usar a voz do sistema</button>{/if}
           <input type="file" hidden webkitdirectory multiple bind:this={picker} aria-label="Pasta da voz" onchange={(e) => { const f = e.currentTarget.files; if (f?.length) void importModel(f); e.currentTarget.value = ''; }} />
         </div>
