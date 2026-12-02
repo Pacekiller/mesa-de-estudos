@@ -330,6 +330,13 @@ conta só lê e altera os próprios widgets.
   conectado ao Google: confira no primeiro `npm run tauri dev`.
 - No Linux, o cofre de senhas usa o Secret Service (GNOME Keyring ou KWallet); sem um
   deles ativo, conectar o Google no app instalado falha com uma mensagem.
+- Pendente para depois da 0.7.0: as extensões aprovadas não recebem as referências da
+  bibliografia pela ponte de mensagens (nem a lista das menções `ref@`). Ficaram de fora
+  da 0.7.0 de propósito; rever numa versão seguinte, enviando só autor, título e ano.
+- Pendente para depois da 0.7.0: as referências citadas com `ref@` não aparecem como nós no
+  mapa mental global, que continua só com widgets. A referência mostra quem a cita na lista
+  "Citado em". Avaliar numa versão seguinte se o mapa passa a mostrá-las, com a ligação
+  automática tracejada.
 
 ## Histórico por etapa
 
