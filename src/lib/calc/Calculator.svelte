@@ -24,6 +24,9 @@
 
 <script lang="ts">
   import { CalcError, evaluate, formatResult, inputOf } from './calc';
+  import { globalUi, raise } from '../global/global.svelte';
+
+  let z = $state(raise());
 
   const W = 288;
   let expr = $state('');
@@ -190,7 +193,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="calc" role="dialog" aria-label="Calculadora" tabindex="-1" bind:this={box} style="left:{pos.x}px;top:{pos.y}px;width:{W}px" onkeydown={keys}>
+<div class="calc" class:hidden={globalUi.hidden} role="dialog" aria-label="Calculadora" tabindex="-1" bind:this={box} style="left:{pos.x}px;top:{pos.y}px;width:{W}px;z-index:{z}" onkeydown={keys} onpointerdowncapture={() => (z = raise())}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="hd" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
     <b>Calculadora</b>
@@ -224,7 +227,8 @@
 </div>
 
 <style>
-  .calc { position: fixed; z-index: 850; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22); display: flex; flex-direction: column; overflow: hidden; font-size: 13px; }
+  .calc.hidden { display: none; }
+  .calc { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22); display: flex; flex-direction: column; overflow: hidden; font-size: 13px; }
   .hd { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 12px; cursor: move; user-select: none; border-bottom: 1px solid var(--line); background: var(--panel-2); touch-action: none; }
   .disp { padding: 8px 10px 4px; display: flex; flex-direction: column; gap: 2px; }
   .disp .inp { font: 500 22px/1.2 var(--f-mono, monospace); text-align: right; padding: 6px 8px; width: 100%; box-sizing: border-box; }

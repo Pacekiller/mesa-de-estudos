@@ -11,7 +11,7 @@ import Srs from './Srs.svelte';
 import Cornell from './Cornell.svelte';
 import Calendar from './Calendar.svelte';
 import PdfFile from './PdfFile.svelte';
-import Bibliography from '../bib/BibLazy.svelte';
+import BibShortcut from '../bib/BibShortcut.svelte';
 import { refs } from '../core/account.svelte';
 import { authorsShort } from '../bib/bibtex';
 import Kanban from './Kanban.svelte';
@@ -205,10 +205,12 @@ registerWidget({
       .join('')
 });
 registerWidget({
-  type: 'bib', group: 'escrita', name: 'Bibliografia', icon: 'book',
-  size: { w: 1000, h: 560 }, min: { w: 520, h: 320 }, maximizable: true,
+  // Desde a 0.7.0 a Bibliografia é um painel global (src/lib/global/BibPanel.svelte); os
+  // widgets antigos ficam como atalho para ele.
+  type: 'bib', group: 'escrita', name: 'Bibliografia', icon: 'book', legacy: true,
+  size: { w: 320, h: 200 }, min: { w: 240, h: 150 },
   create: () => ({ cols: ['file', 'author', 'title', 'year', 'venue', 'progress'], sort: { key: 'added', dir: -1 }, group: '', sel: '' }),
-  component: Bibliography,
+  component: BibShortcut,
   toHtml: () =>
     `<ol>${refs.list
       .slice()

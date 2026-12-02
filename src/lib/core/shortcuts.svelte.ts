@@ -37,6 +37,7 @@ export const ACTIONS: Action[] = [
   { id: 'desk.next', label: 'Ir para a próxima mesa', scope: 'mesa', def: 'Ctrl+Alt+PageDown' },
   { id: 'desk.prev', label: 'Voltar para a mesa anterior', scope: 'mesa', def: 'Ctrl+Alt+PageUp' },
   { id: 'desk.map', label: 'Abrir ou fechar o mapa global', scope: 'mesa', def: 'Ctrl+Alt+G' },
+  { id: 'global.toggle', label: 'Mostrar ou esconder os painéis globais (calculadora, Bibliografia e widgets destacados)', scope: 'mesa', def: 'Ctrl+Alt+P' },
   { id: 'desk.help', label: 'Abrir esta tela de atalhos', scope: 'mesa', def: '?' },
   { id: 'w.tools', label: 'Mostrar por um momento a barra de ferramentas escondida do widget em foco', scope: 'mesa', def: 'Ctrl+Alt+B' }
 ];

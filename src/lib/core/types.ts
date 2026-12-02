@@ -77,6 +77,11 @@ export interface WidgetDef<T = any> {
   tools?: boolean;
   /** Botão "Maximizar" no cabeçalho: ocupa a área visível da mesa (sem fixar o widget). */
   maximizable?: boolean;
+  /**
+   * Tipo antigo, mantido só para os widgets que já existem: some do menu "+" para criação
+   * nova (ex.: Bibliografia, que virou painel global na 0.7.0).
+   */
+  legacy?: boolean;
   /** Grupo no menu "+". */
   group?: WidgetGroup;
   /** Número mostrado num selo antes do título (ex.: tarefas abertas). null esconde o selo. */

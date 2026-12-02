@@ -29,6 +29,8 @@
   import SocialDialogs from './lib/desk/SocialDialogs.svelte';
   import GoogleDialog from './lib/desk/GoogleDialog.svelte';
   import Calculator, { calcUi } from './lib/calc/Calculator.svelte';
+  import BibPanel from './lib/global/BibPanel.svelte';
+  import { globalUi } from './lib/global/global.svelte';
   import { google, googleUi, initGoogle, resetGoogle } from './lib/core/google.svelte';
   import { closeShared, dropShare, shared, socialUi, startSocial, stopSocial } from './lib/core/social.svelte';
   import { localStore } from './lib/core/localstore';
@@ -256,3 +258,4 @@
 <SocialDialogs bind:which={socialUi.which} />
 <GoogleDialog />
 {#if calcUi.open}<Calculator />{/if}
+{#if globalUi.bib}<BibPanel />{/if}

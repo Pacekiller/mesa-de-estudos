@@ -1,5 +1,6 @@
 <script lang="ts">
   import { calcUi } from '../calc/Calculator.svelte';
+  import { closeBib, globalUi, openBib, toggleGlobal } from '../global/global.svelte';
   import { registry } from '../core/registry.svelte';
   import { addWidget, awayFromOrigin, desk, deskOf, removeWidget, reopen, savedIn, savedOf, tidy } from '../core/desk.svelte';
   import { deskList, deskName, switchDesk } from '../core/desks.svelte';
@@ -51,7 +52,7 @@
 
   const ORDER: WidgetGroup[] = ['escrita', 'memoria', 'organizacao', 'ext'];
   const groups = $derived(
-    ORDER.map((g) => ({ g, defs: registry.defs.filter((d) => (d.group ?? 'organizacao') === g) })).filter((x) => x.defs.length)
+    ORDER.map((g) => ({ g, defs: registry.defs.filter((d) => (d.group ?? 'organizacao') === g && (!d.legacy || savedOf(d.type).length)) })).filter((x) => x.defs.length)
   );
   const totalSaved = $derived(Object.values(desk.widgets).filter((w) => savedIn(w)).length);
 
@@ -80,6 +81,10 @@
     plusOpen = false;
     mapView.open = false;
     closeShared();
+    if (d.legacy) {
+      if (d.type === 'bib') openBib();
+      return;
+    }
     if (d.type === 'notestack') {
       const st = incorporate();
       toast(st ? `${st.data.notes.length} notas adesivas incorporadas em “${st.title}”.` : 'Para incorporar, deixe ao menos duas notas adesivas abertas nesta mesa (permanentes não entram).');
@@ -128,7 +133,7 @@
     }
     if (keysUi.open) return;
     // Atalhos da mesa (personalizáveis). Sem Ctrl ou Alt, só valem fora de campos de texto.
-    for (const id of ['desk.add', 'desk.help', 'desk.menu', 'desk.next', 'desk.prev', 'desk.map']) {
+    for (const id of ['desk.add', 'desk.help', 'desk.menu', 'desk.next', 'desk.prev', 'desk.map', 'global.toggle']) {
       if (!matches(ev, id)) continue;
       if (!/^(Ctrl|Alt)\+/.test(comboFor(id)) && typing(ev.target)) return;
       ev.preventDefault();
@@ -139,6 +144,7 @@
         plusOpen = lookOpen = acctOpen = false;
         desksOpen = !desksOpen;
       } else if (id === 'desk.map') mapView.open = !mapView.open;
+      else if (id === 'global.toggle') toggleGlobal();
       else if (id === 'desk.next') step(1);
       else if (id === 'desk.prev') step(-1);
       else {
@@ -164,7 +170,11 @@
     <span class="save" data-s={statusKind}>{STATUS[desk.status]}</span>
     <button class="btn" type="button" aria-pressed={mapView.open} onclickcapture={() => closeShared()} title="Mapa mental global, com widgets de todas as mesas{comboFor('desk.map') ? ` (${comboFor('desk.map')})` : ''}" onclick={() => (mapView.open = !mapView.open)}>Mapa global</button>
     {#if !mapView.open && !shared.open}<button class="btn" type="button" onclick={() => tidy(scroller?.clientWidth ?? 1200)}>Organizar</button>{/if}
-    <button class="btn" type="button" aria-pressed={calcUi.open} title="Calculadora (fica por cima de qualquer mesa)" onclick={() => (calcUi.open = !calcUi.open)}>Calculadora</button>
+    {#if globalUi.hidden && (calcUi.open || globalUi.bib)}
+      <button class="btn gp-back" type="button" title="Os painéis globais estão escondidos{comboFor('global.toggle') ? ` (${comboFor('global.toggle')} mostra de novo)` : ''}" onclick={toggleGlobal}>Painéis escondidos</button>
+    {/if}
+    <button class="btn" type="button" aria-pressed={globalUi.bib} title="Bibliografia da conta (fica por cima de qualquer mesa)" onclick={() => (globalUi.bib ? closeBib() : openBib())}>Bibliografia</button>
+    <button class="btn" type="button" aria-pressed={calcUi.open} title="Calculadora (fica por cima de qualquer mesa)" onclick={() => { globalUi.hidden = false; calcUi.open = !calcUi.open; }}>Calculadora</button>
     <button class="btn" type="button" onclick={onexts}>Extensões</button>
     <button class="btn look-btn" type="button" bind:this={lookBtn} aria-haspopup="dialog" aria-expanded={lookOpen} onclick={toggleLook}>Aparência</button>
     <button class="btn" type="button" onclick={onbackup}>Backup</button>

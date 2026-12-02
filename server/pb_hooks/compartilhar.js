@@ -142,22 +142,9 @@ function sharedWidgets(app, share) {
   }
   // Calendário: o que liga a Google Agenda (agendas e eventos ocultos) é de quem compartilhou.
   for (const w of out) if (w.type === "calendar" && w.data && w.data.google) { w.data = Object.assign({}, w.data); delete w.data.google; }
-  // Bibliografia: a biblioteca é da conta, não do widget. Vão as fichas (sem os arquivos:
-  // os PDFs ficam na conta ou no Google Drive de quem compartilhou).
-  if (out.some((w) => w.type === "bib" && !w.gone)) {
-    const refs = app.findRecordsByFilter("refs", "owner = {:o}", "-addedAt", 5000, 0, { o: owner }).map((r) => ({
-      id: r.getString("key"),
-      citekey: r.getString("citekey"),
-      type: r.getString("type"),
-      fields: json(r, "fields", {}),
-      tags: json(r, "tags", []),
-      hasFile: !!r.getString("file"),
-      comment: r.getString("comment"),
-      addedAt: r.getInt("addedAt"),
-    }));
-    const groups = app.findRecordsByFilter("tags", "owner = {:o} && scope = 'bib'", "name", 300, 0, { o: owner }).map((t) => ({ id: t.getString("key"), name: t.getString("name") }));
-    for (const w of out) if (w.type === "bib" && !w.gone) w.data = Object.assign({}, w.data, { shared: { refs: refs, groups: groups } });
-  }
+  // Bibliografia: desde a 0.7.0 ela é pessoal (painel global da conta). O widget antigo vai
+  // só como atalho, sem as fichas de quem compartilhou.
+  for (const w of out) if (w.type === "bib") w.data = { cols: [], sort: { key: "added", dir: -1 }, group: "", sel: "" };
   return out;
 }
 

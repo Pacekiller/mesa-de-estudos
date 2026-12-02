@@ -1,3 +1,4 @@
+import { openBib } from '../global/global.svelte';
 import { tick, untrack } from 'svelte';
 import type { WidgetRec } from './types';
 import { MAIN_DESK } from './types';
@@ -170,6 +171,12 @@ export async function goTo(id: string, line?: number) {
   const w = resolve(id);
   if (!w) {
     toast('Este widget foi removido.');
+    return;
+  }
+  // Bibliografia: desde a 0.7.0 é o painel global (o widget antigo é só um atalho).
+  if (w.type === 'bib') {
+    mapView.open = false;
+    openBib();
     return;
   }
   mapView.open = false;
