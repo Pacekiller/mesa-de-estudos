@@ -5,14 +5,17 @@ import { MAIN_DESK } from './types';
 import { getDef } from './registry.svelte';
 import { bringToFront, desk, deskOf, isCited, reaches, reopen, shownIn, touch } from './desk.svelte';
 import { deskName, desks, setHeirRule, switchDesk, whereName } from './desks.svelte';
-import { outOfMentions, TOKEN, tokenOf } from './mentiontext';
+import { isRef, outOfMentions, REF, targetOf, TOKEN, tokenOf } from './mentiontext';
+import { refs, type RefRec } from './account.svelte';
+import { splitAuthors } from '../bib/bibtex';
 import { ask, toast } from '../ui/dialogs.svelte';
 import { esc } from '../rich/convert';
 import { mapView } from '../desk/mapview.svelte';
 import { shared } from './social.svelte';
 
 /**
- * Menções entre widgets:  @widget:[Mesa]:[Tipo]:[Nome]:[linha opcional].
+ * Menções entre widgets:  @widget:[Mesa]:[Tipo]:[Nome]:[linha opcional]. Desde a 0.7.0
+ * também a referências da Bibliografia (ref@), mostradas como "Silva (2021)".
  *
  * - O @ abre uma lista filtrável dos widgets de todas as mesas (menos extensões ainda não
  *   aprovadas). Por baixo, a menção guarda a chave do widget: renomear ou mover não quebra.
@@ -39,6 +42,7 @@ const typeName = (w: WidgetRec) => getDef(w.type)?.name ?? (w.type.startsWith('e
 
 /** Texto da menção com os nomes atuais. Removido: "widget removido", e o herdeiro se houver. */
 export function labelOf(id: string, line?: number | string | null, depth = 0): string {
+  if (isRef(id)) return refLabel(id);
   const ln = line ? `:[${line}]` : '';
   const sh = shared.open;
   if (sh) {
@@ -56,12 +60,47 @@ export function labelOf(id: string, line?: number | string | null, depth = 0): s
   return `@widget removido “${w.title}”${next}`;
 }
 
+/* ------------------------------------------------------ referências (ref@) */
+
+/** Sobrenomes da citação: "Silva", "Silva e Souza", "Silva et al.". */
+function citeNames(r: Pick<RefRec, 'fields'>): string {
+  const a = splitAuthors(r.fields.author || r.fields.editor || '');
+  if (!a.length) return '';
+  // "de Souza" aparece como "Souza" (partículas em minúsculas saem, como na citação ABNT)
+  const last = (x: { last: string }) => x.last.replace(/^((d[aeo]s?|d'|e|van|von|der|den|di|du|del|della|le|la)\s+)+/, '');
+  if (a.length > 2) return `${last(a[0])} et al.`;
+  return a.map(last).join(' e ');
+}
+
+/** Texto da menção a uma referência: "Silva (2021)"; sem autor, o começo do título. */
+export function refText(r: Pick<RefRec, 'fields' | 'citekey'>): string {
+  const who = citeNames(r) || (r.fields.title ? r.fields.title.slice(0, 40) + (r.fields.title.length > 40 ? '…' : '') : r.citekey || 'Referência');
+  return `${who} (${r.fields.year || 's. d.'})`;
+}
+
+/** A referência citada, se ainda existe e é desta conta (na mesa compartilhada é de outra pessoa). */
+export const refOf = (target: string): RefRec | undefined => (shared.open ? undefined : refs.items[target.slice(REF.length)]);
+
+export function refLabel(target: string): string {
+  if (shared.open) return 'referência pessoal';
+  const r = refOf(target);
+  return r ? refText(r) : 'referência removida';
+}
+
+/** Widgets vivos que citam a referência (para "Citado em", no editor da referência). */
+export function citersOfRef(key: string): WidgetRec[] {
+  const t = REF + key;
+  return Object.values(desk.widgets)
+    .filter((o) => !o.gone && o.mentions?.includes(t))
+    .sort((a, b) => a.title.localeCompare(b.title));
+}
+
 /** Acompanha o texto de uma menção (para o editor rico). Devolve a função que para. */
 export function watchLabel(id: string, line: number | null, cb: (label: string, alive: boolean) => void): () => void {
   return $effect.root(() => {
     $effect(() => {
       const label = labelOf(id, line);
-      const alive = !!resolve(id);
+      const alive = isRef(id) ? !!refOf(id) : !!resolve(id);
       untrack(() => cb(label, alive));
     });
   });
@@ -70,11 +109,12 @@ export function watchLabel(id: string, line: number | null, cb: (label: string, 
 /** Troca as menções do HTML pelo texto atual (Copiar como WhatsApp, Markdown ou formatado). */
 export function expandMentions(html: string): string {
   return html
-    .replace(TOKEN, (_m, id: string, line?: string) => esc(labelOf(id, line)))
+    .replace(TOKEN, (_m, kind: string, key: string, line?: string) => esc(labelOf(targetOf(kind, key), line)))
     .replace(/<span\b[^>]*\bdata-mention="([a-z0-9]{6,40})"[^>]*>[\s\S]*?<\/span>/g, (m, id: string) => {
       const line = /data-line="(\d+)"/.exec(m)?.[1];
       return `<span>${esc(labelOf(id, line))}</span>`;
-    });
+    })
+    .replace(/<span\b[^>]*\bdata-ref="([a-z0-9]{6,40})"[^>]*>[\s\S]*?<\/span>/g, (_m, key: string) => `<span>${esc(refLabel(REF + key))}</span>`);
 }
 
 /** Texto simples guardado → pedaços para mostrar (texto e menções). */
@@ -84,7 +124,8 @@ export function pieces(s: string): Piece[] {
   let last = 0;
   for (const m of (s ?? '').matchAll(TOKEN)) {
     if (m.index! > last) out.push({ text: s.slice(last, m.index) });
-    out.push({ text: labelOf(m[1], m[2]), id: m[1], line: m[2] ? +m[2] : undefined });
+    const id = targetOf(m[1], m[2]);
+    out.push({ text: labelOf(id, m[3]), id, line: m[3] ? +m[3] : undefined });
     last = m.index! + m[0].length;
   }
   if (last < (s ?? '').length) out.push({ text: s.slice(last) });
@@ -96,8 +137,8 @@ export function plainCodec() {
   const map = new Map<string, string>();
   return {
     show(s: string): string {
-      return (s ?? '').replace(TOKEN, (m, id: string, line?: string) => {
-        const l = labelOf(id, line);
+      return (s ?? '').replace(TOKEN, (m, kind: string, key: string, line?: string) => {
+        const l = labelOf(targetOf(kind, key), line);
         map.set(l, m);
         return l;
       });
@@ -117,7 +158,7 @@ export function plainCodec() {
         while (i >= 0) {
           if (pos >= i && pos <= i + l.length) {
             const m = new RegExp(TOKEN.source).exec(t);
-            return m ? { id: m[1], line: m[2] ? +m[2] : undefined } : null;
+            return m ? { id: targetOf(m[1], m[2]), line: m[3] ? +m[3] : undefined } : null;
           }
           i = v.indexOf(l, i + 1);
         }
@@ -153,6 +194,15 @@ setHeirRule((w, gone) => {
 
 /** Abre a mesa do widget citado e o destaca (seguindo a herança, se ele foi removido). */
 export async function goTo(id: string, line?: number) {
+  if (isRef(id)) {
+    if (shared.open) toast('Esta referência é da bibliografia pessoal de quem compartilhou.');
+    else if (!refOf(id)) toast('Esta referência foi removida da Bibliografia.');
+    else {
+      mapView.open = false;
+      openBib(id.slice(REF.length));
+    }
+    return;
+  }
   if (shared.open) {
     const s = resolve(id);
     const el = s && document.querySelector<HTMLElement>(`section.w[data-id="${s.id}"]`);
@@ -224,6 +274,14 @@ function showLine(el: HTMLElement, line: number) {
 
 /* ------------------------------------------------------- lista do @ */
 
+/** Um item da lista: um widget (id = chave) ou uma referência (id = "r:<chave>"). */
+export interface PickItem {
+  id: string;
+  title: string;
+  sub: string;
+  icon: string;
+}
+
 export const pick = $state({
   open: false,
   x: 0,
@@ -231,10 +289,13 @@ export const pick = $state({
   q: '',
   line: 0,
   i: 0,
-  items: [] as WidgetRec[],
+  /** 'w': @ (widgets); 'r': ref@ (referências da Bibliografia). */
+  mode: 'w' as PickMode,
+  items: [] as PickItem[],
   /** Quem abriu a lista (o campo ou o editor). */
   owner: null as unknown
 });
+export type PickMode = 'w' | 'r';
 let onChoose: ((id: string, line: number) => void) | null = null;
 let self = '';
 
@@ -253,17 +314,59 @@ export function candidates(q: string, exclude = ''): WidgetRec[] {
     .slice(0, 8);
 }
 
-/** Abre (ou atualiza) a lista do @. `query` pode terminar em ":número" para apontar uma linha. */
-export function openPicker(owner: unknown, at: { x: number; y: number }, query: string, from: Element | null, choose: (id: string, line: number) => void) {
-  const m = /^(.*?)(?::(\d{1,6}))?$/.exec(query) ?? ['', query];
+/* Índice da busca do ref@: autor, título, ano e chave, sem acentos; refeito só quando a
+   referência muda (a mesma ficha com o mesmo updatedAt reaproveita o texto). */
+const refHay = new Map<string, { at: number; hay: string }>();
+function hayOf(r: RefRec): string {
+  const c = refHay.get(r.id);
+  if (c && c.at === r.updatedAt) return c.hay;
+  const hay = fold([r.fields.author, r.fields.editor, r.fields.title, r.fields.year, r.citekey].filter(Boolean).join(' '));
+  refHay.set(r.id, { at: r.updatedAt, hay });
+  return hay;
+}
+
+/** Referências que combinam com a busca: as de PDF aberto num leitor primeiro; até 5. */
+export function refCandidates(q: string): RefRec[] {
+  // A busca não tem espaço (o espaço encerra o ref@): "silva2021" vira "silva" e "2021".
+  const words = fold(q).match(/[a-z]+|\d+/g) ?? [];
+  const open = new Set(
+    Object.values(desk.widgets)
+      .filter((w) => w.type === 'pdf' && shownIn(w) && (w.data as { ref?: string })?.ref)
+      .map((w) => (w.data as { ref: string }).ref)
+  );
+  return refs.list
+    .filter((r) => words.every((x) => hayOf(r).includes(x)))
+    .sort((a, b) => Number(open.has(b.id)) - Number(open.has(a.id)) || refText(a).localeCompare(refText(b)))
+    .slice(0, 5);
+}
+
+function itemsFor(mode: PickMode, q: string): PickItem[] {
+  if (mode === 'r') {
+    const open = new Set(Object.values(desk.widgets).filter((w) => w.type === 'pdf' && shownIn(w)).map((w) => (w.data as { ref?: string })?.ref));
+    return refCandidates(q).map((r) => ({
+      id: REF + r.id,
+      title: refText(r),
+      sub: `${open.has(r.id) ? 'aberta no leitor · ' : ''}${r.fields.title || r.citekey}`,
+      icon: open.has(r.id) ? 'pdf' : 'book'
+    }));
+  }
+  return candidates(q, self).map((w) => ({ id: w.id, title: w.title, sub: `${whereName(w)} · ${getDef(w.type)?.name ?? 'Extensão'}`, icon: getDef(w.type)?.icon ?? 'plug' }));
+}
+
+/**
+ * Abre (ou atualiza) a lista. Com @, `query` pode terminar em ":número" para apontar uma
+ * linha; com ref@ (mode 'r') a busca é nas referências da Bibliografia.
+ */
+export function openPicker(owner: unknown, at: { x: number; y: number }, query: string, from: Element | null, choose: (id: string, line: number) => void, mode: PickMode = 'w') {
+  const m = mode === 'w' ? (/^(.*?)(?::(\d{1,6}))?$/.exec(query) ?? ['', query]) : ['', query];
   const q = m[1] ?? '';
   const line = m[2] ? +m[2] : 0;
-  if (!pick.open || pick.owner !== owner) {
+  if (!pick.open || pick.owner !== owner || pick.mode !== mode) {
     self = (from?.closest('section.w') as HTMLElement | null)?.dataset.id ?? '';
     pick.i = 0;
   }
   if (q !== pick.q) pick.i = 0;
-  Object.assign(pick, { open: true, x: at.x, y: at.y, q, line, owner, items: candidates(q, self) });
+  Object.assign(pick, { open: true, x: at.x, y: at.y, q, line, owner, mode, items: itemsFor(mode, q) });
   pick.i = Math.min(pick.i, Math.max(0, pick.items.length - 1));
   onChoose = choose;
 }
@@ -278,7 +381,7 @@ export function closePicker(owner?: unknown) {
 export function choose(i = pick.i) {
   const w = pick.items[i];
   const fn = onChoose;
-  const line = pick.line;
+  const line = pick.mode === 'w' ? pick.line : 0;
   closePicker();
   if (w && fn) fn(w.id, line);
 }
@@ -308,6 +411,17 @@ export function pickerKey(ev: KeyboardEvent, owner: unknown): boolean {
 
 /** O que foi digitado depois do @, se o cursor está logo depois de um "@busca". */
 export const AT_QUERY = /(?:^|[\s(])@([^\s@]{0,40})$/;
+/** O mesmo para "ref@busca" (citar uma referência da Bibliografia). */
+export const REF_QUERY = /(?:^|[\s(])ref@([^\s@]{0,40})$/i;
+
+/** O gatilho logo antes do cursor: modo, busca e quantos caracteres ele ocupa. */
+export function triggerAt(before: string): { mode: PickMode; q: string; len: number } | null {
+  const r = REF_QUERY.exec(before);
+  if (r) return { mode: 'r', q: r[1], len: r[1].length + 4 };
+  const w = AT_QUERY.exec(before);
+  if (w) return { mode: 'w', q: w[1], len: w[1].length + 1 };
+  return null;
+}
 
 /* ------------------------------------------------- campos de texto simples */
 
@@ -341,11 +455,11 @@ export function mentionable(el: FieldEl, params: FieldParams) {
 
   const detect = () => {
     const pos = el.selectionStart ?? el.value.length;
-    const m = AT_QUERY.exec(el.value.slice(0, pos));
+    const m = triggerAt(el.value.slice(0, pos));
     if (!m) return closePicker(el);
     const r = el.getBoundingClientRect();
-    openPicker(el, { x: r.left, y: r.bottom + 2 }, m[1], el, (id, line) => {
-      const start = pos - m[1].length - 1;
+    openPicker(el, { x: r.left, y: r.bottom + 2 }, m.q, el, (id, line) => {
+      const start = pos - m.len;
       const label = labelOf(id, line);
       codec.add(label, tokenOf(id, line));
       el.value = el.value.slice(0, start) + label + ' ' + el.value.slice(pos);
@@ -353,7 +467,7 @@ export function mentionable(el: FieldEl, params: FieldParams) {
       el.setSelectionRange(c, c);
       save();
       el.focus();
-    });
+    }, m.mode);
   };
 
   const onInput = () => {
@@ -381,7 +495,7 @@ export function mentionable(el: FieldEl, params: FieldParams) {
   el.addEventListener('keydown', onKey);
   el.addEventListener('blur', onBlur);
   el.addEventListener('click', onClick);
-  if (!el.title) el.title = 'Digite @ para citar outro widget; Ctrl+clique numa menção para abri-la';
+  if (!el.title) el.title = 'Digite @ para citar outro widget ou ref@ para citar uma referência; Ctrl+clique numa menção para abri-la';
 
   return {
     update(next: FieldParams) {

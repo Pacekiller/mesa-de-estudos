@@ -8,6 +8,7 @@
   import { globalUi, MAX_GLOBAL_READERS, measureView } from '../global/global.svelte';
   import { heaviestReader } from '../global/readers';
   import { fmtBytes } from '../core/files.svelte';
+  import { copyRich, copyText } from '../core/clipboard';
   import { citersOf, expandMentions, goTo, offerHeirs } from '../core/mentions.svelte';
   import { snap } from '../core/util';
   import { ask, toast } from '../ui/dialogs.svelte';
@@ -300,32 +301,7 @@
     return () => document.removeEventListener('pointerdown', off, true);
   });
 
-  async function writeClipboard(text: string, html?: string) {
-    try {
-      if (html && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
-        await navigator.clipboard.write([
-          new ClipboardItem({
-            'text/plain': new Blob([text], { type: 'text/plain' }),
-            'text/html': new Blob([html], { type: 'text/html' })
-          })
-        ]);
-      } else await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // WebViews sem a API assíncrona: cópia pela seleção de uma área de texto temporária.
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
-      document.body.append(ta);
-      ta.select();
-      let ok = false;
-      try {
-        ok = document.execCommand('copy');
-      } catch {}
-      ta.remove();
-      return ok;
-    }
-  }
+  const writeClipboard = (text: string, html?: string) => (html ? copyRich(html, text) : copyText(text));
 
   /** PDF vetorial do widget (o módulo e as fontes só carregam na primeira exportação). */
   async function exportPdf() {

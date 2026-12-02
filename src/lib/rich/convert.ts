@@ -22,7 +22,7 @@ const parse = (html: string) => new DOMParser().parseFromString(`<body>${html ||
 const ALLOWED: Record<string, string[]> = {
   p: ['data-indent'], h1: ['data-indent'], h2: ['data-indent'], h3: ['data-indent'],
   br: [], strong: [], b: [], em: [], i: [], u: [], s: [], del: [], strike: [], mark: [],
-  code: [], pre: [], blockquote: [], hr: [], span: ['style', 'data-mention', 'data-line'],
+  code: [], pre: [], blockquote: [], hr: [], span: ['style', 'data-mention', 'data-line', 'data-ref'],
   ul: ['data-marker', 'data-type'], ol: ['type', 'start', 'data-delim'],
   li: ['data-type', 'data-checked'], label: [], input: ['type', 'checked'], div: [],
   img: ['data-file', 'width', 'alt']

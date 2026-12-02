@@ -21,12 +21,14 @@ export function answer(v: string) {
   resolver = null;
 }
 
-export const toastState = $state({ msg: '', undo: null as null | (() => void), seq: 0 });
+export const toastState = $state({ msg: '', undo: null as null | (() => void), label: 'Desfazer', seq: 0 });
 let toastTimer: ReturnType<typeof setTimeout>;
 
-export function toast(msg: string, undo?: () => void) {
+/** Aviso rápido. `undo` vira um botão ("Desfazer", ou `label` para outra ação). */
+export function toast(msg: string, undo?: () => void, label = 'Desfazer') {
   toastState.msg = msg;
   toastState.undo = undo ?? null;
+  toastState.label = label;
   toastState.seq++;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (toastState.msg = ''), 7000);

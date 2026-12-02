@@ -22,7 +22,7 @@
   <div class="toast" role="status">
     <span>{toastState.msg}</span>
     {#if toastState.undo}
-      <button type="button" onclick={() => { const u = toastState.undo; dismissToast(); u?.(); }}>Desfazer</button>
+      <button type="button" onclick={() => { const u = toastState.undo; dismissToast(); u?.(); }}>{toastState.label}</button>
     {/if}
   </div>
 {/if}

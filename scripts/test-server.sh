@@ -388,6 +388,13 @@ expect "outra conta não altera a referência" "$(code -X PATCH "$RF/$RID" -H "A
 expect "arquivo com chave inválida é recusado" "$(code -X PATCH "$RF/$RID" -H "Authorization: $TB" -d '{"file":"../x"}')" 400
 expect "grupo da bibliografia (tag bib)" "$(code -X POST "$C/tags/records" -H "Authorization: $TB" -d "{\"owner\":\"$BI\",\"key\":\"grupobib01\",\"name\":\"Tese\",\"scope\":\"bib\"}")" 200
 expect "dona apaga a referência" "$(code -X DELETE "$RF/$RID" -H "Authorization: $TB")" 204
+# 0.7.0: menção ref@ ("r:<chave>" em mentions) só de referência da própria conta
+expect "outra conta cria a própria referência" "$(code -X POST "$RF" -H "Authorization: $TA" -d "{\"owner\":\"$A\",\"key\":\"refana0001\",\"citekey\":\"Ana2020\",\"type\":\"book\",\"fields\":{},\"tags\":[]}")" 200
+expect "widget cita referências com ref@" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(mw mencref01 '["r:refbia0002","r:refana0001","r:naoexiste01","r:../x","r:refbia0002"]')")" 200
+expect "fica só a referência da própria conta" "$(field '",".join(d["mentions"])')" "r:refbia0002"
+MR="$(field 'd["id"]')"
+expect "ref@ ao lado de menção a widget" "$(code -X PATCH "$R/$MR" -H "Authorization: $TB" -d '{"mentions":["menc0002","r:refana0001","r:refbia0002"]}' >/dev/null; field '",".join(d["mentions"])')" "menc0002,r:refbia0002"
+code -X DELETE "$R/$MR" -H "Authorization: $TB" >/dev/null
 
 
 # ------------------------------- leitor de PDF (fase 5.5) ------------------------------

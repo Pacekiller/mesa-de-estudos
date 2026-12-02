@@ -9,6 +9,9 @@
   import RefEditor from './RefEditor.svelte';
   import { addEntries, crossref, duplicateOf, entryOf, exportBib, missingFields, typeLabel, venue } from './library';
   import { openInReader } from './open';
+  import { tick, untrack } from 'svelte';
+  import { globalUi } from '../global/global.svelte';
+  import { copyAbnt } from './cite';
 
   /**
    * Bibliografia (etapa 5, fase 4), inspirada no JabRef: a tabela de referências com a coluna
@@ -133,6 +136,31 @@
   });
 
   const selRef = $derived(!readonly && data.sel ? refs.items[data.sel] : undefined);
+
+  // Referência pedida por uma menção ref@: mostra a linha (tirando busca e grupo que a
+  // escondam), abre o editor e realça por alguns segundos.
+  let flashId = $state('');
+  let flashTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const id = globalUi.bibFocus;
+    if (!id || readonly) return;
+    untrack(() => {
+      globalUi.bibFocus = '';
+      if (!refs.items[id]) return;
+      mode = '';
+      if (!rows.some((r) => r.id === id)) {
+        query = '';
+        data.group = ALL_GROUP;
+      }
+      data.sel = id;
+      editing = true;
+      edTab = 'main';
+      flashId = id;
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => (flashId = ''), 2600);
+      void tick().then(() => tbody?.querySelector<HTMLElement>(`tr[data-id="${id}"]`)?.scrollIntoView({ block: 'center' }));
+    });
+  });
   const selShared = $derived(readonly && data.sel ? all.find((r) => r.id === data.sel) : undefined);
 
   // Coluna de arquivo: o estado de todos os PDFs numa só consulta.
@@ -160,6 +188,31 @@
     const cur = data.sort ?? { key: 'added', dir: -1 };
     data.sort = { key, dir: cur.key === key ? (cur.dir === 1 ? -1 : 1) : key === 'added' || key === 'year' ? -1 : 1 };
   }
+
+  /* Copiar ABNT: a selecionada (botão), ou pelo menu do botão direito (uma ou a vista toda). */
+  let ctx = $state<{ x: number; y: number; id: string } | null>(null);
+  const refsOf = (ids: string[]) => ids.map((id) => refs.items[id]).filter(Boolean);
+  function rowMenu(ev: MouseEvent, id: string) {
+    if (readonly) return;
+    ev.preventDefault();
+    data.sel = id;
+    ctx = { x: ev.clientX, y: ev.clientY, id };
+  }
+  $effect(() => {
+    if (!ctx) return;
+    const off = (e: Event) => {
+      if (!(e.target as HTMLElement).closest('.bib-ctx')) ctx = null;
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') ctx = null;
+    };
+    document.addEventListener('pointerdown', off, true);
+    document.addEventListener('keydown', esc, true);
+    return () => {
+      document.removeEventListener('pointerdown', off, true);
+      document.removeEventListener('keydown', esc, true);
+    };
+  });
 
   function select(id: string, open = false) {
     data.sel = id;
@@ -361,6 +414,9 @@
         </div>
       {/if}
     </span>
+    {#if !readonly}
+      <button class="btn" type="button" disabled={!selRef} title="Copia a referência selecionada no formato da ABNT (NBR 6023:2025), com formatação. Botão direito numa linha: copiar toda a vista" onclick={() => selRef && void copyAbnt([selRef])}>Copiar ABNT</button>
+    {/if}
     <button class="btn" type="button" onclick={exportList}>Exportar .bib</button>
     <span class="muted cnt">{rows.length} de {all.length}</span>
   </div>
@@ -419,10 +475,12 @@
               <tr
                 data-id={r.id}
                 class:sel={data.sel === r.id}
+                class:flash={flashId === r.id}
                 class:inc={!readonly && incomplete(r)}
                 class:drop={dropOn === r.id}
                 onclick={() => select(r.id)}
                 ondblclick={() => select(r.id, !readonly)}
+                oncontextmenu={(e) => rowMenu(e, r.id)}
                 ondragover={(e) => { if (!readonly && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); dropOn = r.id; } }}
                 ondragleave={() => { if (dropOn === r.id) dropOn = ''; }}
                 ondrop={(e) => rowDrop(e, r)}
@@ -467,6 +525,17 @@
   </div>
 </div>
 
+{#if ctx}
+  {@const c = ctx}
+  <div class="menu bib-ctx" role="menu" aria-label="Referência" style="left:{Math.min(c.x, innerWidth - 240)}px;top:{Math.min(c.y, innerHeight - 140)}px">
+    <button type="button" role="menuitem" onclick={() => { const id = c.id; ctx = null; void copyAbnt(refsOf([id])); }}>Copiar referência ABNT</button>
+    {#if rows.length > 1}
+      <button type="button" role="menuitem" onclick={() => { ctx = null; void copyAbnt(refsOf(rows.map((r) => r.id))); }}>Copiar as {rows.length} desta vista (ABNT)</button>
+    {/if}
+    <button type="button" role="menuitem" onclick={() => { const id = c.id; ctx = null; select(id, true); }}>Editar</button>
+  </div>
+{/if}
+
 <style>
   .bib { display: flex; flex-direction: column; height: 100%; min-height: 0; font-size: 13px; }
   .shared-note { margin: 0; padding: 6px 10px; font-size: 12px; background: var(--panel-2); border-bottom: 1px solid var(--line); }
@@ -498,6 +567,8 @@
   tbody tr { cursor: default; }
   tbody tr:hover { background: var(--panel-2); }
   tbody tr.sel { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  tbody tr.flash { animation: refflash 0.9s ease-in-out 3; }
+  @keyframes refflash { 50% { background: color-mix(in srgb, var(--accent) 38%, transparent); } }
   tbody tr.inc td:nth-child(2) { box-shadow: inset 3px 0 0 var(--warn); }
   tbody tr.drop { outline: 2px dashed var(--accent); outline-offset: -2px; }
   .empty { text-align: center; color: var(--muted); padding: 24px 8px; white-space: normal; }

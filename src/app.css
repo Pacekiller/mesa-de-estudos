@@ -561,6 +561,7 @@ dialog.wide{width:min(720px,calc(100vw - 32px))}
 :is(.w-sticky,.w-notestack) .mention{color:#1d3aa8;background:rgba(43,69,196,.12)}
 .mention:hover{text-decoration:underline}
 .mention.gone{color:var(--muted);text-decoration:line-through}
+.mention.ref{font-weight:500;font-style:italic}
 .mention.gone.has-heir{text-decoration:none}
 .mention-pick{position:fixed;z-index:100000;width:min(330px,calc(100vw - 16px));max-height:280px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:4px;display:flex;flex-direction:column}
 .mention-pick button{display:grid;grid-template-columns:18px 1fr;column-gap:8px;align-items:center;text-align:left;border:0;background:transparent;border-radius:7px;padding:5px 8px;cursor:pointer;color:var(--ink)}

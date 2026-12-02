@@ -5,6 +5,9 @@
   import { cleanDoi, toBibtex } from './bibtex';
   import AttachBox from './AttachBox.svelte';
   import { openInReader } from './open';
+  import { citersOfRef, goTo } from '../core/mentions.svelte';
+  import { whereName } from '../core/desks.svelte';
+  import { getDef } from '../core/registry.svelte';
   import { LABELS, TYPES, applyBibtex, crossref, detachPdf, entryOf, fillMissing, linkRefFromDrive, mainFields, makeCitekey, missingFields } from './library';
 
   /** Editor da referência, em abas como no JabRef. */
@@ -35,6 +38,8 @@
   const groups = $derived(tags.list.filter((t) => t.scope === 'bib').sort((a, b) => a.name.localeCompare(b.name)));
   const missing = $derived(missingFields(ref));
   const doi = $derived(cleanDoi(ref.fields.doi ?? ''));
+  /** Widgets que citam esta referência com ref@. */
+  const citers = $derived(citersOfRef(ref.id));
 
   // Ao trocar de referência: limpa mensagens e recarrega o BibTeX e o estado do arquivo.
   $effect(() => {
@@ -135,7 +140,8 @@
   }
 
   async function remove() {
-    const r = await ask('Excluir esta referência?', `“${ref.fields.title || ref.citekey}” sai da bibliografia (de todas as mesas). O PDF não é apagado do Google Drive.`, [['y', 'Excluir', 'danger'], ['', 'Cancelar']]);
+    const cited = citers.length ? ` ${citers.length === 1 ? 'Um widget a cita' : `${citers.length} widgets a citam`}: a menção passa a mostrar “referência removida”.` : '';
+    const r = await ask('Excluir esta referência?', `“${ref.fields.title || ref.citekey}” sai da bibliografia (de todas as mesas). O PDF não é apagado do Google Drive.${cited}`, [['y', 'Excluir', 'danger'], ['', 'Cancelar']]);
     if (r !== 'y') return;
     refs.remove(ref.id);
     onclose();
@@ -205,6 +211,14 @@
           <small class="muted">Nenhum grupo ainda. Crie grupos na coluna da esquerda.</small>
         {/each}
       </fieldset>
+      <fieldset class="grp cited">
+        <legend>Citado em</legend>
+        {#each citers as c (c.id)}
+          <button class="lnk" type="button" title="Abrir o widget" onclick={() => void goTo(c.id)}>{c.title} <small class="muted">· {whereName(c)} · {getDef(c.type)?.name ?? 'Widget'}</small></button>
+        {:else}
+          <small class="muted">Nenhum widget cita esta referência. Para citar, digite ref@ num texto.</small>
+        {/each}
+      </fieldset>
       <div class="row end"><button class="btn danger" type="button" onclick={remove}>Excluir referência</button></div>
     {:else if tab === 'files'}
       <p class="where" class:warn={!!ref.file && (files.broken[ref.file] || status?.where === 'broken')}>{where}</p>
@@ -248,6 +262,9 @@
 </div>
 
 <style>
+  .cited { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .lnk { border: 0; background: transparent; padding: 2px 0; color: var(--accent); cursor: pointer; text-align: left; font: inherit; }
+  .lnk:hover { text-decoration: underline; }
   .ed { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--panel); }
   .ed-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
   .ed-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }

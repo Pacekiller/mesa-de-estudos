@@ -52,13 +52,6 @@
     if (session.user) void savePrefs({ bib: JSON.parse(snap) }).catch(() => {});
   }
 
-  // Referência pedida em destaque (menção ref@): seleciona ao abrir.
-  $effect(() => {
-    if (globalUi.bibFocus) {
-      view.sel = globalUi.bibFocus;
-      globalUi.bibFocus = '';
-    }
-  });
 
   const initial = () => {
     const a = viewArea();

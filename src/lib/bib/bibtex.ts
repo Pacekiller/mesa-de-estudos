@@ -218,7 +218,12 @@ export function parseBibtex(text: string): BibParse {
         if (!name) throw new Error(`campo sem nome na posição ${r.i}`);
         r.expect('=');
         const raw = value(r, strings);
-        fields[name] = name === 'url' || name === 'doi' || name === 'file' ? raw.replace(/\\([_%#&])/g, '$1').trim() : latexToUnicode(raw);
+        fields[name] =
+          name === 'url' || name === 'doi' || name === 'file'
+            ? raw.replace(/\\([_%#&])/g, '$1').trim()
+            : name === 'author' || name === 'editor'
+              ? namesToUnicode(raw)
+              : latexToUnicode(raw);
       }
       entries.push({ type: type || 'misc', citekey, fields });
     } catch (e) {
@@ -268,14 +273,62 @@ export function toBibtex(e: BibEntry): string {
 
 /* ----------------------------------------------------------------- nomes */
 
-/** Autores separados ("and"), cada um como { last, first }. Nomes institucionais ficam inteiros. */
-export function splitAuthors(field: string): { last: string; first: string }[] {
+/** Divide em " and " só fora de chaves ({Ministério da Saúde and Cultura} é um nome só). */
+function splitTop(field: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (let i = 0; i < field.length; i++) {
+    const ch = field[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') depth = Math.max(0, depth - 1);
+    if (depth === 0 && /\s/.test(ch)) {
+      const m = /^\s+and\s+/i.exec(field.slice(i));
+      if (m) {
+        out.push(cur);
+        cur = '';
+        i += m[0].length - 1;
+        continue;
+      }
+    }
+    cur += ch;
+  }
+  out.push(cur);
+  return out.map((a) => a.trim()).filter(Boolean);
+}
+
+/** Nome inteiro entre chaves: autor institucional ({Universidade de São Paulo}). */
+const wholeBraced = (a: string) => {
+  if (!a.startsWith('{') || !a.endsWith('}')) return false;
+  let depth = 0;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === '{') depth++;
+    else if (a[i] === '}' && --depth === 0 && i < a.length - 1) return false;
+  }
+  return true;
+};
+
+/**
+ * Autores e editores em Unicode. O nome todo entre chaves duplas no BibTeX ({{IBGE}}) é um
+ * autor institucional: fica guardado entre chaves simples ({IBGE}), para a tabela e a ABNT
+ * saberem que não tem sobrenome.
+ */
+function namesToUnicode(raw: string): string {
+  return splitTop(raw)
+    .map((a) => (wholeBraced(a) ? `{${latexToUnicode(a.slice(1, -1))}}` : latexToUnicode(a)))
+    .join(' and ');
+}
+
+/**
+ * Autores separados ("and"), cada um como { last, first }. Nomes institucionais ({IBGE})
+ * ficam inteiros, com `inst`.
+ */
+export function splitAuthors(field: string): { last: string; first: string; inst?: boolean }[] {
   if (!field?.trim()) return [];
-  return field
-    .split(/\s+and\s+/i)
-    .map((a) => a.trim())
+  return splitTop(field)
     .filter((a) => a && a.toLowerCase() !== 'others')
     .map((a) => {
+      if (wholeBraced(a)) return { last: a.slice(1, -1).trim(), first: '', inst: true };
       if (a.includes(',')) {
         const [last, ...rest] = a.split(',');
         return { last: last.trim(), first: rest.join(',').trim() };

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { annots, type AnnotRec } from '../core/account.svelte';
+  import { annots, refs, type AnnotRec } from '../core/account.svelte';
+  import { copyAbnt } from '../bib/cite';
   import { saveBlob, uid } from '../core/util';
   import { COLORS, COLOR_NAMES, exportAnnotated, hits, mergeRects, PEN_SIZE, type Tool } from './annot';
   import { openPdf, pdfjs, type OpenedPdf, type PdfLib } from './pdfjs';
@@ -32,6 +33,9 @@
     onpages?: (n: number) => void;
     actions?: Snippet;
   } = $props();
+
+  /** PDF de uma referência da Bibliografia: dá para copiar a referência ABNT. */
+  const citeRef = $derived(readonly ? undefined : refs.items[doc]);
 
   const GAP = 12;
   let lib = $state<PdfLib | null>(null);
@@ -386,6 +390,7 @@
     {/if}
     <button class="btn" type="button" aria-pressed={listOpen} onclick={() => (listOpen = !listOpen)}>Anotações ({mine.length})</button>
     <button class="btn" type="button" disabled={!opened || !!busy} onclick={exportPdf} title="Baixa uma cópia do PDF com as anotações">Exportar anotado</button>
+    {#if citeRef}<button class="btn" type="button" onclick={() => citeRef && void copyAbnt([citeRef])} title="Copia a referência deste PDF no formato da ABNT (NBR 6023:2025)">Copiar ABNT</button>{/if}
     <button class="btn" type="button" aria-pressed={voiceOpen} disabled={!opened} onclick={() => (voiceOpen = !voiceOpen)} title="Ler o PDF em voz alta">Ouvir</button>
     <button class="btn" type="button" aria-pressed={full} onclick={() => (full = !full)} title={full ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}>{full ? 'Sair da tela cheia' : 'Tela cheia'}</button>
     {@render actions?.()}

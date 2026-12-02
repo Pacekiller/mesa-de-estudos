@@ -250,14 +250,15 @@ export interface MentionApi {
   label(id: string, line: number | null): string;
   watch(id: string, line: number | null, cb: (label: string, alive: boolean) => void): () => void;
   go(id: string, line?: number): void;
-  open(owner: unknown, at: { x: number; y: number }, query: string, from: Element | null, choose: (id: string, line: number) => void): void;
+  open(owner: unknown, at: { x: number; y: number }, query: string, from: Element | null, choose: (id: string, line: number) => void, mode?: 'w' | 'r'): void;
   close(owner: unknown): void;
   key(ev: KeyboardEvent, owner: unknown): boolean;
 }
 
 /**
  * Menção a outro widget. O HTML guarda a chave (data-mention) e a linha (data-line); o texto
- * mostrado é sempre o nome atual, posto pela vista do nó.
+ * mostrado é sempre o nome atual, posto pela vista do nó. Menção a uma referência (ref@):
+ * o HTML guarda data-ref="<chave>" e o nó leva id "r:<chave>".
  */
 function mentionNode(api: MentionApi) {
   return Node.create({
@@ -268,7 +269,11 @@ function mentionNode(api: MentionApi) {
     selectable: true,
     addAttributes() {
       return {
-        id: { default: null, parseHTML: (el: HTMLElement) => el.getAttribute('data-mention'), renderHTML: (a: { id: string }) => ({ 'data-mention': a.id }) },
+        id: {
+          default: null,
+          parseHTML: (el: HTMLElement) => (el.hasAttribute('data-ref') ? `r:${el.getAttribute('data-ref')}` : el.getAttribute('data-mention')),
+          renderHTML: (a: { id: string }) => (a.id?.startsWith('r:') ? { 'data-ref': a.id.slice(2) } : { 'data-mention': a.id })
+        },
         line: {
           default: null,
           parseHTML: (el: HTMLElement) => parseInt(el.getAttribute('data-line') || '') || null,
@@ -276,15 +281,16 @@ function mentionNode(api: MentionApi) {
         }
       };
     },
-    parseHTML: () => [{ tag: 'span[data-mention]' }],
+    parseHTML: () => [{ tag: 'span[data-mention]' }, { tag: 'span[data-ref]' }],
     renderHTML: ({ node, HTMLAttributes }) => ['span', mergeAttributes({ class: 'mention' }, HTMLAttributes), api.label(node.attrs.id, node.attrs.line)],
     renderText: ({ node }) => api.label(node.attrs.id, node.attrs.line),
     addNodeView() {
       return ({ node }) => {
         const dom = document.createElement('span');
-        dom.className = 'mention';
+        const isRef = String(node.attrs.id).startsWith('r:');
+        dom.className = isRef ? 'mention ref' : 'mention';
         dom.contentEditable = 'false';
-        dom.title = 'Ctrl+clique para abrir o widget citado';
+        dom.title = isRef ? 'Ctrl+clique para abrir a referência na Bibliografia' : 'Ctrl+clique para abrir o widget citado';
         const stop = api.watch(node.attrs.id, node.attrs.line, (label, alive) => {
           dom.textContent = label;
           dom.classList.toggle('gone', !alive);
@@ -313,18 +319,20 @@ function checkMention(editor: Editor, api: MentionApi, el: HTMLElement) {
   if (!sel.empty || !editor.isFocused || !editor.isEditable) return api.close(editor);
   const $f = sel.$from;
   const before = $f.parent.textBetween(Math.max(0, $f.parentOffset - 41), $f.parentOffset, undefined, '￼');
-  const m = /(?:^|[\s(])@([^\s@￼]{0,40})$/.exec(before);
+  // ref@busca cita uma referência da Bibliografia; @busca, um widget.
+  const m = /(?:^|[\s(])(ref@|@)([^\s@￼]{0,40})$/i.exec(before);
   if (!m) return api.close(editor);
   const c = view.coordsAtPos(sel.from);
-  const from = sel.from - m[1].length - 1;
+  const from = sel.from - m[2].length - m[1].length;
   const to = sel.from;
-  api.open(editor, { x: c.left, y: c.bottom + 4 }, m[1], el, (id, line) => {
+  const mode = m[1].length > 1 ? 'r' : 'w';
+  api.open(editor, { x: c.left, y: c.bottom + 4 }, m[2], el, (id, line) => {
     editor
       .chain()
       .focus()
       .insertContentAt({ from, to }, [{ type: 'mention', attrs: { id, line: line || null } }, { type: 'text', text: ' ' }])
       .run();
-  });
+  }, mode);
 }
 
 /* ------------------------------------------------------------------ comandos */

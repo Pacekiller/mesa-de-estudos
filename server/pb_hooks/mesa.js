@@ -122,6 +122,8 @@ function checkWidget(app, record) {
 /**
  * Menções feitas pelo widget: só chaves válidas, sem repetir, sem a própria. Extensões ainda
  * não aprovadas ficam fora das menções: o widget delas não cita, e ninguém as cita.
+ * Desde a 0.7.0, também "r:<chave>" de referências (ref@), só as que existem na Bibliografia
+ * da mesma conta (as de outra conta saem).
  */
 function cleanMentions(app, record) {
   const owner = record.getString("owner");
@@ -131,9 +133,24 @@ function cleanMentions(app, record) {
   try { list = JSON.parse(record.getString("mentions") || "[]"); } catch (_) {}
   if (!Array.isArray(list)) list = [];
   const ok = [];
+  const refKeys = [];
   for (const k of list) {
-    if (ok.length >= 300) break;
-    if (typeof k === "string" && /^[a-z0-9]{6,40}$/.test(k) && k !== own && ok.indexOf(k) < 0) ok.push(k);
+    if (ok.length + refKeys.length >= 300) break;
+    if (typeof k !== "string") continue;
+    // Referência da Bibliografia (ref@, 0.7.0): "r:<chave>", só da própria conta.
+    if (/^r:[a-z0-9]{6,40}$/.test(k)) { if (refKeys.indexOf(k) < 0) refKeys.push(k); continue; }
+    if (/^[a-z0-9]{6,40}$/.test(k) && k !== own && ok.indexOf(k) < 0) ok.push(k);
+  }
+  let mine = [];
+  if (refKeys.length) {
+    const rows = arrayOf(new DynamicModel({ key: "" }));
+    const keys = refKeys.map((k) => k.slice(2));
+    const params = { o: owner };
+    const marks = keys.map((k, i) => { params["k" + i] = k; return "{:k" + i + "}"; });
+    app.db().newQuery("SELECT key FROM refs WHERE owner = {:o} AND key IN (" + marks.join(",") + ")").bind(params).all(rows);
+    const found = {};
+    for (const r of rows) found[r.key] = true;
+    mine = refKeys.filter((k) => found[k.slice(2)]);
   }
   let out = ok;
   if (type.indexOf("ext:") === 0 && !extFull(app, owner, type)) out = [];
@@ -148,6 +165,8 @@ function cleanMentions(app, record) {
     }
     out = ok.filter((k) => !limited[k]);
   }
+  // Extensão em avaliação não cita nada; as outras levam também as referências conferidas.
+  if (!(type.indexOf("ext:") === 0 && !extFull(app, owner, type))) out = out.concat(mine);
   record.set("mentions", out);
 }
 
