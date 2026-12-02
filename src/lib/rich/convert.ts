@@ -81,6 +81,16 @@ export function sanitize(html: string): string {
 }
 
 /** Texto puro (linhas) em HTML: cada linha vira um parágrafo. */
+/**
+ * Menções em código (@[w:…], @[r:…]) dentro de HTML viram os nós de menção do editor rico.
+ * Usado ao converter texto simples antigo (cards, notas) para texto rico.
+ */
+export function tokensToSpans(html: string): string {
+  return html.replace(/@\[(w|r):([a-z0-9]{6,40})(?::(\d{1,6}))?\]/g, (_m, k: string, key: string, line?: string) =>
+    k === 'r' ? `<span data-ref="${key}">ref</span>` : `<span data-mention="${key}"${line ? ` data-line="${line}"` : ''}>@widget</span>`
+  );
+}
+
 export function plainToHtml(text: string): string {
   if (!text) return '';
   return text

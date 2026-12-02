@@ -60,6 +60,51 @@ export function labelOf(id: string, line?: number | string | null, depth = 0): s
   return `@widget removido “${w.title}”${next}`;
 }
 
+/* ------------------------------------------- menções em HTML só para mostrar */
+
+/**
+ * HTML mostrado sem editor (frente e verso de Cards e da Repetição espaçada): as menções
+ * guardadas como <span data-mention> e <span data-ref> ganham o nome atual e o clique.
+ * use:liveMentions={html}
+ */
+export function liveMentions(node: HTMLElement, html?: string) {
+  const run = () => {
+    for (const el of node.querySelectorAll<HTMLElement>('span[data-mention], span[data-ref]')) {
+      const id = el.dataset.ref ? REF + el.dataset.ref : el.dataset.mention!;
+      el.className = isRef(id) ? 'mention ref' : 'mention';
+      el.textContent = labelOf(id, el.dataset.line);
+      el.classList.toggle('gone', isRef(id) ? !refOf(id) : !resolve(id));
+      el.title = isRef(id) ? 'Abrir a referência na Bibliografia' : 'Abrir o widget citado';
+    }
+  };
+  const click = (e: MouseEvent) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('span[data-mention], span[data-ref]');
+    if (!el || !node.contains(el)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = el.dataset.ref ? REF + el.dataset.ref : el.dataset.mention!;
+    void goTo(id, el.dataset.line ? +el.dataset.line : undefined);
+  };
+  node.addEventListener('click', click, true);
+  // os nomes acompanham renomear o widget ou corrigir a referência
+  const stop = $effect.root(() => {
+    $effect(() => {
+      void html;
+      run();
+    });
+  });
+  return {
+    update(h?: string) {
+      html = h;
+      queueMicrotask(run);
+    },
+    destroy() {
+      stop();
+      node.removeEventListener('click', click, true);
+    }
+  };
+}
+
 /* ------------------------------------------------------ referências (ref@) */
 
 /** Sobrenomes da citação: "Silva", "Silva e Souza", "Silva et al.". */

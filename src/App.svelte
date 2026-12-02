@@ -21,6 +21,7 @@
   import { adoptLocalFiles, cleanupLocal, setFileScope } from './lib/core/files.svelte';
   import StorageBar from './lib/desk/StorageBar.svelte';
   import MentionPicker from './lib/desk/MentionPicker.svelte';
+  import DestinationPicker from './lib/desk/DestinationPicker.svelte';
   import { desks, onDeskSwitch, openDesks } from './lib/core/desks.svelte';
   import { adoptLocalAccount, flushAccount, openAccount } from './lib/core/account.svelte';
   import { mapView } from './lib/desk/mapview.svelte';
@@ -255,6 +256,7 @@
 <ExtManager bind:open={extsOpen} />
 <AskHost />
 <MentionPicker />
+<DestinationPicker />
 <SocialDialogs bind:which={socialUi.which} />
 <GoogleDialog />
 {#if calcUi.open}<Calculator />{/if}

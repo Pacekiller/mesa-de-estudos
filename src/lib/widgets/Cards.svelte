@@ -2,9 +2,27 @@
   import { uid } from '../core/util';
   import RichText from '../rich/RichText.svelte';
   import { htmlToText, sanitize } from '../rich/convert';
+  import { liveMentions } from '../core/mentions.svelte';
+  import { sendToSrs } from '../desk/sendTo.svelte';
+  import { ask } from '../ui/dialogs.svelte';
+  import { desk } from '../core/desk.svelte';
+  import type { WidgetRec } from '../core/types';
 
-  type Card = { id: string; kind: 'conceito' | 'citacao'; front: string; back: string; status: '' | 'sei' | 'rev' };
-  let { data }: { data: { cards: Card[]; idx: number; v?: number } } = $props();
+  /** `srs`: chave da Repetição espaçada para onde o card foi enviado ("na revisão"). */
+  type Card = { id: string; kind: 'conceito' | 'citacao'; front: string; back: string; status: '' | 'sei' | 'rev'; srs?: string };
+  let { data, widget, readonly = false }: { data: { cards: Card[]; idx: number; v?: number }; widget?: WidgetRec; readonly?: boolean } = $props();
+
+  /** Envia o card atual para a Repetição espaçada (o envio repetido pede confirmação). */
+  async function toSrs() {
+    const c = card;
+    if (!c) return;
+    if (c.srs) {
+      const where = desk.widgets[c.srs]?.title;
+      const r = await ask('Enviar de novo?', `Este card já foi enviado para a Repetição espaçada${where ? ` (“${where}”)` : ''}. Enviar outra cópia?`, [['y', 'Enviar outra cópia', 'pri'], ['', 'Cancelar']]);
+      if (r !== 'y') return;
+    }
+    await sendToSrs(c, widget ? { x: widget.x + widget.w - 60, y: widget.y } : undefined);
+  }
 
   let flipped = $state(false);
   let editing = $state<null | 'new' | string>(null);
@@ -90,8 +108,9 @@
       <span class="fc-tag">
         {card.kind === 'citacao' ? 'Citação' : 'Conceito'} · {flipped ? 'verso' : 'frente'}
         {#if card.status === 'sei'}<span class="chip sei">SEI</span>{:else if card.status === 'rev'}<span class="chip rev">REVISAR</span>{/if}
+        {#if card.srs}<span class="chip srs" title="Enviado para a Repetição espaçada">NA REVISÃO</span>{/if}
       </span>
-      <div class="fc-text rich">
+      <div class="fc-text rich" use:liveMentions={flipped ? card.back : card.front}>
         {#if flipped && !card.back}<span class="muted">(verso vazio)</span>{:else}{@html sanitize(flipped ? card.back : card.front)}{/if}
       </div>
     </div>
@@ -106,6 +125,7 @@
     <div class="fc-foot">
       <span>{known} de {n} dominados</span><span class="sp"></span>
       <button class="btn" type="button" onclick={shuffle}>Embaralhar</button>
+      {#if !readonly}<button class="btn" type="button" title="Copia este card para a Repetição espaçada, para revisar a partir de hoje" onclick={toSrs}>Revisão espaçada</button>{/if}
       <button class="btn" type="button" onclick={() => edit(card.id)}>Editar</button>
       <button class="btn" type="button" onclick={() => edit('new')}>+ Novo</button>
     </div>

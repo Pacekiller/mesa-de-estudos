@@ -1,7 +1,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PhononTTS } from 'phonon-tts';
 import { client, session } from '../core/session.svelte';
-import { guessLang, pageSentences, sentenceAt, type Lang, type Sentence } from './text';
+import { guessLang, pageSentences, pastUntil, sentenceAt, type Lang, type Sentence } from './text';
 import { dropOldModels, getFile, putFile, storedNames } from './store';
 
 /**
@@ -370,7 +370,10 @@ export interface Position {
   item?: number;
   /** Índice da frase na página (para pular frase a frase). */
   index?: number;
+  /** Ler a seleção: para depois da frase que contém este item (página e item do pdf.js). */
+  until?: { page: number; item: number };
 }
+
 
 /** Estado da leitura: uma só por vez, em qualquer leitor da mesa. */
 export const narr = $state({
@@ -413,7 +416,10 @@ async function* from(pos: Position, myGen: number): AsyncGenerator<Sentence & { 
   while (doc && p <= doc.numPages && myGen === gen) {
     const list = await sentencesOf(p);
     if (!list.length && ++empty > 30) return; // PDF escaneado: sem texto
-    for (; i < list.length; i++) yield { ...list[i], index: i };
+    for (; i < list.length; i++) {
+      if (pastUntil(list[i], pos.until)) return;
+      yield { ...list[i], index: i };
+    }
     if (list.length) empty = 0;
     p++;
     i = 0;
@@ -426,9 +432,13 @@ export interface StartOpts {
   at: Position;
 }
 
+/** Fim da leitura em curso (ler a seleção), mantido ao pular frase a frase. */
+let curUntil: Position['until'];
+
 export async function start(o: StartOpts): Promise<void> {
   stop();
   const myGen = ++gen;
+  curUntil = o.at.until;
   narr.owner = o.owner;
   narr.error = '';
   if (doc !== o.doc) {
@@ -629,7 +639,7 @@ export async function skip(delta: 1 | -1) {
       index = 0;
     }
   }
-  void start({ owner: narr.owner, doc, at: { page, index } });
+  void start({ owner: narr.owner, doc, at: { page, index, until: curUntil } });
 }
 
 /** Trocou idioma ou voz: as frases já separadas da página são refeitas. */

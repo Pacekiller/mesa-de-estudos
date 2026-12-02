@@ -1,5 +1,5 @@
 // Testes do texto da leitura em voz alta: npm run test:tts
-import { guessLang, joinItems, pageSentences, sentenceAt, splitLong, splitSentences } from '../src/lib/tts/text.ts';
+import { guessLang, joinItems, pageSentences, pastUntil, sentenceAt, splitLong, splitSentences } from '../src/lib/tts/text.ts';
 
 let fails = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -59,6 +59,15 @@ eq('frase no item escolhido', sentenceAt(ss, 3), 1);
 eq('número de página no fim da página some', joinItems([{ str: 'última frase.', hasEOL: true }, { str: '1' }]).text.trim(), 'última frase.');
 eq('trecho sem letras não é lido', pageSentences([{ str: 'Texto aqui. 12 34 56.' }], 1, 'pt').map((s) => s.text), ['Texto aqui.']);
 eq('página vazia', pageSentences([{ str: ' ' }, { str: '7', hasEOL: true }], 1, 'auto'), []);
+
+// ler a seleção (0.7.0): para depois da frase que contém o último item
+const U = { page: 2, item: 7 };
+eq('sem fim: nunca para', pastUntil({ page: 9, first: 0 }, undefined), false);
+eq('frase que começa antes do fim: lê', pastUntil({ page: 2, first: 5 }, U), false);
+eq('frase que contém o fim: lê', pastUntil({ page: 2, first: 7 }, U), false);
+eq('frase depois do fim: para', pastUntil({ page: 2, first: 8 }, U), true);
+eq('página seguinte: para', pastUntil({ page: 3, first: 0 }, U), true);
+eq('página anterior: lê', pastUntil({ page: 1, first: 99 }, U), false);
 
 if (fails) {
   console.log(`${fails} teste(s) falharam.`);

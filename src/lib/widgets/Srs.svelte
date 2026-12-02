@@ -3,6 +3,7 @@
   import Icon from '../ui/Icon.svelte';
   import RichText from '../rich/RichText.svelte';
   import { htmlToText, sanitize } from '../rich/convert';
+  import { liveMentions } from '../core/mentions.svelte';
 
   // Repetição espaçada: cada resposta define em quantos dias o card volta (SM-2 simplificado).
   type Card = { id: string; front: string; back: string; due: number; interval: number; ease: number; reps: number };
@@ -14,6 +15,12 @@
   let shown = $state(false);
   let mode = $state<'review' | 'add' | 'list'>('review');
   let form = $state({ front: '', back: '' });
+
+  // Card que chegou de fora (enviado dos Cards, outro dispositivo): confere de novo o que vence.
+  $effect(() => {
+    void data.cards.length;
+    now = Date.now();
+  });
 
   const due = $derived(data.cards.filter((c) => c.due <= now).sort((a, b) => a.due - b.due));
   const card = $derived(due[0]);
@@ -79,8 +86,8 @@
     </ul>
   {:else if card}
     <div class="srs-card">
-      <div class="srs-q rich">{@html sanitize(card.front)}</div>
-      {#if shown}<div class="srs-a rich">{#if card.back}{@html sanitize(card.back)}{:else}<span class="muted">(sem resposta escrita)</span>{/if}</div>{/if}
+      <div class="srs-q rich" use:liveMentions={card.front}>{@html sanitize(card.front)}</div>
+      {#if shown}<div class="srs-a rich" use:liveMentions={card.back}>{#if card.back}{@html sanitize(card.back)}{:else}<span class="muted">(sem resposta escrita)</span>{/if}</div>{/if}
     </div>
     {#if shown}
       <div class="row srs-grade">

@@ -7,7 +7,12 @@
   import { openPdf, pdfjs, type OpenedPdf, type PdfLib } from './pdfjs';
   import PdfPage from './PdfPage.svelte';
   import VoiceBar from '../tts/VoiceBar.svelte';
-  import { narr, release, voiceCfg, type Position } from '../tts/voice.svelte';
+  import { checkModel, model, narr, release, start as startVoice, voiceCfg, type Position } from '../tts/voice.svelte';
+  import ContextMenu, { type Item } from './ContextMenu.svelte';
+  import { sendExcerpt, type Target } from '../desk/sendTo.svelte';
+  import { copyText } from '../core/clipboard';
+  import { desk } from '../core/desk.svelte';
+  import { toast } from '../ui/dialogs.svelte';
   import { onDestroy } from 'svelte';
 
   /**
@@ -328,6 +333,127 @@
     return { page };
   }
 
+  /* --------------------------------------------- menu de contexto (0.7.0, M3) */
+
+  /** Página e item do pdf.js de um nó dentro da camada de texto. */
+  function itemOf(node: Node | null): { page: number; item: number } | null {
+    let n: Node | null = node;
+    while (n && !(n instanceof HTMLElement && n.tagName === 'SPAN' && !n.classList.contains('markedContent') && n.closest('.textLayer'))) n = n.parentNode;
+    const span = n as HTMLElement | null;
+    const pg = span?.closest<HTMLElement>('.pg[data-page]');
+    const layer = span?.closest('.textLayer');
+    if (!span || !pg || !layer) return null;
+    const item = [...layer.querySelectorAll('span:not(.markedContent)')].indexOf(span);
+    return item >= 0 ? { page: Number(pg.dataset.page), item } : null;
+  }
+
+  /** A seleção como intervalo (página e itens inicial e final) e como texto corrido. */
+  interface Picked {
+    from: { page: number; item: number };
+    to: { page: number; item: number };
+    text: string;
+  }
+  function picked(): Picked | null {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount || !scroller) return null;
+    const range = sel.getRangeAt(0);
+    if (!scroller.contains(range.commonAncestorContainer)) return null;
+    const from = itemOf(range.startContainer);
+    const to = itemOf(range.endContainer) ?? from;
+    if (!from || !to) return null;
+    const text = sel
+      .toString()
+      .replace(/(\p{L})-\s*\n\s*(\p{Ll})/gu, '$1$2') // hifenização de fim de linha
+      .replace(/\s+/g, ' ')
+      .trim();
+    return text ? { from, to, text: text.slice(0, 8000) } : null;
+  }
+
+  let menu = $state<{ x: number; y: number; items: Item[] } | null>(null);
+
+  /** Lê a partir de uma posição (abre a barra de voz; sem a voz instalada, só a barra). */
+  async function readFrom(at: Position) {
+    voiceOpen = true;
+    if (!opened) return;
+    if (voiceCfg.engine === 'neural') {
+      await checkModel();
+      if (['missing', 'downloading', 'error', 'unknown'].includes(model.state)) {
+        toast('Para ouvir, baixe ou importe a voz na barra de leitura (ou escolha a voz do sistema).');
+        return;
+      }
+    }
+    void startVoice({ owner, doc: opened.doc, at });
+  }
+
+  function near(): { x: number; y: number } | undefined {
+    const id = scroller?.closest<HTMLElement>('section.w[data-id]')?.dataset.id;
+    const w = id ? desk.widgets[id] : undefined;
+    return w && !w.global ? { x: w.x + w.w, y: w.y } : undefined;
+  }
+
+  async function send(t: Exclude<Target, 'srs'>, p: Picked) {
+    const pages = p.to.page - p.from.page + 1;
+    if (pages > 2) toast(`A seleção cruza ${pages} páginas; o trecho vai inteiro, com a página onde começa.`);
+    await sendExcerpt(t, p.text, { ref: citeRef ? doc : undefined, file: citeRef ? undefined : name, page: p.from.page }, near());
+  }
+
+  /**
+   * O botão direito pode desfazer a seleção antes do menu abrir (clique entre duas linhas
+   * dela, por exemplo): guarda a seleção no pointerdown e a usa se o clique caiu na área dela.
+   */
+  let rightPick: { p: Picked; box: DOMRect } | null = null;
+  function rightDown(e: PointerEvent) {
+    if (e.button !== 2) return;
+    const p = picked();
+    const sel = window.getSelection();
+    rightPick = p && sel?.rangeCount ? { p, box: sel.getRangeAt(0).getBoundingClientRect() } : null;
+  }
+
+  function openMenu(x: number, y: number, pageHere: number) {
+    let p = picked();
+    if (!p && rightPick) {
+      const b = rightPick.box;
+      if (x >= b.left - 6 && x <= b.right + 6 && y >= b.top - 6 && y <= b.bottom + 6) p = rightPick.p;
+    }
+    rightPick = null;
+    const items: Item[] = [];
+    if (p) {
+      if (!readonly) {
+        items.push(
+          { label: 'Enviar para Cards', hint: 'citação', run: () => void send('cards', p) },
+          { label: 'Enviar para Nota adesiva', run: () => void send('sticky', p) },
+          { label: 'Enviar para Caderno', hint: 'no fim', run: () => void send('notebook', p) }
+        );
+      }
+      items.push(
+        { label: 'Ler a seleção', sep: !readonly, run: () => void readFrom({ page: p.from.page, item: p.from.item, until: p.to }) },
+        { label: 'Ler a partir daqui', run: () => void readFrom({ page: p.from.page, item: p.from.item }) }
+      );
+      if (!readonly && tool === 'select') items.push({ label: 'Destacar', sep: true, run: () => highlightSelection() });
+      items.push({ label: 'Copiar', sep: readonly || tool !== 'select', hint: 'Ctrl+C', run: () => void copyText(p.text).then((ok) => toast(ok ? 'Trecho copiado.' : 'Não foi possível usar a área de transferência.')) });
+    } else {
+      items.push({ label: `Ler a partir da página ${pageHere}`, run: () => void readFrom({ page: pageHere }) });
+    }
+    menu = { x, y, items };
+  }
+
+  function contextMenu(e: MouseEvent) {
+    if (e.shiftKey || !opened) return; // Shift + botão direito: o menu do navegador
+    e.preventDefault();
+    const pg = (e.target as HTMLElement).closest<HTMLElement>('.pg[data-page]');
+    openMenu(e.clientX, e.clientY, pg ? Number(pg.dataset.page) : page);
+  }
+
+  function menuKey(e: KeyboardEvent) {
+    if (!(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) || !opened) return;
+    e.preventDefault();
+    const sel = window.getSelection();
+    let r: DOMRect | undefined;
+    if (sel && !sel.isCollapsed && sel.rangeCount) r = sel.getRangeAt(0).getBoundingClientRect();
+    const box = r && r.width ? r : scroller!.getBoundingClientRect();
+    openMenu(box.left + 8, r && r.width ? box.bottom + 4 : box.top + 40, page);
+  }
+
   // Acompanha a leitura: vai para a página da frase e mantém a frase à vista.
   $effect(() => {
     const c = speaking;
@@ -402,7 +528,7 @@
 
   <div class="body">
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="scroll" bind:this={scroller} onscroll={onScroll} onpointerup={pointerUp} tabindex="0" class:hl={tool === 'highlight'}>
+    <div class="scroll" bind:this={scroller} onscroll={onScroll} onpointerup={pointerUp} oncontextmenu={contextMenu} onpointerdowncapture={rightDown} onkeydown={menuKey} tabindex="0" class:hl={tool === 'highlight'}>
       {#if err}
         <p class="err">{err}</p>
       {:else if !opened || !lib}
@@ -452,6 +578,10 @@
     {/if}
   </div>
 </div>
+
+{#if menu}
+  <ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />
+{/if}
 
 <style>
   .rdr { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--panel-2); }

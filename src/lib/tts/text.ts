@@ -171,3 +171,12 @@ export function sentenceAt(list: Sentence[], item: number): number {
   const j = list.findIndex((s) => s.first >= item);
   return j >= 0 ? j : Math.max(0, list.length - 1);
 }
+
+/**
+ * "Ler a seleção" (0.7.0): a frase já passou do fim pedido? Para depois da frase que contém o
+ * último item selecionado (a frase inteira é lida, não só o pedaço selecionado).
+ */
+export function pastUntil(s: { page: number; first: number }, until?: { page: number; item: number }): boolean {
+  if (!until) return false;
+  return s.page > until.page || (s.page === until.page && s.first > until.item);
+}

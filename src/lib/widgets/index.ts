@@ -20,7 +20,7 @@ import NoteStack from './NoteStack.svelte';
 import Drawer from './Drawer.svelte';
 import { ideas, tags } from '../core/account.svelte';
 import { expandMentions } from '../core/mentions.svelte';
-import { esc, legacyToHtml, plainToHtml } from '../rich/convert';
+import { esc, legacyToHtml, plainToHtml, tokensToSpans } from '../rich/convert';
 
 const DAY = 86_400_000;
 /** Por quanto tempo o Caderno guarda a versão de antes da conversão para o editor novo. */
@@ -32,8 +32,15 @@ const lines = (t: string) => plainToHtml(t || '');
 type QA = { front: string; back: string };
 const qa = (cards: QA[]) => cards.map((c) => c.front + (c.back ? `<blockquote>${c.back}</blockquote>` : '')).join('<hr>');
 /** Cards e repetição espaçada: frente e verso eram texto puro até a etapa 4, fase 2. */
-const richCards = (d: { cards: QA[]; v?: number }) =>
-  d.v === 2 ? null : { ...d, v: 2, cards: d.cards.map((c) => ({ ...c, front: plainToHtml(c.front || ''), back: plainToHtml(c.back || '') })) };
+/**
+ * Cards e Repetição espaçada em texto rico. v2: o texto simples virou HTML. v3 (0.7.0): as
+ * menções que ficaram em código no HTML (@[w:…]) viram menções clicáveis do editor.
+ */
+const richCards = (d: { cards: QA[]; v?: number }) => {
+  if (d.v === 3) return null;
+  const html = (s: string) => tokensToSpans(d.v === 2 ? s || '' : plainToHtml(s || ''));
+  return { ...d, v: 3, cards: (d.cards ?? []).map((c) => ({ ...c, front: html(c.front), back: html(c.back) })) };
+};
 
 /**
  * Tipos de widget que vêm com a aplicação.
@@ -44,7 +51,12 @@ registerWidget({
   size: { w: 216, h: 204 }, min: { w: 144, h: 120 },
   create: () => ({ html: '', color: FILLS[0] }),
   component: Sticky,
-  migrate: (d) => (typeof d.html === 'string' ? null : { color: d.color, html: plainToHtml(d.text || '') }),
+  migrate: (d) =>
+    typeof d.html !== 'string'
+      ? { color: d.color, html: tokensToSpans(plainToHtml(d.text || '')) }
+      : /@\[[wr]:/.test(d.html)
+        ? { ...d, html: tokensToSpans(d.html) }
+        : null,
   toHtml: (d) => d.html,
   frameStyle: (d) => `--sticky:${okColor(d.color, FILLS[0])}`
 });
@@ -80,7 +92,7 @@ registerWidget({
 registerWidget({
   type: 'cards', tools: true, group: 'memoria', name: 'Cards', icon: 'cards',
   size: { w: 336, h: 312 }, min: { w: 264, h: 240 },
-  create: () => ({ cards: [], idx: 0, v: 2 }),
+  create: () => ({ cards: [], idx: 0, v: 3 }),
   component: Cards,
   migrate: richCards,
   toHtml: (d) => qa(d.cards)
@@ -164,7 +176,7 @@ registerWidget({
 registerWidget({
   type: 'srs', tools: true, group: 'memoria', name: 'Repetição espaçada', icon: 'repeat',
   size: { w: 324, h: 300 }, min: { w: 264, h: 228 },
-  create: () => ({ cards: [], v: 2 }),
+  create: () => ({ cards: [], v: 3 }),
   component: Srs,
   migrate: richCards,
   toHtml: (d) => qa(d.cards),
