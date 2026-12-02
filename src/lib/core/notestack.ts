@@ -61,7 +61,7 @@ export function ungroup(stackId: string): number {
     const old = desk.widgets[n.id];
     if (old?.gone) {
       // A nota ainda existia como "removida" (era citada): volta com a mesma chave.
-      Object.assign(old, preset, { type: 'sticky', gone: false, heir: '', closed: false, permanent: false, places: {}, hiddenIn: [], desk: desk.current });
+      Object.assign(old, preset, { type: 'sticky', gone: false, heir: '', closed: false, permanent: false, global: false, places: {}, hiddenIn: [], desk: desk.current });
       touch(old.id);
     } else addWidget('sticky', { x: 0, y: 0 }, { ...preset, id: old ? uid() : n.id });
   });

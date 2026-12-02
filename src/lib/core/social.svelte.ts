@@ -203,7 +203,7 @@ export async function openShared(id: string) {
       widgets: Object.fromEntries(
         r.widgets.map((w) => [
           w.id,
-          normalize({ ...(w as WidgetRec), closed: !!w.gone, kept: true, desk: r.share.desk, permanent: false, hiddenIn: [], places: {}, updatedAt: w.updated })
+          normalize({ ...(w as WidgetRec), closed: !!w.gone, kept: true, desk: r.share.desk, permanent: false, global: false, hiddenIn: [], places: {}, updatedAt: w.updated })
         ])
       )
     };

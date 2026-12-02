@@ -2,9 +2,12 @@
   import { untrack } from 'svelte';
   import type { WidgetRec } from '../core/types';
   import { getDef } from '../core/registry.svelte';
-  import { awayFromOrigin, bringToFront, closeAndSave, deskOf, duplicateWidget, hideHere, isRemoteEcho, isUntouched, placeOf, removeWidget, restoreWidget, sendToBack, setPermanent, setPlace, setToolsHidden, touch } from '../core/desk.svelte';
+  import { awayFromOrigin, bringToFront, closeAndSave, closeGlobal, detachWidget, deskOf, duplicateWidget, globalReaders, pinWidget, hideHere, isRemoteEcho, isUntouched, placeOf, removeWidget, restoreWidget, sendToBack, setPermanent, setPlace, setToolsHidden, touch } from '../core/desk.svelte';
   import { comboFor, matches } from '../core/shortcuts.svelte';
-  import { deskName } from '../core/desks.svelte';
+  import { deskName, whereName } from '../core/desks.svelte';
+  import { globalUi, MAX_GLOBAL_READERS, measureView } from '../global/global.svelte';
+  import { heaviestReader } from '../global/readers';
+  import { fmtBytes } from '../core/files.svelte';
   import { citersOf, expandMentions, goTo, offerHeirs } from '../core/mentions.svelte';
   import { snap } from '../core/util';
   import { ask, toast } from '../ui/dialogs.svelte';
@@ -17,6 +20,55 @@
   /** Posição nesta mesa (um permanente fora da origem tem o ajuste próprio de cada mesa). */
   const p = $derived(placeOf(widget));
   const away = $derived(awayFromOrigin(widget));
+  /** Destacado da mesa: fixo na tela, por cima de qualquer mesa. */
+  const isGlobal = $derived(widget.global);
+  let el: HTMLElement;
+
+  /** Caixa na tela de um destacado, sempre com o título alcançável dentro da janela. */
+  const box = $derived.by(() => {
+    if (!isGlobal) return `left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px`;
+    const v = globalUi.view;
+    const w = Math.max(min.w, Math.min(p.w, v.w));
+    const h = Math.max(min.h, Math.min(p.h, v.h));
+    const x = Math.max(0, Math.min(p.x, v.w - Math.min(w, 120)));
+    const y = Math.max(0, Math.min(p.y, v.h - 40));
+    return `position:fixed;left:${x}px;top:${v.top + y}px;width:${w}px;height:${h}px`;
+  });
+
+  $effect(() => {
+    if (isGlobal) measureView();
+  });
+
+  /** Destaca da mesa (no máximo três leitores; o de arquivo maior sai, com confirmação). */
+  async function detach() {
+    const others = globalReaders().filter((o) => o.id !== widget.id);
+    if (others.length >= MAX_GLOBAL_READERS) {
+      const out = await heaviestReader(others);
+      if (!out) return;
+      const r = await ask(
+        'Limite de leitores destacados',
+        `Já há ${MAX_GLOBAL_READERS} leitores destacados. Para destacar “${widget.title}”, “${out.w.title}”${out.size ? ` (o de arquivo maior, ${fmtBytes(out.size)})` : ''} será fechado.`,
+        [['ok', `Fechar “${out.w.title}” e destacar`, 'pri'], ['', 'Cancelar']]
+      );
+      if (r !== 'ok') return;
+      const how = closeGlobal(out.w.id);
+      if (how === 'saved') toast(`“${out.w.title}” guardado no menu “+”, em ${getDef(out.w.type)?.name ?? 'Widget'}.`);
+    }
+    measureView();
+    const r = el.getBoundingClientRect();
+    detachWidget(widget.id, { x: r.left, y: r.top - globalUi.view.top, w: p.w, h: p.h });
+    toast(`“${widget.title}” destacado: fica por cima de todas as mesas. ${comboFor('global.toggle') ? `${comboFor('global.toggle')} esconde e mostra.` : ''}`);
+  }
+
+  /** Fixa na mesa aberta, onde está na tela. */
+  function pin() {
+    const surface = document.querySelector<HTMLElement>('main.desk .surface');
+    if (!surface) return;
+    const s = surface.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    pinWidget(widget.id, { x: r.left - s.left, y: r.top - s.top });
+    toast(`“${widget.title}” fixado na mesa “${deskName(widget.desk)}”.`);
+  }
 
   let dragging = $state(false);
   /** Barra escondida mostrada por um momento (atalho), até o foco sair do widget. */
@@ -66,9 +118,18 @@
       delete widget.data.maxFrom;
       setPlace(widget, { x: r.x, y: r.y, w: r.w, h: r.h });
     } else {
+      const m = 8;
+      if (isGlobal) {
+        measureView();
+        const v = globalUi.view;
+        widget.data.maxFrom = { x: p.x, y: p.y, w: p.w, h: p.h };
+        setPlace(widget, { x: m, y: m, w: Math.max(min.w, v.w - 2 * m), h: Math.max(min.h, v.h - 2 * m) });
+        bringToFront(widget.id);
+        touch(widget.id);
+        return;
+      }
       const sc = document.querySelector<HTMLElement>('main.desk');
       if (!sc) return;
-      const m = 8;
       widget.data.maxFrom = { x: p.x, y: p.y, w: p.w, h: p.h };
       setPlace(widget, {
         x: sc.scrollLeft + m,
@@ -153,6 +214,13 @@
    */
   async function close() {
     const kind = def?.name ?? widget.type;
+    if (isGlobal) {
+      const title = widget.title;
+      const how = closeGlobal(widget.id);
+      if (how === 'saved') toast(`“${title}” guardado. Reabra pelo menu “+”, em ${kind}.`);
+      else if (how === 'removed') toast(`“${title}” fechado: não tinha alterações.`);
+      return;
+    }
     if (away) {
       hideHere(widget.id);
       toast(`“${widget.title}” oculto nesta mesa. Ele continua nas outras; reabra pelo menu “+”, em ${kind}.`);
@@ -266,7 +334,7 @@
     try {
       const m = await import('../pdf/widgetpdf');
       const d = new Date().toLocaleDateString('pt-BR');
-      const r = await m.exportWidgetPdf(widget.id, { title: widget.title, subtitle: `${def?.name ?? 'Widget'} · mesa “${deskName(deskOf(widget))}” · Mesa de Estudos · ${d}` });
+      const r = await m.exportWidgetPdf(widget.id, { title: widget.title, subtitle: `${def?.name ?? 'Widget'} · ${isGlobal ? 'painel global' : `mesa “${deskName(deskOf(widget))}”`} · Mesa de Estudos · ${d}` });
       toast(`PDF de “${widget.title}” pronto (${r.pages} página${r.pages > 1 ? 's' : ''}).`);
     } catch (e) {
       toast(`Não foi possível gerar o PDF: ${e instanceof Error ? e.message : 'erro inesperado.'}`);
@@ -326,9 +394,12 @@
   class="w w-{widget.type}"
   class:dragging
   class:perm={widget.permanent}
+  class:gl={isGlobal}
+  class:gl-hidden={isGlobal && globalUi.hidden}
   class:tools-off={toolsOff && !peek}
   data-id={widget.id}
-  style="left:{p.x}px;top:{p.y}px;width:{p.w}px;height:{p.h}px;z-index:{p.z || 1};{def?.frameStyle?.(widget.data) ?? ''}"
+  bind:this={el}
+  style="{box};z-index:{p.z || 1};{def?.frameStyle?.(widget.data) ?? ''}"
   onpointerdowncapture={() => bringToFront(widget.id)}
   onkeydown={pageKeys}
   onfocusout={leave}
@@ -350,6 +421,7 @@
       onblur={endRename}
       onkeydown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); titleEl.blur(); } }}
     >{widget.title}</span>
+    {#if isGlobal}<span class="w-gtag" title="Destacado: fica por cima de todas as mesas">global</span>{/if}
     {#if citers.length}
       <button class="w-cites" type="button" aria-haspopup="menu" aria-expanded={citesOpen} title="Citado por {citers.length} widget{citers.length > 1 ? 's' : ''}" aria-label="Citado por {citers.length} widget{citers.length > 1 ? 's' : ''}" onclick={() => (citesOpen = !citesOpen)}>↩ {citers.length}</button>
     {/if}
@@ -357,11 +429,22 @@
       <button class="hb tools" class:off={toolsOff} type="button" aria-label="Barra de ferramentas" aria-pressed={!toolsOff} title={toolsTitle} onclick={toggleTools}><Icon name="tools" /></button>
     {/if}
     <button class="hb" type="button" aria-label="Copiar ou exportar" title={def?.toHtml ? 'Copiar como WhatsApp ou Markdown, ou exportar em PDF' : 'Exportar em PDF'} aria-haspopup="menu" aria-expanded={copyOpen} onclick={() => (copyOpen = !copyOpen)}><Icon name="copy" /></button>
+    {#if def?.globalizable}
+      {#if isGlobal}
+        <button class="hb" type="button" aria-label="Fixar nesta mesa" title="Fixar nesta mesa: volta para a mesa aberta, onde está agora" onclick={pin}><Icon name="desk" /></button>
+      {:else}
+        <button class="hb" type="button" aria-label="Destacar da mesa" title="Destacar da mesa: fica por cima de todas as mesas" onclick={detach}><Icon name="globe" /></button>
+      {/if}
+    {/if}
+    {#if !isGlobal}
     <button class="hb pin" class:on={widget.permanent} type="button" aria-label={widget.permanent ? 'Permanente' : 'Tornar permanente'} aria-pressed={widget.permanent} title={pinTitle} onclick={togglePermanent}><Icon name="pin" /></button>
+    {/if}
     {#if def?.maximizable}
       <button class="hb" type="button" aria-label={maxFrom ? 'Restaurar o tamanho' : 'Maximizar'} aria-pressed={!!maxFrom} title={maxFrom ? 'Restaurar o tamanho de antes' : 'Maximizar: ocupar a área visível da mesa'} onclick={toggleMax}><Icon name={maxFrom ? 'restore' : 'max'} /></button>
     {/if}
-    <button class="hb" type="button" aria-label="Enviar para trás" title="Enviar para trás" onclick={() => sendToBack(widget.id)}><Icon name="back" /></button>
+    {#if !isGlobal}
+      <button class="hb" type="button" aria-label="Enviar para trás" title="Enviar para trás" onclick={() => sendToBack(widget.id)}><Icon name="back" /></button>
+    {/if}
     <button class="hb" type="button" aria-label="Duplicar" title="Duplicar" onclick={() => duplicateWidget(widget.id)}><Icon name="dup" /></button>
     <button class="hb" type="button" aria-label="Fechar" title="Fechar" onclick={close}><Icon name="x" /></button>
   </header>
@@ -379,7 +462,7 @@
     <div class="w-copy w-cites-menu" role="menu" aria-label="Quem cita este widget">
       <div class="menu-h">Citado por</div>
       {#each citers as c (c.id)}
-        <button type="button" role="menuitem" onclick={() => { citesOpen = false; void goTo(c.id); }}>{c.title} <small>· {deskName(deskOf(c))}</small></button>
+        <button type="button" role="menuitem" onclick={() => { citesOpen = false; void goTo(c.id); }}>{c.title} <small>· {whereName(c)}</small></button>
       {/each}
     </div>
   {/if}

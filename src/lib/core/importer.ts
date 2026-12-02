@@ -104,6 +104,7 @@ export function parseBackup(text: string): Backup {
         updatedAt: +w.updatedAt || Date.now(),
         desk: deskKey,
         permanent: !!w.permanent,
+        global: !!w.global,
         hiddenIn: Array.isArray(w.hiddenIn) ? w.hiddenIn.filter(okKey) : [],
         places: w.places && typeof w.places === 'object' ? w.places : {},
         mentions: Array.isArray(w.mentions) ? w.mentions.filter(okKey) : [],

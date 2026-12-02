@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { mapItems, mapLinks, tags, tagByName, type MapItem } from '../core/account.svelte';
-  import { desk, deskOf, reaches } from '../core/desk.svelte';
-  import { deskName } from '../core/desks.svelte';
+  import { desk, reaches } from '../core/desk.svelte';
+  import { whereName } from '../core/desks.svelte';
   import { getDef } from '../core/registry.svelte';
   import { closePicker, goTo, openPicker, pickerKey } from '../core/mentions.svelte';
   import { uid } from '../core/util';
@@ -50,7 +50,7 @@
   const info = (it: MapItem) => {
     const w = desk.widgets[it.widget];
     if (!w || w.gone) return { title: w ? `“${w.title}”` : 'Widget', sub: 'widget removido', gone: true, icon: 'x' };
-    return { title: w.title, sub: `${deskName(deskOf(w))} · ${typeName(w.type)}`, gone: false, icon: getDef(w.type)?.icon ?? 'plug' };
+    return { title: w.title, sub: `${whereName(w)} · ${typeName(w.type)}`, gone: false, icon: getDef(w.type)?.icon ?? 'plug' };
   };
   const mapTags = $derived(tags.list.filter((t) => t.scope === 'mapa'));
   const groups = $derived.by(() => {

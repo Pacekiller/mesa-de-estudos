@@ -33,6 +33,12 @@ export interface WidgetRec<T = any> {
   gone: boolean;
   /** Herdeiro de um widget removido: as citações passam a apontar para ele. */
   heir: string;
+  /**
+   * Destacado da mesa (0.7.0): fica na camada global, por cima de qualquer mesa, na posição
+   * guardada em `data.globalAt` (relativa à área visível). `desk` continua sendo a mesa de
+   * onde saiu.
+   */
+  global: boolean;
   /** Barra de ferramentas escondida (só nos tipos que têm barra; o cabeçalho fica sempre). */
   toolsHidden: boolean;
 }
@@ -82,6 +88,11 @@ export interface WidgetDef<T = any> {
    * nova (ex.: Bibliografia, que virou painel global na 0.7.0).
    */
   legacy?: boolean;
+  /**
+   * Pode ser destacado da mesa para a camada global (PDF e Leitura). Conta no limite de
+   * leitores destacados.
+   */
+  globalizable?: boolean;
   /** Grupo no menu "+". */
   group?: WidgetGroup;
   /** Número mostrado num selo antes do título (ex.: tarefas abertas). null esconde o selo. */

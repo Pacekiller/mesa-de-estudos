@@ -124,10 +124,10 @@ export class ServerSync {
     }, 10000);
   }
 
-  /** Filtro da mesa aberta: os widgets dela e os permanentes. */
+  /** Filtro da mesa aberta: os widgets dela, os permanentes e os destacados (globais). */
   private deskFilter(key: string) {
     const extra = key === MAIN_DESK ? ' || desk = ""' : '';
-    return this.pb.filter(`desk = {:d}${extra} || permanent = true`, { d: key });
+    return this.pb.filter(`desk = {:d}${extra} || permanent = true || global = true`, { d: key });
   }
 
   private async listen() {
@@ -194,7 +194,7 @@ export class ServerSync {
       }
       // Algum widget daqui sumiu do filtro (excluído, ou mudou de mesa em outro dispositivo):
       // a conferência completa decide qual dos dois.
-      const gone = Object.values(desk.widgets).some((w) => (w.permanent || w.desk === key) && !seen.has(w.id) && !isPending(w.id));
+      const gone = Object.values(desk.widgets).some((w) => (w.permanent || w.global || w.desk === key) && !seen.has(w.id) && !isPending(w.id));
       if (gone) await this.refresh();
     } catch {
       // Sem rede: fica com o que já está na memória; a reconexão faz a conferência completa.

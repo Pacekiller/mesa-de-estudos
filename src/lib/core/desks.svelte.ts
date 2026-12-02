@@ -106,7 +106,7 @@ export function duplicateDesk(key: string): string | null {
   const id = uid();
   desks.put({ id, name: `${src.name} (cópia)`.slice(0, NAME_MAX), order: nextOrder(), updatedAt: Date.now() });
   for (const w of Object.values(desk.widgets)) {
-    if (w.gone) continue;
+    if (w.gone || w.global) continue; // destacados não são da mesa
     if (w.permanent) {
       const p = deskOf(w) === key ? { x: w.x, y: w.y, w: w.w, h: w.h, z: w.z } : w.places[key];
       let changed = false;
@@ -139,7 +139,7 @@ export function setHeirRule(fn: typeof heirOf) {
 
 /** O que sai junto com a mesa, para a confirmação. */
 export function deskImpact(key: string) {
-  const mine = Object.values(desk.widgets).filter((w) => !w.gone && deskOf(w) === key);
+  const mine = Object.values(desk.widgets).filter((w) => !w.gone && !w.global && deskOf(w) === key);
   return { removed: mine.filter((w) => !w.permanent).length, kept: mine.filter((w) => w.permanent).length };
 }
 
@@ -148,11 +148,17 @@ export function deleteDesk(key: string): string[] {
   if (key === MAIN_DESK || !desks.items[key]) return [];
   if (desk.current === key) switchDesk(MAIN_DESK);
   const removed: string[] = [];
-  const doomed = Object.values(desk.widgets).filter((w) => !w.gone && deskOf(w) === key && !w.permanent);
+  const doomed = Object.values(desk.widgets).filter((w) => !w.gone && !w.global && deskOf(w) === key && !w.permanent);
   // Citações só entre widgets que saem juntos não seguram nenhum: a limpeza dos removidos os tira.
   for (const w of doomed) if (removeWidget(w.id)) removed.push(w.id);
   for (const w of Object.values(desk.widgets)) {
     if (w.gone) continue;
+    if (w.global && w.desk === key) {
+      // destacado que saiu desta mesa: continua na camada global, agora "da" principal
+      w.desk = MAIN_DESK;
+      touch(w.id);
+      continue;
+    }
     if (!w.permanent) continue;
     if (deskOf(w) === key) {
       const to = heirOf(w, key);
@@ -168,6 +174,9 @@ export function deleteDesk(key: string): string[] {
   desks.remove(key);
   return removed;
 }
+
+/** Onde o widget está, para menções, mapa e exportação: "Global" para os destacados. */
+export const whereName = (w: WidgetRec) => (w.global ? 'Global' : deskName(deskOf(w)));
 
 /** Pode excluir de vez: não é um permanente visto fora da mesa de origem. */
 export const canDeleteHere = (w: WidgetRec) => !awayFromOrigin(w);

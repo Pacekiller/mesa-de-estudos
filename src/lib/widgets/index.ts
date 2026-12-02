@@ -156,7 +156,7 @@ registerWidget({
       : ''
 });
 registerWidget({
-  type: 'reading', group: 'organizacao', name: 'Leitura', icon: 'book',
+  type: 'reading', group: 'organizacao', name: 'Leitura', icon: 'book', globalizable: true,
   size: { w: 276, h: 204 }, min: { w: 216, h: 180 },
   create: () => ({ book: '', total: 200, page: 0 }),
   component: Reading
@@ -220,7 +220,7 @@ registerWidget({
 });
 registerWidget({
   type: 'pdf', group: 'escrita', name: 'PDF', icon: 'pdf',
-  size: { w: 360, h: 168 }, min: { w: 276, h: 144 }, maximizable: true,
+  size: { w: 360, h: 168 }, min: { w: 276, h: 144 }, maximizable: true, globalizable: true,
   create: () => ({ file: null, name: '', size: 0 }),
   component: PdfFile,
   toHtml: (d) => (d.file ? `<p>[PDF: ${esc(d.name || 'documento.pdf')}]</p>` : '')

@@ -333,6 +333,15 @@ WCAL="$(field 'd["id"]')"
 code "$B/mesa/shared/$SID" -H "Authorization: $TC" >/dev/null
 expect "mesa compartilhada não leva a configuração da Agenda" "$(field '(lambda c: "google" not in c and len(c["events"])==1)([w for w in d["widgets"] if w["id"]=="sh000007"][0]["data"])')" True
 code -X PATCH "$R/$WCAL" -H "Authorization: $TB" -d '{"closed":true}' >/dev/null
+# 0.7.0: widget destacado (global) saído desta mesa não vai para o amigo
+expect "PDF destacado da mesa compartilhada" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(SW sh000008 compart1 false pdf '{"file":null,"name":"","size":0,"globalAt":{"x":10,"y":10,"w":300,"h":200}}')" >/dev/null; code -X PATCH "$R/$(field 'd["id"]')" -H "Authorization: $TB" -d '{"global":true}')" 200
+WGL="$(field 'd["id"]')"
+expect "o campo global fica gravado" "$(field 'd["global"]')" True
+code "$B/mesa/shared/$SID" -H "Authorization: $TC" >/dev/null
+expect "mesa compartilhada não leva os destacados" "$(field '"sh000008" in [w["id"] for w in d["widgets"]]')" False
+expect "o amigo não lê o destacado pela API" "$(code "$R/$WGL" -H "Authorization: $TC")" 404
+expect "o amigo não altera o destacado" "$(code -X PATCH "$R/$WGL" -H "Authorization: $TC" -d '{"global":false}')" 404
+code -X DELETE "$R/$WGL" -H "Authorization: $TB" >/dev/null
 code "$C/desk_shares/records" -H "Authorization: $TC" >/dev/null
 expect "amigo vê o compartilhamento na lista" "$(field 'd["totalItems"]')" 1
 code "$SH" -H "Authorization: $TC" >/dev/null

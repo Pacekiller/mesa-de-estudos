@@ -101,13 +101,14 @@ const json = (r, f, d) => {
 /**
  * Widgets da mesa compartilhada que o amigo pode ver: os abertos da própria mesa (inclusive
  * os permanentes criados nela, se não estão ocultos nela). Ficam de fora os salvos, os
- * permanentes de outras mesas e as extensões não aprovadas. Removidos ainda citados vêm só
+ * permanentes de outras mesas, os destacados para a camada global e as extensões não aprovadas. Removidos ainda citados vêm só
  * com o nome, para a menção mostrar "widget removido".
  */
 function sharedWidgets(app, share) {
   const owner = share.getString("owner");
   const desk = share.getString("desk");
-  const filter = desk === "principal" ? "owner = {:o} && (desk = {:d} || desk = '')" : "owner = {:o} && desk = {:d}";
+  // Destacados (globais) são da conta, não da mesa: não vão para quem a recebe.
+  const filter = desk === "principal" ? "owner = {:o} && (desk = {:d} || desk = '') && global != true" : "owner = {:o} && desk = {:d} && global != true";
   const rows = app.findRecordsByFilter("widgets", filter, "", 2000, 0, { o: owner, d: desk });
   const extOk = {};
   const out = [];

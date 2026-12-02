@@ -6,7 +6,8 @@
 
   const open = $derived(openWidgets());
   const extent = $derived.by(() => {
-    const ps = open.map(placeOf);
+    // Os destacados ficam fixos na tela e não aumentam a área da mesa.
+    const ps = open.filter((w) => !w.global).map(placeOf);
     return { w: Math.max(0, ...ps.map((p) => p.x + p.w)) + 240, h: Math.max(0, ...ps.map((p) => p.y + p.h)) + 240 };
   });
 </script>
@@ -16,7 +17,7 @@
     {#each open as w (w.id)}
       <WidgetFrame widget={w} />
     {/each}
-    {#if desk.loaded && !open.length}
+    {#if desk.loaded && !open.some((w) => !w.global)}
       <div class="empty-desk">A mesa está vazia. Escolha um widget na barra acima para começar.</div>
     {/if}
   </div>

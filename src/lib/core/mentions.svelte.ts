@@ -1,10 +1,10 @@
-import { openBib } from '../global/global.svelte';
+import { globalUi, openBib } from '../global/global.svelte';
 import { tick, untrack } from 'svelte';
 import type { WidgetRec } from './types';
 import { MAIN_DESK } from './types';
 import { getDef } from './registry.svelte';
 import { bringToFront, desk, deskOf, isCited, reaches, reopen, shownIn, touch } from './desk.svelte';
-import { deskName, desks, setHeirRule, switchDesk } from './desks.svelte';
+import { deskName, desks, setHeirRule, switchDesk, whereName } from './desks.svelte';
 import { outOfMentions, TOKEN, tokenOf } from './mentiontext';
 import { ask, toast } from '../ui/dialogs.svelte';
 import { esc } from '../rich/convert';
@@ -50,7 +50,7 @@ export function labelOf(id: string, line?: number | string | null, depth = 0): s
     return `@widget removido “${s.title}”${next}`;
   }
   const w = desk.widgets[id];
-  if (w && !w.gone) return `@widget:[${deskName(deskOf(w))}]:[${typeName(w)}]:[${w.title}]${ln}`;
+  if (w && !w.gone) return `@widget:[${whereName(w)}]:[${typeName(w)}]:[${w.title}]${ln}`;
   if (!w) return '@widget removido';
   const next = w.heir && desk.widgets[w.heir] && depth < MAX_CHAIN ? ` → ${labelOf(w.heir, null, depth + 1)}` : '';
   return `@widget removido “${w.title}”${next}`;
@@ -180,6 +180,8 @@ export async function goTo(id: string, line?: number) {
     return;
   }
   mapView.open = false;
+  // Destacado: está na camada global; aparece sem trocar de mesa.
+  if (w.global && !w.closed) globalUi.hidden = false;
   if (!shownIn(w)) {
     if (w.permanent && !w.closed) reopen(w.id); // oculto nesta mesa: volta a aparecer aqui
     else {
@@ -244,7 +246,7 @@ export function candidates(q: string, exclude = ''): WidgetRec[] {
   return Object.values(desk.widgets)
     .filter((w) => !w.gone && w.id !== exclude && !outOfMentions(w))
     .filter((w) => {
-      const hay = fold(`${deskName(deskOf(w))} ${typeName(w)} ${w.title}`);
+      const hay = fold(`${whereName(w)} ${typeName(w)} ${w.title}`);
       return words.every((x) => hay.includes(x));
     })
     .sort((a, b) => Number(shownIn(b)) - Number(shownIn(a)) || a.title.localeCompare(b.title))

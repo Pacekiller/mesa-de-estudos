@@ -5,6 +5,7 @@ import { toast } from '../ui/dialogs.svelte';
 import { normalize } from './backend';
 import { extractMentions } from './mentiontext';
 import { look } from './appearance.svelte';
+import { globalUi, raise } from '../global/global.svelte';
 
 /**
  * Estado da mesa e gravação. Os componentes alteram os registros diretamente
@@ -37,6 +38,7 @@ export const awayFromOrigin = (w: WidgetRec, cur = desk.current) => w.permanent 
 /** O widget aparece aberto na mesa. */
 export function shownIn(w: WidgetRec, cur = desk.current): boolean {
   if (w.closed || w.gone) return false;
+  if (w.global) return true; // destacado: por cima de qualquer mesa
   if (w.permanent) return !w.hiddenIn.includes(cur);
   return deskOf(w) === cur;
 }
@@ -50,6 +52,7 @@ export function savedIn(w: WidgetRec, cur = desk.current): boolean {
 
 /** Posição do widget na mesa aberta: o ajuste da mesa, para um permanente fora da origem. */
 export function placeOf(w: WidgetRec): Place {
+  if (w.global) return globalPlace(w);
   if (awayFromOrigin(w)) {
     const p = w.places?.[desk.current];
     if (p) return p;
@@ -59,6 +62,15 @@ export function placeOf(w: WidgetRec): Place {
 
 /** Muda a posição na mesa aberta (fora da origem, um permanente guarda o ajuste só desta mesa). */
 export function setPlace(w: WidgetRec, patch: Partial<Place>) {
+  if (w.global) {
+    const { z, ...rect } = patch;
+    if (z !== undefined) globalUi.z[w.id] = z;
+    if (Object.keys(rect).length) {
+      const g = globalPlace(w);
+      w.data.globalAt = { x: g.x, y: g.y, w: g.w, h: g.h, ...rect };
+    }
+    return;
+  }
   if (awayFromOrigin(w)) w.places[desk.current] = { ...placeOf(w), ...patch };
   else Object.assign(w, patch);
 }
@@ -140,11 +152,74 @@ export function markDirty(ids: string[]) {
   schedule();
 }
 
-/** Widgets abertos na mesa aberta (os dela e os permanentes que não estão ocultos nela). */
+/**
+ * Widgets abertos na mesa aberta (os dela e os permanentes que não estão ocultos nela) e os
+ * destacados. A mesa desenha todos na mesma lista: destacar ou fixar não recria o widget.
+ */
 export const openWidgets = () => Object.values(desk.widgets).filter((w) => shownIn(w));
+/** Só os que estão na mesa (sem os destacados). */
+export const deskWidgets = () => openWidgets().filter((w) => !w.global);
+/** Leitores destacados (PDF e Leitura). */
+export const globalReaders = () => Object.values(desk.widgets).filter((w) => w.global && !w.closed && !w.gone);
 export const savedOf = (type: string) =>
   Object.values(desk.widgets).filter((w) => w.type === type && savedIn(w));
-const topZ = () => Math.max(0, ...openWidgets().map((w) => placeOf(w).z || 0));
+const topZ = () => Math.max(0, ...deskWidgets().map((w) => placeOf(w).z || 0));
+
+/* ---------------------------- destacados (camada global) ---------------------------- */
+
+type Rect = { x: number; y: number; w: number; h: number };
+/** Base da pilha da camada global (o valor inicial de globalUi.top). */
+const GLOBAL_BASE = 10000;
+
+/** Posição de um destacado, relativa à área útil da janela. */
+function globalPlace(w: WidgetRec): Place {
+  const r = (w.data?.globalAt ?? {}) as Partial<Rect>;
+  const n = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? v : d);
+  return { x: n(r.x, 40), y: n(r.y, 40), w: n(r.w, w.w), h: n(r.h, w.h), z: globalUi.z[w.id] ?? GLOBAL_BASE };
+}
+
+/**
+ * Destaca da mesa: o widget vai para a camada global no mesmo lugar da tela (`screen`,
+ * relativo à área útil). Deixa de ser permanente; `desk` guarda a mesa de onde saiu.
+ */
+export function detachWidget(id: string, screen: Rect) {
+  const w = desk.widgets[id];
+  if (!w || w.global || !getDef(w.type)?.globalizable) return;
+  delete w.data.maxFrom;
+  w.data.globalAt = { x: Math.max(0, Math.round(screen.x)), y: Math.max(0, Math.round(screen.y)), w: Math.round(screen.w), h: Math.round(screen.h) };
+  Object.assign(w, { global: true, permanent: false, places: {}, hiddenIn: [] });
+  globalUi.z[id] = raise();
+  globalUi.hidden = false;
+  touch(id);
+}
+
+/** Fixa na mesa aberta, onde está na tela (`at`, já em coordenadas da mesa). */
+export function pinWidget(id: string, at: { x: number; y: number }) {
+  const w = desk.widgets[id];
+  if (!w || !w.global) return;
+  const g = globalPlace(w);
+  delete w.data.globalAt;
+  delete w.data.maxFrom;
+  delete globalUi.z[id];
+  Object.assign(w, { global: false, desk: desk.current, x: snap(Math.max(0, at.x)), y: snap(Math.max(0, at.y)), w: g.w, h: g.h, z: topZ() + 1 });
+  touch(id);
+}
+
+/**
+ * Fecha um destacado pela regra de sempre: sem alterações sai; com alterações fica guardado
+ * no menu "+" da mesa aberta. Devolve o que aconteceu.
+ */
+export function closeGlobal(id: string): 'removed' | 'saved' | null {
+  const w = desk.widgets[id];
+  if (!w || !w.global) return null;
+  delete w.data.globalAt;
+  delete w.data.maxFrom;
+  delete globalUi.z[id];
+  Object.assign(w, { global: false, desk: desk.current });
+  if (isUntouched(w)) return removeWidget(id) ? 'removed' : null;
+  closeAndSave(id);
+  return 'saved';
+}
 
 export async function initDesk(b: Backend, initial?: WidgetRec[]) {
   clearTimeout(timer);
@@ -295,6 +370,7 @@ export function addWidget(type: string, at = { x: 0, y: 0 }, preset: Partial<Wid
   const w: WidgetRec = {
     desk: desk.current,
     permanent: false,
+    global: false,
     hiddenIn: [],
     places: {},
     id: uid(),
@@ -393,7 +469,7 @@ export function hideHere(id: string) {
  */
 export function setPermanent(id: string, on: boolean) {
   const w = desk.widgets[id];
-  if (!w || w.permanent === on || awayFromOrigin(w)) return;
+  if (!w || w.global || w.permanent === on || awayFromOrigin(w)) return;
   w.permanent = on;
   if (!on) {
     w.places = {};
@@ -429,7 +505,7 @@ export function removeWidget(id: string): WidgetRec | null {
   if (!w || w.gone) return null;
   const copy = clone($state.snapshot(w)) as WidgetRec;
   if (isCited(id)) {
-    Object.assign(w, { gone: true, closed: true, kept: true, permanent: false, data: {}, places: {}, hiddenIn: [], heir: '' });
+    Object.assign(w, { gone: true, closed: true, kept: true, permanent: false, global: false, data: {}, places: {}, hiddenIn: [], heir: '' });
     touch(id);
     return copy;
   }
@@ -448,8 +524,12 @@ export function restoreWidget(w: WidgetRec) {
 export function bringToFront(id: string) {
   const w = desk.widgets[id];
   if (!w) return;
+  if (w.global) {
+    if ((globalUi.z[id] ?? 0) < globalUi.top) globalUi.z[id] = raise();
+    return;
+  }
   const top = topZ();
-  const alone = openWidgets().filter((o) => (placeOf(o).z || 0) === top).length === 1;
+  const alone = deskWidgets().filter((o) => (placeOf(o).z || 0) === top).length === 1;
   if ((placeOf(w).z || 0) >= top && alone) return;
   setPlace(w, { z: top + 1 });
   touch(id);
@@ -457,8 +537,8 @@ export function bringToFront(id: string) {
 
 export function sendToBack(id: string) {
   const w = desk.widgets[id];
-  if (!w) return;
-  const rest = openWidgets()
+  if (!w || w.global) return;
+  const rest = deskWidgets()
     .filter((o) => o.id !== id)
     .sort((a, b) => (placeOf(a).z || 0) - (placeOf(b).z || 0));
   [w, ...rest].forEach((o, i) => {
@@ -476,7 +556,7 @@ export function tidy(width: number) {
   let x = gap;
   let y = gap;
   let rowH = 0;
-  const list = openWidgets().map((w) => ({ w, p: placeOf(w) }));
+  const list = deskWidgets().map((w) => ({ w, p: placeOf(w) }));
   for (const { w, p } of list.sort((a, b) => a.p.y - b.p.y || a.p.x - b.p.x)) {
     if (x > gap && x + p.w > maxW) {
       x = gap;
