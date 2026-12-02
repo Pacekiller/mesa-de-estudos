@@ -15,17 +15,25 @@ Para compilar e testar localmente, veja [Como compilar](Como%20compilar.md).
 ## O que a Mesa faz hoje
 
 - **Mesas**: várias mesas por conta, widgets livres (arrastar, redimensionar, sobrepor),
-  widgets permanentes que aparecem em todas as mesas, mapa mental global e menções entre
-  widgets com @.
+  widgets permanentes que aparecem em todas as mesas, mapa mental global, menções entre
+  widgets com @ e a referências da Bibliografia com ref@.
+- **Camada global**: a Bibliografia é um painel único da conta, por cima de qualquer mesa;
+  PDF e Leitura podem ser destacados da mesa e continuam abertos ao trocar de mesa (até
+  três). Ctrl+Alt+P esconde e mostra essa camada.
+- **No app instalado**, qualquer widget abre numa janela própria (por exemplo, o leitor num
+  monitor e a mesa no outro), com "por cima" (inclusive no KDE Wayland), ícone na bandeja e
+  opção de esconder a mesa.
 - **Widgets**: Nota adesiva (e notas incorporadas), Gaveta de ideias, Cards, Mapa mental,
   Caderno (texto rico, cores, imagens), Cronômetro, Tarefas, Leitura, Repetição espaçada,
   Notas Cornell, Calendário (por mesa ou geral, "só hoje" e Google Agenda), Kanban,
-  Bibliografia (no estilo JabRef, com BibTeX e DOI), PDF (leitor com anotações e leitura em
-  voz alta) e Imagem (com traços). Novos tipos entram como extensões isoladas.
+  Bibliografia (no estilo JabRef, com BibTeX, DOI e referência ABNT NBR 6023:2025 para
+  copiar), PDF (leitor com anotações, menu para enviar trechos a Cards, Notas e Caderno, e
+  leitura em voz alta só do corpo da página, sem cabeçalho, rodapé e notas) e Imagem (com
+  traços). Novos tipos entram como extensões isoladas.
 - **Calculadora** flutuante, por cima de qualquer mesa.
 - **Conta e servidor**: sincronização entre dispositivos (com fila sem rede e atualização ao
-  vivo), amigos e mesas compartilhadas em somente leitura, backup e importação com merge,
-  cotas e convites.
+  vivo), amigos e mesas compartilhadas em somente leitura, backup em .zip (com as imagens e
+  os PDFs) e importação com merge, cotas e convites.
 - **Google** (opcional): PDFs no Google Drive de cada pessoa e eventos da Google Agenda,
   só leitura; a autorização fica no dispositivo, nunca no servidor.
 - **Três modos de uso**: sem conta (dados no dispositivo), com conta (dados no servidor) e
@@ -142,7 +150,7 @@ Administração → "Leitura em voz alta", informe o endereço da pasta que cont
 (.deb, .rpm, .AppImage) e Windows (.msi, .exe) e cria um rascunho de release.
 
 ```bash
-npm version 0.5.0 --sign-git-tag   # atualiza package.json e cria a tag v0.5.0 assinada
+npm version 0.7.0 --sign-git-tag   # atualiza package.json e cria a tag v0.7.0 assinada
 git push --follow-tags
 ```
 
@@ -162,9 +170,11 @@ src/
     coll.svelte.ts         coleção da conta sincronizada (mesas, ideias, tags, mapa, refs, anotações)
     account.svelte.ts      listas da conta: ideias, tags, mapa global, referências e anotações
     mentions.svelte.ts     menções: nomes, lista do @, campos simples, quem cita, herança
-    mentiontext.ts         menções no texto guardado (cálculo do campo mentions)
+    mentiontext.ts         menções no texto guardado: @[w:…] e ref@ @[r:…] (campo mentions)
     notestack.ts           incorporar e desagrupar notas adesivas
-    importer.ts            backup (com imagens) e importação com merge
+    importer.ts            backup .zip (com imagens e PDFs) e importação com merge
+    clipboard.ts           copiar HTML e texto juntos (ClipboardItem ou evento de cópia)
+    savefile.ts            salvar arquivo (no app instalado, o "Salvar como" do sistema)
     social.svelte.ts       amigos, compartilhamentos e a mesa compartilhada aberta
     backend.ts             LocalBackend (dispositivo) e PocketBackend (servidor)
     session.svelte.ts      servidor, login, papel da conta, opções e convites
@@ -176,6 +186,9 @@ src/
     gcal.ts                Google Agenda, só leitura
     seed.ts                widgets de exemplo da primeira abertura
   lib/desk/                barra, superfície, moldura dos widgets, mesas, mapa global, diálogos
+    sendTo.svelte.ts       enviar para outro widget (trechos do PDF, cards → Repetição espaçada)
+  lib/global/              camada global: painel, Bibliografia em painel, limite de leitores
+  lib/float/               janela própria de um widget (app instalado): FloatApp e estado
   lib/rich/
     editor.ts              editor TipTap (carregado sob demanda), listas, recuo, cor e atalhos
     RichText.svelte        campo de texto rico usado pelos widgets
@@ -185,13 +198,18 @@ src/
   lib/pdf/
     pdfjs.ts               pdf.js sob demanda (abrir, texto das páginas)
     PdfReader.svelte       leitor: páginas, zoom, ferramentas, lista de anotações, tela cheia
+    ContextMenu.svelte     menu do botão direito (enviar, ler a seleção, copiar)
     PdfPage.svelte         uma página: canvas, camada de texto, anotações e frase lida
     annot.ts               anotações (traços, destaques) e "Exportar anotado" (pdf-lib)
     widgetpdf.ts           PDF vetorial de um widget (cópia fora da tela, texto, vetores, páginas)
     fonts.ts               fontes do app embutidas no PDF (WOFF → TTF no navegador)
   lib/bib/                 Bibliografia: BibTeX, biblioteca, tabela, editor, importação, PDFs
+    abnt.ts                referência ABNT NBR 6023:2025 (módulo puro, testado em test:bib)
+    cite.ts                copiar a referência ABNT, com o aviso do que falta
   lib/tts/
-    text.ts                texto para ouvir: frases, hifenização, idioma
+    text.ts                texto para ouvir: frases, hifenização, idioma, fim da seleção
+    layout.ts              só o corpo da página: cabeçalho, rodapé, números e notas (puro)
+    skips.svelte.ts        o que a voz pula em cada página, com cache por documento
     store.ts               arquivos da voz no IndexedDB do dispositivo
     voice.svelte.ts        voz neural (Phonon 40M via phonon-tts), narrador, voz do sistema
     VoiceBar.svelte        barra "Ouvir" do leitor de PDF
@@ -221,6 +239,8 @@ server/
 kit-extensao/              projeto modelo para escrever uma extensão em Svelte
 src-tauri/                 casca do app instalável
   src/google.rs            login do Google no navegador do sistema e cofre de senhas
+  src/janelas.rs           janelas de widget, bandeja e mesa escondida
+  src/kwin.rs              "por cima" no KDE Wayland: script do KWin e regra de janela
 scripts/
   get-pocketbase.js        baixa o PocketBase (npm run server:get)
   server.js                sobe o PocketBase (npm run server)
@@ -228,6 +248,7 @@ scripts/
   test-bibtex.mts          leitor de BibTeX (npm run test:bib)
   test-tts.mts             texto da leitura em voz alta (npm run test:tts)
   test-calc.mts            calculadora (npm run test:calc)
+  estudo-layout.mts        estudo da voz só do corpo com PDFs reais (pdfs-teste/, fora do Git)
   baixar-voz.sh            baixa a voz neural Phonon 40M (para importar ou para server/voz)
 ```
 
@@ -285,15 +306,15 @@ conta só lê e altera os próprios widgets.
   dispositivos juntos.
 - Um app da fase 1 ainda aberto em outro computador não entende as notas e os cards
   convertidos para texto rico: atualize todos os dispositivos juntos.
-- O backup com imagens é um JSON com as imagens em base64: fica cerca de um terço maior
-  que as imagens. Imagens que não estão no dispositivo e não puderam ser baixadas (sem rede)
-  ficam de fora, com aviso.
+- O backup .zip é montado e lido inteiro na memória: com centenas de MB de PDFs funciona,
+  mas uma biblioteca de vários GB fica pesada. Arquivos que não estão no dispositivo e não
+  puderam ser baixados (sem rede, ou o Google Drive desconectado) ficam de fora, com aviso.
 - As cópias de imagens baixadas de outro dispositivo não têm limite de espaço no
   dispositivo; só saem quando nenhum widget as cita.
 - No PDF, caracteres fora do subconjunto latino das fontes (setas, emojis) são trocados por
   equivalentes simples ("->") ou omitidos; sombras e degradês não entram.
-- No app instalado, exportar PNG e PDF usa o mesmo download do backup; confira no primeiro
-  `npm run tauri dev`.
+- No app instalado, salvar arquivos (backup, PNG, PDF, .bib) usa o "Salvar como" do sistema
+  pelo Rust; testado com um Tauri simulado. Confira no primeiro `npm run tauri dev`.
 - Colar converte só para os editores ricos; campos de texto simples (Tarefas, Kanban,
   Cornell, Mapa mental) recebem o texto como veio.
 - O identificador do app (`io.github.pacekiller.mesa-de-estudos`) é provisório.
@@ -330,6 +351,17 @@ conta só lê e altera os próprios widgets.
   conectado ao Google: confira no primeiro `npm run tauri dev`.
 - No Linux, o cofre de senhas usa o Secret Service (GNOME Keyring ou KWallet); sem um
   deles ativo, conectar o Google no app instalado falha com uma mensagem.
+- Voz só do corpo da página: a separação é heurística (altura repetida, tamanho da fonte,
+  número ou símbolo no começo da nota). Foi conferida com sete PDFs reais; no que errar, um
+  clique no trecho esmaecido corrige (e fica guardado por página).
+- Janelas de widget (app instalado): só foram testadas com um Tauri simulado e pelos testes
+  em Rust. No Wayland a posição da janela é do compositor (o app guarda só o tamanho). "Por
+  cima" no KDE Wayland usa um script do KWin pelo D-Bus; se ele não confirmar, o app oferece
+  uma regra de janela. No GNOME com Wayland, o app só explica como fazer (Alt+Espaço). Sem
+  ícone na bandeja (GNOME sem extensão), a mesa não se esconde. Ver o roteiro manual em
+  [Como compilar](Como%20compilar.md).
+- Copiar com formatação (ABNT, "Copiar com formatação"): no WebKitGTK do Linux, se o
+  ClipboardItem falhar, o app usa o evento de cópia; confira no app instalado.
 - Pendente para depois da 0.7.0: as extensões aprovadas não recebem as referências da
   bibliografia pela ponte de mensagens (nem a lista das menções `ref@`). Ficaram de fora
   da 0.7.0 de propósito; rever numa versão seguinte, enviando só autor, título e ano.
@@ -341,6 +373,35 @@ conta só lê e altera os próprios widgets.
 ## Histórico por etapa
 
 Da mais recente para a mais antiga.
+
+### 0.7.0: camada global, ref@ e ABNT, leitor com menu, voz só do corpo e janelas
+
+- **Camada global** (M1): a Bibliografia vira um painel único da conta, por cima de qualquer
+  mesa (os widgets Bibliografia antigos viram atalhos); colunas, ordem e grupos nas
+  preferências da conta. PDF e Leitura podem ser destacados da mesa (campo `global`) sem
+  recriar o leitor, então a voz não para ao trocar de mesa; até três leitores destacados (o
+  de arquivo maior sai, com confirmação). Ctrl+Alt+P esconde e mostra a camada.
+- **ref@ e ABNT** (M2): menção a referências (`@[r:chave]`, `<span data-ref>`), mostrada como
+  "Silva (2021)" e calculada na hora; o servidor só aceita referências da própria conta.
+  Ctrl+clique abre a referência no painel; o editor mostra "Citado em". Gerador ABNT
+  NBR 6023:2025 (artigo, livro, capítulo, evento, tese, relatório) e "Copiar ABNT" no leitor
+  e na Bibliografia, com HTML e texto e o aviso do que falta. Autor institucional
+  (`{{IBGE}}`) é preservado na importação do BibTeX.
+- **Leitor** (M3): menu do botão direito (e Shift+F10) com Enviar para Cards, Nota adesiva e
+  Caderno (com "— Silva (2021), p. 12" como ref@), Ler a seleção (para no fim), Ler a partir
+  daqui e Copiar. Destino com escolha quando há mais de um widget e "último usado". Cards
+  podem ir para a Repetição espaçada; menções antigas em código viram clicáveis.
+- **Voz só do corpo** (M4): cabeçalhos e rodapés que se repetem, números de página, notas de
+  rodapé e chamadas de nota ficam de fora da leitura (opções na barra "Voz…"). O que é pulado
+  aparece esmaecido; um clique corrige e a correção fica guardada (anotação `skip`).
+  Correção: o destaque da frase lida usava a posição na camada de texto, que desalinhava em
+  PDFs com itens vazios.
+- **Janelas** (M5, app instalado): "Abrir em janela" em qualquer widget, com a mesa aberta
+  (vários monitores) ou escondida (bandeja). Só a janela edita o widget; a mesa recebe as
+  alterações. As janelas voltam ao reabrir o app. "Por cima" no Windows, X11 e KDE Wayland.
+- **Backup .zip**: as imagens e os PDFs (das referências e dos widgets PDF, inclusive do
+  Drive) vão no backup, com as mesmas chaves; um app sem conta recebe a mesa inteira. O
+  backup .json antigo continua sendo lido. No app instalado, salvar usa o "Salvar como".
 
 ### Depois da 0.5.0: Phonon e maximizar
 
