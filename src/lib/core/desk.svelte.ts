@@ -103,7 +103,7 @@ function savePending(withAll = false) {
   persist({
     dirty: ids.filter((id) => desk.widgets[id]).map((id) => $state.snapshot(desk.widgets[id]) as WidgetRec),
     deleted: ids.filter((id) => !desk.widgets[id]),
-    all: withAll && !ids.length ? (Object.values($state.snapshot(desk.widgets)) as WidgetRec[]) : null
+    all: withAll && !partial && !ids.length ? (Object.values($state.snapshot(desk.widgets)) as WidgetRec[]) : null
   });
 }
 
@@ -243,7 +243,23 @@ export function touchAll() {
   schedule();
 }
 
+/*
+ * Widgets em janela própria (0.7.0, M5): na mesa principal, o widget aberto noutra janela não
+ * é gravado daqui (a janela dele é quem grava). Na janela do widget, a mesa carregada é só de
+ * apoio: ela não grava a cópia inteira da mesa no dispositivo, para não passar por cima da
+ * cópia que a mesa principal mantém.
+ */
+let guard: ((id: string) => boolean) | null = null;
+let partial = false;
+export function setTouchGuard(fn: ((id: string) => boolean) | null) {
+  guard = fn;
+}
+export function setPartialDesk(on: boolean) {
+  partial = on;
+}
+
 export function touch(id: string) {
+  if (guard?.(id)) return;
   const w = desk.widgets[id];
   if (w) {
     w.updatedAt = Date.now();

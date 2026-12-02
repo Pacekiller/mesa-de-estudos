@@ -9,6 +9,7 @@
   import { heaviestReader } from '../global/readers';
   import { fmtBytes } from '../core/files.svelte';
   import { copyRich, copyText } from '../core/clipboard';
+  import { backToDesk, canFloat, focusWindow, isFloating, openInWindow } from '../float/float.svelte';
   import { citersOf, expandMentions, goTo, offerHeirs } from '../core/mentions.svelte';
   import { snap } from '../core/util';
   import { ask, toast } from '../ui/dialogs.svelte';
@@ -21,6 +22,9 @@
   /** Posição nesta mesa (um permanente fora da origem tem o ajuste próprio de cada mesa). */
   const p = $derived(placeOf(widget));
   const away = $derived(awayFromOrigin(widget));
+  /** Aberto numa janela própria (app instalado): aqui fica só a ficha. */
+  const inWindow = $derived(isFloating(widget.id));
+  const windowable = $derived(canFloat() && !!def && !def.legacy && !widget.type.startsWith('ext:'));
   /** Destacado da mesa: fixo na tela, por cima de qualquer mesa. */
   const isGlobal = $derived(widget.global);
   let el: HTMLElement;
@@ -405,6 +409,9 @@
       <button class="hb tools" class:off={toolsOff} type="button" aria-label="Barra de ferramentas" aria-pressed={!toolsOff} title={toolsTitle} onclick={toggleTools}><Icon name="tools" /></button>
     {/if}
     <button class="hb" type="button" aria-label="Copiar ou exportar" title={def?.toHtml ? 'Copiar como WhatsApp ou Markdown, ou exportar em PDF' : 'Exportar em PDF'} aria-haspopup="menu" aria-expanded={copyOpen} onclick={() => (copyOpen = !copyOpen)}><Icon name="copy" /></button>
+    {#if windowable && !inWindow}
+      <button class="hb" type="button" aria-label="Abrir em janela" title="Abrir em janela própria (pode ir para outro monitor; a mesa continua aberta)" onclick={() => void openInWindow(widget)}><Icon name="share" /></button>
+    {/if}
     {#if def?.globalizable}
       {#if isGlobal}
         <button class="hb" type="button" aria-label="Fixar nesta mesa" title="Fixar nesta mesa: volta para a mesa aberta, onde está agora" onclick={pin}><Icon name="desk" /></button>
@@ -443,7 +450,15 @@
     </div>
   {/if}
   <div class="w-body">
-    {#if def}
+    {#if inWindow}
+      <div class="w-inwin">
+        <p><b>Aberto em janela própria.</b> Edite lá; a mesa mostra as alterações.</p>
+        <div class="row">
+          <button class="btn pri" type="button" onclick={() => void focusWindow(widget.id)}>Ir para a janela</button>
+          <button class="btn" type="button" onclick={() => void backToDesk(widget.id)}>Voltar à mesa</button>
+        </div>
+      </div>
+    {:else if def}
       <def.component data={widget.data} {widget} />
     {:else}
       <p class="empty">Tipo de widget não instalado: {widget.type}. Os dados foram preservados.</p>

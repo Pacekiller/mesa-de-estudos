@@ -555,6 +555,8 @@ dialog.wide{width:min(720px,calc(100vw - 32px))}
 /* destacado da mesa (camada global, 0.7.0) */
 .w.gl{box-shadow:0 12px 32px rgba(0,0,0,.22),0 0 0 2px color-mix(in srgb,var(--accent) 60%,transparent)}
 .w.gl-hidden{display:none}
+.w-inwin{display:flex;flex-direction:column;gap:10px;padding:14px;color:var(--muted);font-size:13px}
+.w-inwin b{color:var(--ink)}
 .w-gtag{flex:none;font:500 10.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 5px}
 /* O pino só aparece ao passar o mouse ou com o foco no widget, a não ser que ele já seja permanente. */
 .w:not(:hover):not(:focus-within) .hb.pin:not(.on){display:none}

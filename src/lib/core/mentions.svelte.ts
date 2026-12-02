@@ -1,4 +1,5 @@
 import { globalUi, openBib } from '../global/global.svelte';
+import { focusWindow, isFloating } from '../float/float.svelte';
 import { tick, untrack } from 'svelte';
 import type { WidgetRec } from './types';
 import { MAIN_DESK } from './types';
@@ -275,6 +276,11 @@ export async function goTo(id: string, line?: number) {
     return;
   }
   mapView.open = false;
+  // Em janela própria (app instalado): foca a janela, onde estiver.
+  if (isFloating(w.id)) {
+    void focusWindow(w.id);
+    return;
+  }
   // Destacado: está na camada global; aparece sem trocar de mesa.
   if (w.global && !w.closed) globalUi.hidden = false;
   if (!shownIn(w)) {

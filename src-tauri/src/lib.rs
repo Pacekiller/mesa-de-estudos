@@ -1,4 +1,5 @@
 mod google;
+mod janelas;
 mod voz;
 
 use tauri_plugin_dialog::DialogExt;
@@ -58,6 +59,54 @@ async fn voz_ler(nome: String, estado: tauri::State<'_, voz::Escolhidos>) -> Res
   Ok(tauri::ipc::Response::new(dados))
 }
 
+/* ------------------------------------------------ widgets em janela (0.7.0, M5) */
+
+#[tauri::command]
+async fn janela_abrir(app: tauri::AppHandle, abrir: janelas::Abrir) -> Result<(), String> {
+  janelas::abrir(&app, abrir)
+}
+
+/// Fecha a janela do widget (depois que o JavaScript dela gravou e avisou a mesa).
+#[tauri::command]
+async fn janela_fechar(app: tauri::AppHandle, chave: String) -> Result<(), String> {
+  match janelas::com_janela(&app, &chave, |j| j.destroy()) {
+    Err(e) if e.contains("não está aberta") => Ok(()),
+    r => r,
+  }
+}
+
+#[tauri::command]
+async fn janela_focar(app: tauri::AppHandle, chave: String) -> Result<(), String> {
+  janelas::com_janela(&app, &chave, |j| {
+    let _ = j.unminimize();
+    j.show()?;
+    j.set_focus()
+  })
+}
+
+/// Por cima das outras janelas. No Windows e no X11 o app decide; no Wayland é o compositor
+/// (a resposta diz se funcionou de fato).
+#[tauri::command]
+async fn janela_por_cima(app: tauri::AppHandle, chave: String, ligar: bool) -> Result<bool, String> {
+  janelas::com_janela(&app, &chave, |j| j.set_always_on_top(ligar))?;
+  Ok(!janelas::ambiente().wayland)
+}
+
+#[tauri::command]
+fn janela_ambiente() -> janelas::Ambiente {
+  janelas::ambiente()
+}
+
+#[tauri::command]
+async fn janela_tamanho(app: tauri::AppHandle, chave: String, w: f64, h: f64) -> Result<(), String> {
+  janelas::tamanho(&app, &chave, w, h)
+}
+
+#[tauri::command]
+async fn janela_mover(app: tauri::AppHandle, chave: String, x: f64, y: f64) -> Result<(), String> {
+  janelas::mover(&app, &chave, x, y)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
@@ -73,7 +122,23 @@ pub fn run() {
       }
       Ok(())
     })
-    .invoke_handler(tauri::generate_handler![google_sign_in, google_access_token, google_pick, google_status, google_sign_out, voz_escolher, voz_ler])
+    .on_window_event(janelas::evento)
+    .invoke_handler(tauri::generate_handler![
+      google_sign_in,
+      google_access_token,
+      google_pick,
+      google_status,
+      google_sign_out,
+      voz_escolher,
+      voz_ler,
+      janela_abrir,
+      janela_fechar,
+      janela_focar,
+      janela_por_cima,
+      janela_ambiente,
+      janela_tamanho,
+      janela_mover
+    ])
     .run(tauri::generate_context!())
     .expect("error while building tauri application");
 }

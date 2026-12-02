@@ -36,6 +36,9 @@
   import { closeShared, dropShare, shared, socialUi, startSocial, stopSocial } from './lib/core/social.svelte';
   import { localStore } from './lib/core/localstore';
   import type { DeskRec } from './lib/core/types';
+  import FloatApp from './lib/float/FloatApp.svelte';
+  import { floatKey, startFloat, startMain } from './lib/float/float.svelte';
+  import { deskOf } from './lib/core/desk.svelte';
 
   let scroller = $state<HTMLElement>();
   let dialog = $state<'' | 'backup' | 'users' | 'server'>('');
@@ -70,6 +73,17 @@
     void loadExts()
       .then(() => openDesk(mode, user))
       .then(() => {
+        // Janela de um widget (0.7.0): só ele; a mesa aberta é a dele (o tempo real o acompanha).
+        if (floatKey) {
+          const w = desk.widgets[floatKey];
+          if (w && !w.global && deskOf(w) !== desk.current) {
+            desk.current = deskOf(w);
+            void sync?.switchDesk(desk.current);
+          }
+          void startFloat();
+          return;
+        }
+        void startMain();
         // Imagens que nenhum widget cita há mais de 7 dias saem do dispositivo.
         setTimeout(() => void cleanupLocal(), 5000);
         const note = recoverFromCrash();
@@ -139,7 +153,7 @@
     s.start(got.offline);
     if (!got.offline) void initGoogle();
     // Conta que já tinha mesa: o que foi feito sem conta neste dispositivo não sobe sozinho.
-    if (!got.offline && (got.rows.length || got.dirty.length)) void offerLocalMerge(user.id);
+    if (!got.offline && (got.rows.length || got.dirty.length) && !floatKey) void offerLocalMerge(user.id);
   }
 
   /* ---- mesas feitas sem conta neste dispositivo → conta que já tinha mesa ---- */
@@ -214,7 +228,9 @@
   }
 </script>
 
-{#if session.mode === 'boot'}
+{#if floatKey && session.mode !== 'boot' && session.mode !== 'login'}
+  <FloatApp />
+{:else if session.mode === 'boot'}
   <div class="boot">Abrindo…</div>
 {:else if session.mode === 'login'}
   <Login onserver={() => (dialog = 'server')} />
@@ -252,12 +268,14 @@
     <div class="boot">Abrindo a mesa…</div>
   {/if}
 {/if}
-<Dialogs bind:which={dialog} bind:incoming onimported={localMergeDone} />
-<ExtManager bind:open={extsOpen} />
 <AskHost />
 <MentionPicker />
 <DestinationPicker />
-<SocialDialogs bind:which={socialUi.which} />
-<GoogleDialog />
-{#if calcUi.open}<Calculator />{/if}
-{#if globalUi.bib}<BibPanel />{/if}
+{#if !floatKey}
+  <Dialogs bind:which={dialog} bind:incoming onimported={localMergeDone} />
+  <ExtManager bind:open={extsOpen} />
+  <SocialDialogs bind:which={socialUi.which} />
+  <GoogleDialog />
+  {#if calcUi.open}<Calculator />{/if}
+  {#if globalUi.bib}<BibPanel />{/if}
+{/if}

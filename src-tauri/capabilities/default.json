@@ -1,11 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "enables the default permissions",
+  "description": "Mesa principal e as janelas de widget (0.7.0): eventos entre janelas e arrastar pela barra do widget. Criar, fechar e posicionar janelas só pelos comandos do Rust (src/janelas.rs).",
   "windows": [
-    "main"
+    "main",
+    "float-*"
   ],
   "permissions": [
-    "core:default"
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-start-resize-dragging"
   ]
 }
