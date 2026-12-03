@@ -1,5 +1,5 @@
 // Testes do leitor e da escrita de BibTeX (etapa 5, fase 4). Uso: npm run test:bib (Node 22.6+).
-import { parseBibtex, toBibtex, latexToUnicode, splitAuthors, authorsShort, cleanDoi, findDoi } from '../src/lib/bib/bibtex.ts';
+import { parseBibtex, toBibtex, latexToUnicode, splitAuthors, authorsShort, cleanDoi, findDoi, doiUrl } from '../src/lib/bib/bibtex.ts';
 import { toAbnt, toAbntList, abntNames } from '../src/lib/bib/abnt.ts';
 let ok = true;
 const eq = (n: string, a: unknown, b: unknown) => { const g = JSON.stringify(a) === JSON.stringify(b); console.log((g ? 'ok    ' : 'FALHA ') + n + (g ? '' : `\n   obtido:   ${JSON.stringify(a)}\n   esperado: ${JSON.stringify(b)}`)); if (!g) ok = false; };
@@ -34,6 +34,16 @@ eq('número e mês', [s.fields.year, s.fields.month], ['2020', '3']);
 eq('travessão', s.fields.pages, '10–25');
 eq('url mantém o _', s.fields.url, 'https://exemplo.org/a_b');
 eq('DOI limpo', cleanDoi(s.fields.doi), '10.1016/J.JCP.2020.109876');
+// 0.8.0, M2: botão "Abrir DOI"
+eq('doiUrl: DOI puro', doiUrl('10.1590/S0102-311X2020000100001'), 'https://doi.org/10.1590/S0102-311X2020000100001');
+eq('doiUrl: prefixo doi:', doiUrl('doi: 10.1000/xyz123'), 'https://doi.org/10.1000/xyz123');
+eq('doiUrl: endereço doi.org', doiUrl('https://doi.org/10.1000/xyz123'), 'https://doi.org/10.1000/xyz123');
+eq('doiUrl: endereço dx.doi.org (http)', doiUrl('http://dx.doi.org/10.1000/xyz123'), 'https://doi.org/10.1000/xyz123');
+eq('doiUrl: pontuação no fim', doiUrl('10.1000/xyz123.'), 'https://doi.org/10.1000/xyz123');
+eq('doiUrl: barras e parênteses do DOI', doiUrl('10.1002/(SICI)1097-4571(199806)49:8/693'), 'https://doi.org/10.1002/(SICI)1097-4571(199806)49:8/693');
+eq('doiUrl: # e ? codificados', doiUrl('10.1000/a#b?c'), 'https://doi.org/10.1000/a%23b%3Fc');
+eq('doiUrl: vazio', doiUrl(''), '');
+eq('doiUrl: não é DOI', doiUrl('https://exemplo.com/artigo'), '');
 eq('aspas e editora', [r.entries[1].fields.title, r.entries[1].fields.publisher], ['The TeXbook', 'Addison–Wesley']);
 eq('formatação some', r.entries[2].fields.note, 'importante — ver x');
 eq('autores', splitAuthors(s.fields.author).map((a) => a.last), ['Silva', 'de Souza', 'Müller']);

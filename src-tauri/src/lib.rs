@@ -203,6 +203,7 @@ async fn janela_mover(app: tauri::AppHandle, chave: String, x: f64, y: f64) -> R
 pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())
+    .plugin(tauri_plugin_opener::init())
     .manage(voz::Escolhidos::default())
     .setup(|app| {
       // Bandeja (0.7.0): sem ela (sistema sem bandeja), a mesa só não pode ser escondida.

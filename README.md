@@ -175,6 +175,7 @@ src/
     importer.ts            backup .zip (com imagens e PDFs) e importação com merge
     clipboard.ts           copiar HTML e texto juntos (ClipboardItem ou evento de cópia)
     savefile.ts            salvar arquivo (no app instalado, o "Salvar como" do sistema)
+    abrir.ts               links externos (só https://): navegador do sistema no app instalado
     social.svelte.ts       amigos, compartilhamentos e a mesa compartilhada aberta
     backend.ts             LocalBackend (dispositivo) e PocketBackend (servidor)
     session.svelte.ts      servidor, login, papel da conta, opções e convites
@@ -388,6 +389,18 @@ Da mais recente para a mais antiga.
   Drive. No app instalado isso é um clique; na web, o navegador exige um segundo clique em
   "Conectar conta Google". Também é possível tirar o acesso em myaccount.google.com →
   Segurança → Apps de terceiros.
+- **Abrir DOI** (M2): um botão com o ícone de link externo abre `https://doi.org/<doi>` da
+  referência: na barra da Bibliografia (referência selecionada), no menu do botão direito da
+  linha, ao lado do campo DOI no editor e na barra do leitor de PDF de uma referência. Na
+  coluna DOI da tabela o próprio texto vira link. O campo aceita o DOI puro, `doi:10.…` e os
+  endereços `doi.org` / `dx.doi.org` (`doiUrl()` em `bib/bibtex.ts`, com testes no
+  `test:bib`); sem um DOI válido o botão fica desativado.
+- **Links externos no app instalado**: o WebView não abria `target="_blank"` de forma
+  confiável. Agora todos os links externos (DOI, URL da referência, "Abrir no Drive") passam
+  por `abrirLink()` em `core/abrir.ts`: no app instalado, o plugin `tauri-plugin-opener` entrega
+  o endereço ao navegador padrão; na web, uma aba nova sem `opener`. Só `https://` é aberto
+  (também na permissão do plugin, em `capabilities/default.json`); `http:`, `file:` e outros
+  são recusados.
 
 ### 0.7.0: camada global, ref@ e ABNT, leitor com menu, voz só do corpo e janelas
 

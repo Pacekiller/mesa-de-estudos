@@ -364,6 +364,16 @@ export function cleanDoi(v: string): string {
   return m ? m[1].replace(/[.,;:)\]]+$/, '') : '';
 }
 
+/**
+ * Página do DOI (https://doi.org/…), ou '' se o campo não tem um DOI válido. Aceita o DOI
+ * puro, "doi:10.…" e os endereços doi.org / dx.doi.org. Os caracteres que quebrariam o
+ * endereço (#, ?, %, espaço…) vão codificados; a barra do DOI fica como está.
+ */
+export function doiUrl(v: string): string {
+  const doi = cleanDoi(v);
+  return doi ? 'https://doi.org/' + doi.replace(/[%#?\\^`|\[\]]/g, (c) => encodeURIComponent(c)) : '';
+}
+
 /** Procura um DOI num texto qualquer. */
 export function findDoi(text: string): string {
   const m = text.match(DOI_RE);

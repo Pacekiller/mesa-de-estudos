@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Mesa principal e as janelas de widget (0.7.0): eventos entre janelas e arrastar pela barra do widget. Criar, fechar e posicionar janelas só pelos comandos do Rust (src/janelas.rs).",
+  "description": "Mesa principal e as janelas de widget (0.7.0): eventos entre janelas e arrastar pela barra do widget. Criar, fechar e posicionar janelas só pelos comandos do Rust (src/janelas.rs). Links externos (0.8.0): só https://, pelo plugin opener (core/abrir.ts).",
   "windows": [
     "main",
     "float-*"
@@ -10,6 +10,14 @@
     "core:default",
     "core:window:allow-start-dragging",
     "core:window:allow-minimize",
-    "core:window:allow-start-resize-dragging"
+    "core:window:allow-start-resize-dragging",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://*"
+        }
+      ]
+    }
   ]
 }

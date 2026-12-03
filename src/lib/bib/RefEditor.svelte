@@ -2,7 +2,9 @@
   import { refs, tags, type RefRec } from '../core/account.svelte';
   import { downloadFile, fileStatus, files, fmtBytes, openFile, type FileBrief, type FileStatus } from '../core/files.svelte';
   import { ask } from '../ui/dialogs.svelte';
-  import { cleanDoi, toBibtex } from './bibtex';
+  import { cleanDoi, doiUrl, toBibtex } from './bibtex';
+  import { abrirLink, externo } from '../core/abrir';
+  import Icon from '../ui/Icon.svelte';
   import AttachBox from './AttachBox.svelte';
   import { openInReader } from './open';
   import { citersOfRef, goTo } from '../core/mentions.svelte';
@@ -192,6 +194,11 @@
         <label class="fld">{LABELS[k] ?? k}
           {#if k === 'title' || k === 'abstract' || k === 'author' || k === 'editor'}
             <textarea class="inp" rows={k === 'abstract' ? 5 : 2} value={ref.fields[k] ?? ''} oninput={(e) => setField(k, e.currentTarget.value)}></textarea>
+          {:else if k === 'doi'}
+            <span class="row nowrap">
+              <input class="inp" type="text" value={ref.fields[k] ?? ''} oninput={(e) => setField(k, e.currentTarget.value)} />
+              <button class="btn ic" type="button" aria-label="Abrir DOI" title={doi ? `Abrir a página do DOI (${doiUrl(doi)})` : 'Abrir DOI: o campo não tem um DOI válido'} disabled={!doi} onclick={() => void abrirLink(doiUrl(doi))}><Icon name="ext" /></button>
+            </span>
           {:else}
             <input class="inp" type="text" value={ref.fields[k] ?? ''} oninput={(e) => setField(k, e.currentTarget.value)} />
           {/if}
@@ -232,7 +239,7 @@
             <button class="btn" type="button" disabled={busy} onclick={open}>Abrir em outra aba</button>
             <button class="btn" type="button" disabled={busy} onclick={download}>Baixar</button>
           {/if}
-          {#if status?.driveLink}<a class="btn" href={status.driveLink} target="_blank" rel="noopener noreferrer">Abrir no Drive</a>{/if}
+          {#if status?.driveLink}<a class="btn" href={status.driveLink} use:externo>Abrir no Drive</a>{/if}
           <button class="btn" type="button" onclick={() => (replacing = !replacing)}>Trocar</button>
           <button class="btn danger" type="button" onclick={unlink}>Tirar o PDF</button>
         </div>
@@ -242,8 +249,8 @@
       {/if}
       <h4>Links</h4>
       <ul class="links">
-        {#if doi}<li>DOI: <a href={`https://doi.org/${doi}`} target="_blank" rel="noopener noreferrer">{doi}</a></li>{/if}
-        {#if ref.fields.url}<li>URL: <a href={ref.fields.url} target="_blank" rel="noopener noreferrer">{ref.fields.url}</a></li>{/if}
+        {#if doi}<li>DOI: <a href={doiUrl(doi)} use:externo>{doi}</a></li>{/if}
+        {#if ref.fields.url}<li>URL: <a href={ref.fields.url} use:externo>{ref.fields.url}</a></li>{/if}
         {#if !doi && !ref.fields.url}<li class="muted">Sem DOI nem URL.</li>{/if}
       </ul>
       <p class="muted small">A Mesa não compartilha arquivos. Numa mesa compartilhada, quem vê esta bibliografia só abre o PDF se você o compartilhar pelo Google Drive.</p>

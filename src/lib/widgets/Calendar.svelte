@@ -5,6 +5,7 @@
   import { mentionable } from '../core/mentions.svelte';
   import MentionText from '../desk/MentionText.svelte';
   import { GOOGLE_AGENDA, google, googleUi } from '../core/google.svelte';
+  import { externo } from '../core/abrir';
   import { desk, deskOf, placeOf, setPlace, touch } from '../core/desk.svelte';
   import { deskName } from '../core/desks.svelte';
   import type { WidgetRec } from '../core/types';
@@ -315,7 +316,7 @@
             {#if asking === e.id}
               <span class="row cal-ask"><button class="btn" type="button" onclick={() => hide(e, false)}>Só este</button><button class="btn" type="button" onclick={() => hide(e, true)}>A série</button><button class="hb" type="button" aria-label="Cancelar" onclick={() => (asking = '')}><Icon name="x" /></button></span>
             {:else}
-              {#if e.link}<a class="hb" href={e.link} target="_blank" rel="noopener noreferrer" aria-label="Abrir no Google Agenda" title="Abrir no Google Agenda">↗</a>{/if}
+              {#if e.link}<a class="hb" href={e.link} use:externo aria-label="Abrir no Google Agenda" title="Abrir no Google Agenda">↗</a>{/if}
               {#if isHidden(e)}
                 <button class="hb" type="button" aria-label="Mostrar de novo" title="Mostrar de novo" onclick={() => (hiddenIds.has(e.id) ? unhide(e.id, false) : unhide(e.series, true))}>◉</button>
               {:else}

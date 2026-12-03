@@ -1,6 +1,7 @@
 <script lang="ts">
   import { addDocument, downloadFile, fileStatus, files, fmtBytes, imageBlob, linkFromDrive, openFile, retryUpload, type FileStatus } from '../core/files.svelte';
   import { google, googleReady, googleUi } from '../core/google.svelte';
+  import { externo } from '../core/abrir';
   import { refs } from '../core/account.svelte';
   import { setPlace, touch } from '../core/desk.svelte';
   import type { WidgetRec } from '../core/types';
@@ -262,7 +263,7 @@
           {#if where}<span class="info" role="note" title={where} aria-label={`Onde está: ${where}`}>ⓘ</span>{/if}
           <button class="btn" type="button" disabled={busy} onclick={download}>Baixar</button>
           <button class="btn" type="button" onclick={newTab}>Abrir em outra aba</button>
-          {#if status?.driveLink}<a class="btn" href={status.driveLink} target="_blank" rel="noopener noreferrer">Abrir no Drive</a>{/if}
+          {#if status?.driveLink}<a class="btn" href={status.driveLink} use:externo>Abrir no Drive</a>{/if}
           {#if !ref}<button class="btn" type="button" disabled={busy} onclick={() => input?.click()}>Trocar</button>{/if}
         {/snippet}
       </R.default>
@@ -281,7 +282,7 @@
     <div class="row">
       {#if status?.where === 'broken'}<button class="btn pri" type="button" onclick={lostLink}>Resolver vínculo</button>{/if}
       <button class="btn" type="button" disabled={busy} onclick={download}>Baixar</button>
-      {#if status?.driveLink}<a class="btn" href={status.driveLink} target="_blank" rel="noopener noreferrer">Abrir no Drive</a>{/if}
+      {#if status?.driveLink}<a class="btn" href={status.driveLink} use:externo>Abrir no Drive</a>{/if}
       {#if status?.error}<button class="btn" type="button" onclick={() => retryUpload(key ?? undefined)}>Tentar de novo</button>{/if}
     </div>
   {/if}

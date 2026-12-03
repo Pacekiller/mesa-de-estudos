@@ -3,7 +3,9 @@
   import { fileIndex, files, type FileBrief } from '../core/files.svelte';
   import { saveBlob } from '../core/util';
   import { ask, toast } from '../ui/dialogs.svelte';
-  import { authorsShort, toBibtex } from './bibtex';
+  import { authorsShort, doiUrl, toBibtex } from './bibtex';
+  import { abrirLink, externo } from '../core/abrir';
+  import Icon from '../ui/Icon.svelte';
   import BibImport from './BibImport.svelte';
   import AttachBox from './AttachBox.svelte';
   import RefEditor from './RefEditor.svelte';
@@ -162,6 +164,9 @@
     });
   });
   const selShared = $derived(readonly && data.sel ? all.find((r) => r.id === data.sel) : undefined);
+  /** Página do DOI da referência selecionada ('' sem DOI válido). */
+  const selDoi = $derived(doiUrl((selRef ?? selShared)?.fields.doi ?? ''));
+  const doiOf = (id: string) => doiUrl(all.find((r) => r.id === id)?.fields.doi ?? '');
 
   // Coluna de arquivo: o estado de todos os PDFs numa só consulta.
   let indexSeq = 0;
@@ -417,6 +422,7 @@
     {#if !readonly}
       <button class="btn" type="button" disabled={!selRef} title="Copia a referência selecionada no formato da ABNT (NBR 6023:2025), com formatação. Botão direito numa linha: copiar toda a vista" onclick={() => selRef && void copyAbnt([selRef])}>Copiar ABNT</button>
     {/if}
+    <button class="btn ic" type="button" aria-label="Abrir DOI" disabled={!selDoi} title={selDoi ? `Abrir a página do DOI da referência selecionada (${selDoi})` : 'Abrir DOI: selecione uma referência com DOI'} onclick={() => void abrirLink(selDoi)}><Icon name="ext" /></button>
     <button class="btn" type="button" onclick={exportList}>Exportar .bib</button>
     <span class="muted cnt">{rows.length} de {all.length}</span>
   </div>
@@ -490,6 +496,8 @@
                     <td><button class={`fcell ${fs.cls}`} type="button" title={fs.title} aria-label={fs.title} onclick={(e) => { e.stopPropagation(); void fileClick(r); }}>{fs.label}</button></td>
                   {:else if c.id === 'title'}
                     <td class="title" title={cell(r, c.id)}><div class="clamp">{cell(r, c.id)}</div></td>
+                  {:else if c.id === 'doi' && doiUrl(r.fields.doi ?? '')}
+                    <td class="doi" title={`Abrir ${doiUrl(r.fields.doi ?? '')}`}><a href={doiUrl(r.fields.doi ?? '')} use:externo onclick={(e) => e.stopPropagation()}>{cell(r, c.id)}</a></td>
                   {:else}
                     <td class={c.id} title={cell(r, c.id)}>{cell(r, c.id)}</td>
                   {/if}
@@ -527,10 +535,13 @@
 
 {#if ctx}
   {@const c = ctx}
-  <div class="menu bib-ctx" role="menu" aria-label="Referência" style="left:{Math.min(c.x, innerWidth - 240)}px;top:{Math.min(c.y, innerHeight - 140)}px">
+  <div class="menu bib-ctx" role="menu" aria-label="Referência" style="left:{Math.min(c.x, innerWidth - 240)}px;top:{Math.min(c.y, innerHeight - 170)}px">
     <button type="button" role="menuitem" onclick={() => { const id = c.id; ctx = null; void copyAbnt(refsOf([id])); }}>Copiar referência ABNT</button>
     {#if rows.length > 1}
       <button type="button" role="menuitem" onclick={() => { ctx = null; void copyAbnt(refsOf(rows.map((r) => r.id))); }}>Copiar as {rows.length} desta vista (ABNT)</button>
+    {/if}
+    {#if doiOf(c.id)}
+      <button type="button" role="menuitem" onclick={() => { const u = doiOf(c.id); ctx = null; void abrirLink(u); }}>Abrir DOI</button>
     {/if}
     <button type="button" role="menuitem" onclick={() => { const id = c.id; ctx = null; select(id, true); }}>Editar</button>
   </div>
@@ -563,6 +574,8 @@
   thead th button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 6px 8px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   td { padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   td.title { white-space: normal; }
+  td.doi a { color: inherit; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 2px; }
+  td.doi a:hover { color: var(--accent); }
   td.title .clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   tbody tr { cursor: default; }
   tbody tr:hover { background: var(--panel-2); }

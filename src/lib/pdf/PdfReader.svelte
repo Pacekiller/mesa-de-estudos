@@ -1,5 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { doiUrl } from '../bib/bibtex';
+  import { abrirLink } from '../core/abrir';
+  import Icon from '../ui/Icon.svelte';
   import { annots, refs, type AnnotRec } from '../core/account.svelte';
   import { copyAbnt } from '../bib/cite';
   import { saveBlob, uid } from '../core/util';
@@ -41,6 +44,7 @@
 
   /** PDF de uma referência da Bibliografia: dá para copiar a referência ABNT. */
   const citeRef = $derived(readonly ? undefined : refs.items[doc]);
+  const refDoi = $derived(doiUrl(citeRef?.fields.doi ?? ''));
 
   const GAP = 12;
   let lib = $state<PdfLib | null>(null);
@@ -546,6 +550,7 @@
     <button class="btn" type="button" aria-pressed={listOpen} onclick={() => (listOpen = !listOpen)}>Anotações ({mine.length})</button>
     <button class="btn" type="button" disabled={!opened || !!busy} onclick={exportPdf} title="Baixa uma cópia do PDF com as anotações">Exportar anotado</button>
     {#if citeRef}<button class="btn" type="button" onclick={() => citeRef && void copyAbnt([citeRef])} title="Copia a referência deste PDF no formato da ABNT (NBR 6023:2025)">Copiar ABNT</button>{/if}
+    {#if refDoi}<button class="btn ic" type="button" aria-label="Abrir DOI" title={`Abrir a página do DOI deste PDF (${refDoi})`} onclick={() => void abrirLink(refDoi)}><Icon name="ext" /></button>{/if}
     <button class="btn" type="button" aria-pressed={voiceOpen} disabled={!opened} onclick={() => (voiceOpen = !voiceOpen)} title="Ler o PDF em voz alta">Ouvir</button>
     <button class="btn" type="button" aria-pressed={full} onclick={() => (full = !full)} title={full ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}>{full ? 'Sair da tela cheia' : 'Tela cheia'}</button>
     {@render actions?.()}
