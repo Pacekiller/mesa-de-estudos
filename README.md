@@ -207,6 +207,7 @@ src/
     image/                 widget Imagem: traços (ink.ts), exportação PNG/PDF (export.ts)
   lib/pdf/
     pdfjs.ts               pdf.js sob demanda (abrir, texto das páginas)
+    night.svelte.ts        modo noturno do leitor: preferências, fundo e a dica
     PdfReader.svelte       leitor: páginas, zoom, ferramentas, lista de anotações, tela cheia
     ContextMenu.svelte     menu do botão direito (enviar, ler a seleção, copiar)
     PdfPage.svelte         uma página: canvas, camada de texto, anotações e frase lida
@@ -439,6 +440,21 @@ Da mais recente para a mais antiga.
   (`appearance` e `themes`); os de cada mesa em `desks.look` (migração
   `1764800000_temas.js`). O backup leva os dois; ao importar, entram os temas próprios que
   faltam e a aparência das mesas que não tinham a sua.
+- **Modo noturno no leitor de PDF** (M5): botão Sol/Lua na barra do leitor (Sol = normal, Lua
+  = noturno) e atalho Ctrl+Alt+O. O texto preto fica claro e o fundo branco fica cinza escuro
+  (#1E1E1E, padrão) ou preto, à escolha no ▾ ao lado do botão. A página é invertida por um
+  filtro de CSS (com `hue-rotate`, para links e cores voltarem ao tom) e as fotos e figuras
+  que o pdf.js informa (`recordImages`, `page.imageCoordinates`) são repintadas por cima com
+  as cores originais. Uma página escaneada (uma imagem cobrindo 85% ou mais) fica como é.
+  Desenhos vetoriais (gráficos, tabelas coloridas) invertem junto com o texto.
+- O noturno **liga sozinho com o tema escuro** ("Seguir o tema do app", ligado por padrão).
+  Nas 3 primeiras aberturas em que isso acontece, um balão aponta o Sol para desligar (no
+  máximo um balão por abertura do app; "Entendi" encerra). Clicar no Sol/Lua passa a valer a
+  escolha à mão. As preferências ficam no dispositivo e valem para todos os PDFs.
+- No noturno o marca-texto clareia em vez de escurecer (`screen`) e os traços de caneta
+  invertem (a caneta preta aparece clara); o que a voz pula fica esmaecido em escuro. Nada
+  disso muda o arquivo, as anotações gravadas, o "Exportar anotado", a cópia, a voz ou o
+  "Enviar para": o canvas da página continua o original, só a exibição muda.
 
 ### 0.7.0: camada global, ref@ e ABNT, leitor com menu, voz só do corpo e janelas
 

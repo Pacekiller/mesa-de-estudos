@@ -16,7 +16,9 @@
   import { copyText } from '../core/clipboard';
   import { desk } from '../core/desk.svelte';
   import { toast } from '../ui/dialogs.svelte';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
+  import { NIGHT_BG, doneTip, night, nightByTheme, nightOn, setFollow, setNightBg, takeTip, toggleNight } from './night.svelte';
+  import { comboFor, matches } from '../core/shortcuts.svelte';
 
   /**
    * Leitor de PDF (etapa 5, fase 5): páginas com texto selecionável, zoom, destaque, lápis,
@@ -329,8 +331,38 @@
     }
   }
 
+  /* ------------------------------------------------------ modo noturno */
+
+  const nightPage = $derived(nightOn() ? NIGHT_BG[night.bg] : null);
+  let nightMenu = $state(false);
+  let tip = $state(false);
+  // Nas primeiras aberturas em que o noturno ligou sozinho (tema escuro), mostra onde desligar.
+  onMount(() => {
+    if (nightByTheme() && takeTip()) tip = true;
+  });
+  function nightClick() {
+    toggleNight();
+    if (tip) {
+      tip = false;
+      doneTip();
+    }
+  }
+  $effect(() => {
+    if (!nightMenu) return;
+    const off = (e: Event) => {
+      if (!(e.target as HTMLElement).closest('.night-wrap')) nightMenu = false;
+    };
+    document.addEventListener('pointerdown', off, true);
+    return () => document.removeEventListener('pointerdown', off, true);
+  });
+
   function keys(ev: KeyboardEvent) {
     const typing = (ev.target as HTMLElement)?.closest('input, textarea');
+    if (matches(ev, 'pdf.night')) {
+      ev.preventDefault();
+      nightClick();
+      return;
+    }
     if (ev.key === 'Escape' && full && !typing) {
       ev.stopPropagation();
       full = false;
@@ -552,6 +584,24 @@
     {#if citeRef}<button class="btn" type="button" onclick={() => citeRef && void copyAbnt([citeRef])} title="Copia a referência deste PDF no formato da ABNT (NBR 6023:2025)">Copiar ABNT</button>{/if}
     {#if refDoi}<button class="btn ic" type="button" aria-label="Abrir DOI" title={`Abrir a página do DOI deste PDF (${refDoi})`} onclick={() => void abrirLink(refDoi)}><Icon name="ext" /></button>{/if}
     <button class="btn" type="button" aria-pressed={voiceOpen} disabled={!opened} onclick={() => (voiceOpen = !voiceOpen)} title="Ler o PDF em voz alta">Ouvir</button>
+    <span class="grp night-wrap">
+      <button class="btn ic night-btn" type="button" aria-label="Modo noturno" aria-pressed={!!nightPage} title="{nightPage ? 'Modo noturno ligado: clique para o modo normal' : 'Modo normal: clique para o modo noturno'}{comboFor('pdf.night') ? ` (${comboFor('pdf.night')})` : ''}" onclick={nightClick}><Icon name={nightPage ? 'moon' : 'sun'} /></button>
+      <button class="btn ic night-more" type="button" aria-label="Opções do modo noturno" aria-haspopup="menu" aria-expanded={nightMenu} onclick={() => (nightMenu = !nightMenu)}>▾</button>
+      {#if nightMenu}
+        <div class="night-menu" role="menu" aria-label="Modo noturno">
+          <label class="nm-row"><input type="checkbox" checked={night.follow} onchange={(e) => setFollow(e.currentTarget.checked)} /> Seguir o tema do app <small class="muted">(liga com o tema escuro)</small></label>
+          <div class="nm-h">Fundo no modo noturno</div>
+          <label class="nm-row"><input type="radio" name="night-bg" checked={night.bg === 'gray'} onchange={() => setNightBg('gray')} /> <i class="nm-sw" style="background:#1E1E1E"></i> Cinza escuro</label>
+          <label class="nm-row"><input type="radio" name="night-bg" checked={night.bg === 'black'} onchange={() => setNightBg('black')} /> <i class="nm-sw" style="background:#000"></i> Preto</label>
+        </div>
+      {/if}
+      {#if tip}
+        <div class="night-tip" role="status">
+          <p>Modo noturno ligado pelo tema escuro. Clique no Sol para voltar ao normal.</p>
+          <button class="btn" type="button" onclick={() => { tip = false; doneTip(); }}>Entendi</button>
+        </div>
+      {/if}
+    </span>
     <button class="btn" type="button" aria-pressed={full} onclick={() => (full = !full)} title={full ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}>{full ? 'Sair da tela cheia' : 'Tela cheia'}</button>
     {@render actions?.()}
   </div>
@@ -590,6 +640,7 @@
             voice={voiceOpen}
             readItems={skipFix[i + 1]?.data.read ?? []}
             ontoggleskip={toggleSkip}
+            night={nightPage}
           />
         {/each}
       {/if}
@@ -625,6 +676,17 @@
   .rdr.full { position: fixed; inset: 0; z-index: 900; background: var(--panel-2); }
   .tb { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
   .grp { display: inline-flex; align-items: center; gap: 3px; }
+  .night-wrap { position: relative; gap: 0; }
+  .night-wrap .night-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .night-wrap .night-more { min-width: 20px; border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; font-size: 10px; }
+  .night-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 30; width: 250px; padding: 8px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  .nm-row { display: flex; align-items: center; gap: 6px; cursor: pointer; flex-wrap: wrap; }
+  .nm-row small { width: 100%; padding-left: 22px; }
+  .nm-h { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-top: 6px; }
+  .nm-sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line); }
+  .night-tip { position: absolute; top: calc(100% + 8px); right: 0; z-index: 31; width: 260px; padding: 10px 12px; background: var(--accent); color: var(--accent-ink); border-radius: 10px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; font-size: 13px; }
+  .night-tip p { margin: 0; align-self: stretch; }
+  .night-tip::before { content: ''; position: absolute; top: -6px; right: 30px; width: 12px; height: 12px; background: var(--accent); transform: rotate(45deg); }
   .pg-in { width: 46px; text-align: center; padding: 4px; }
   .zoom { min-width: 42px; text-align: center; font-size: 12px; }
   .tool { font-size: 13px; }

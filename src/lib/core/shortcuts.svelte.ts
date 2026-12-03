@@ -11,7 +11,7 @@ import { savePrefs, session } from './session.svelte';
  * o caractere digitado, e o Shift fica implícito.
  */
 
-export type Scope = 'editor' | 'mesa';
+export type Scope = 'editor' | 'mesa' | 'leitor';
 
 export interface Action {
   id: string;
@@ -39,6 +39,7 @@ export const ACTIONS: Action[] = [
   { id: 'desk.map', label: 'Abrir ou fechar o mapa global', scope: 'mesa', def: 'Ctrl+Alt+G' },
   { id: 'global.toggle', label: 'Mostrar ou esconder os painéis globais (calculadora, Bibliografia e widgets destacados)', scope: 'mesa', def: 'Ctrl+Alt+P' },
   { id: 'desk.help', label: 'Abrir esta tela de atalhos', scope: 'mesa', def: '?' },
+  { id: 'pdf.night', label: 'Leitor de PDF: ligar ou desligar o modo noturno', scope: 'leitor', def: 'Ctrl+Alt+O' },
   { id: 'w.tools', label: 'Mostrar por um momento a barra de ferramentas escondida do widget em foco', scope: 'mesa', def: 'Ctrl+Alt+B' }
 ];
 

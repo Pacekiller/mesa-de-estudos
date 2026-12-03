@@ -15,7 +15,8 @@
 
   const groups = [
     { title: 'Edição de texto (Caderno, notas e cards)', list: ACTIONS.filter((a) => a.scope === 'editor') },
-    { title: 'Mesa', list: ACTIONS.filter((a) => a.scope === 'mesa') }
+    { title: 'Mesa', list: ACTIONS.filter((a) => a.scope === 'mesa') },
+    { title: 'Leitor de PDF', list: ACTIONS.filter((a) => a.scope === 'leitor') }
   ];
   const custom = $derived(Object.keys(keys.custom).length);
 
