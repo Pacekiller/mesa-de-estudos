@@ -9,6 +9,8 @@
   import Dialogs from './lib/auth/Dialogs.svelte';
   import Desk from './lib/desk/Desk.svelte';
   import TopBar from './lib/desk/TopBar.svelte';
+  import WidgetSidebar from './lib/desk/WidgetSidebar.svelte';
+  import { sideUi } from './lib/desk/sidebar.svelte';
   import AskHost from './lib/ui/AskHost.svelte';
   import { toast } from './lib/ui/dialogs.svelte';
   import { applyImport, localBackup, localSignature, planHasWork, planImport, type Plan } from './lib/core/importer';
@@ -262,7 +264,10 @@
     <GlobalMap />
     <StorageBar />
   {:else if desk.loaded}
-    <Desk bind:scroller />
+    <div class="work">
+      {#if sideUi.open}<WidgetSidebar {scroller} />{/if}
+      <Desk bind:scroller />
+    </div>
     <StorageBar />
   {:else}
     <div class="boot">Abrindo a mesa…</div>

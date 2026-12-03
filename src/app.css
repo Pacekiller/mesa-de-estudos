@@ -437,9 +437,21 @@ dialog.wide{width:min(720px,calc(100vw - 32px))}
 
 /* etapa 4, fase 1 */
 .w-badge{flex:none;min-width:20px;height:18px;padding:0 6px;border-radius:99px;background:var(--accent);color:var(--accent-ink);font:600 11px/18px var(--f-ui);text-align:center;font-variant-numeric:tabular-nums}
-.plus{display:inline-flex;align-items:center;gap:6px;font-weight:600}
-.plus-menu{position:fixed;z-index:99998;width:min(320px,calc(100vw - 16px));max-height:min(70vh,560px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px}
-.plus-menu .menu-h:first-child{border-top:0;margin-top:0}
+/* Barra lateral de widgets (0.8.0, M3) */
+.work{flex:1;min-height:0;display:flex}
+.work>.desk{min-width:0}
+.side{flex:none;width:240px;display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
+.side-h{display:flex;align-items:center;gap:6px;padding:8px 6px 6px 12px;font:600 13px/1.4 var(--f-display)}
+.side-h b{flex:1}
+.side-list{flex:1;min-height:0;overflow:auto;padding:0 6px 6px}
+.side .menu-h:first-child{border-top:0;margin-top:0}
+.side .mi{display:flex;align-items:center;gap:2px}
+.side .mi-b{flex:1;min-width:0;display:flex;align-items:center;gap:4px;text-align:left;border:0;background:transparent;padding:5px 8px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side .mi-b:hover,.side .mi-b:focus-visible{background:var(--panel-2)}
+.side .pm-hint{border-top:1px solid var(--line)}
+.side-btn{position:relative}
+.side-cnt{position:absolute;top:-6px;right:-7px;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--accent);color:var(--accent-ink);font:600 10px/16px var(--f-ui);text-align:center;pointer-events:none}
+.gbtn{display:inline-grid;place-items:center;min-width:32px}
 .pm-row{display:flex;align-items:center;gap:2px}
 .pm-add{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;border:0;background:transparent;padding:7px 8px;border-radius:8px;cursor:pointer}
 .pm-add:hover,.pm-add:focus-visible{background:var(--panel-2)}

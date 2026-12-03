@@ -186,7 +186,8 @@ src/
     drive.ts               Google Drive: pasta do app, envio, download e seletor
     gcal.ts                Google Agenda, só leitura (desligada: GOOGLE_AGENDA)
     seed.ts                widgets de exemplo da primeira abertura
-  lib/desk/                barra, superfície, moldura dos widgets, mesas, mapa global, diálogos
+  lib/desk/                barra, barra lateral de widgets, superfície, moldura dos widgets,
+                           mesas, mapa global, diálogos
     sendTo.svelte.ts       enviar para outro widget (trechos do PDF, cards → Repetição espaçada)
   lib/global/              camada global: painel, Bibliografia em painel, limite de leitores
   lib/float/               janela própria de um widget (app instalado): FloatApp e estado
@@ -401,6 +402,16 @@ Da mais recente para a mais antiga.
   o endereço ao navegador padrão; na web, uma aba nova sem `opener`. Só `https://` é aberto
   (também na permissão do plugin, em `capabilities/default.json`); `http:`, `file:` e outros
   são recusados.
+- **Barra superior** (M3): sem o título "Mesa de Estudos"; o seletor de mesa vai para a
+  ponta esquerda, logo depois do ☰. Bibliografia, Calculadora, Extensões, Aparência e Backup
+  ficam só com ícone (livros, calculadora, peça de quebra-cabeça, paleta e disquete), com o
+  nome na dica e para leitores de tela. Mapa global e Organizar não mudam.
+- **Barra lateral de widgets** (M3): o menu "+ Widget" virou um painel à esquerda, aberto e
+  fechado pelo ☰ (com o número de widgets salvos num selo). Ele empurra a mesa em vez de
+  cobri-la, continua aberto depois de criar um widget e lembra, neste dispositivo, se estava
+  aberto. Traz os grupos, "Novo" de cada tipo e os salvos para reabrir ou excluir. O atalho
+  de acrescentar widget (Ctrl+Alt+N) abre a barra e leva o foco ao primeiro tipo; Esc dentro
+  dela fecha. Não aparece no mapa global nem na mesa compartilhada (o ☰ volta à mesa).
 
 ### 0.7.0: camada global, ref@ e ABNT, leitor com menu, voz só do corpo e janelas
 

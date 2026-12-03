@@ -57,7 +57,7 @@
       );
       if (r !== 'ok') return;
       const how = closeGlobal(out.w.id);
-      if (how === 'saved') toast(`“${out.w.title}” guardado no menu “+”, em ${getDef(out.w.type)?.name ?? 'Widget'}.`);
+      if (how === 'saved') toast(`“${out.w.title}” guardado na barra de widgets (☰), em ${getDef(out.w.type)?.name ?? 'Widget'}.`);
     }
     measureView();
     const r = el.getBoundingClientRect();
@@ -222,18 +222,18 @@
     if (isGlobal) {
       const title = widget.title;
       const how = closeGlobal(widget.id);
-      if (how === 'saved') toast(`“${title}” guardado. Reabra pelo menu “+”, em ${kind}.`);
+      if (how === 'saved') toast(`“${title}” guardado. Reabra pela barra de widgets (☰), em ${kind}.`);
       else if (how === 'removed') toast(`“${title}” fechado: não tinha alterações.`);
       return;
     }
     if (away) {
       hideHere(widget.id);
-      toast(`“${widget.title}” oculto nesta mesa. Ele continua nas outras; reabra pelo menu “+”, em ${kind}.`);
+      toast(`“${widget.title}” oculto nesta mesa. Ele continua nas outras; reabra pela barra de widgets (☰), em ${kind}.`);
       return;
     }
     if (widget.kept) {
       closeAndSave(widget.id);
-      toast(`“${widget.title}” guardado. Reabra pelo menu “+”, em ${kind}.`);
+      toast(`“${widget.title}” guardado. Reabra pela barra de widgets (☰), em ${kind}.`);
       return;
     }
     if (isUntouched(widget)) {
@@ -246,12 +246,12 @@
     }
     const r = await ask(
       `Fechar “${widget.title}”`,
-      `Este widget tem alterações. Quer salvá-lo para reabrir depois? Ele fica guardado no menu “+”, em ${kind}.`,
+      `Este widget tem alterações. Quer salvá-lo para reabrir depois? Ele fica guardado na barra de widgets (☰), em ${kind}.`,
       [['save', 'Salvar e fechar', 'pri'], ['drop', 'Fechar sem salvar', 'danger'], ['', 'Cancelar']]
     );
     if (r === 'save') {
       closeAndSave(widget.id);
-      toast(`“${widget.title}” salvo. Reabra pelo menu “+”, em ${kind}.`);
+      toast(`“${widget.title}” salvo. Reabra pela barra de widgets (☰), em ${kind}.`);
     } else if (r === 'drop') {
       const copy = removeWidget(widget.id);
       if (copy) {
