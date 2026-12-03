@@ -297,11 +297,11 @@
   .pdf-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--muted); }
   .pdf-empty p { margin: 0; }
   .pdf-file { display: flex; gap: 10px; align-items: center; min-width: 0; }
-  .pdf-ico { flex: none; width: 40px; height: 48px; display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 6px; font: 600 11px/1 var(--f-mono, monospace); color: #b3261e; background: var(--panel); }
+  .pdf-ico { flex: none; width: 40px; height: 48px; display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 6px; font: 600 11px/1 var(--f-mono, monospace); color: var(--warn); background: var(--panel); }
   .pdf-meta { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
   .pdf-meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pdf-meta small { color: var(--muted); }
-  .err { margin: 0; font-size: 12px; color: #b3261e; }
+  .err { margin: 0; font-size: 12px; color: var(--warn); }
   .lost { color: var(--ink); }
   .info { cursor: help; color: var(--muted); font-size: 15px; padding: 0 2px; }
   .row { flex-wrap: wrap; }

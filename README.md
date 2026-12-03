@@ -14,6 +14,9 @@ Para compilar e testar localmente, veja [Como compilar](Como%20compilar.md).
 
 ## O que a Mesa faz hoje
 
+- **Temas**: Claro, Escuro, Sépia, Azul noite e Alto contraste, ou automático pelo sistema;
+  temas próprios com cores e fontes (inclusive as instaladas no computador); um tema, um
+  fundo e uma grade para cada mesa.
 - **Mesas**: várias mesas por conta, widgets livres (arrastar, redimensionar, sobrepor),
   widgets permanentes que aparecem em todas as mesas, mapa mental global, menções entre
   widgets com @ e a referências da Bibliografia com ref@.
@@ -69,6 +72,7 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:bib       # leitor de BibTeX
 npm run test:tts       # texto da leitura em voz alta (frases, hifenização, idioma)
 npm run test:calc      # calculadora
+npm run test:temas     # temas: prontos, contraste, derivar, validar
 npm run test:server    # 259 conferências das regras de acesso, num banco temporário
 ```
 
@@ -176,6 +180,10 @@ src/
     clipboard.ts           copiar HTML e texto juntos (ClipboardItem ou evento de cópia)
     savefile.ts            salvar arquivo (no app instalado, o "Salvar como" do sistema)
     abrir.ts               links externos (só https://): navegador do sistema no app instalado
+    themes.ts              temas prontos, contraste, derivar e validar (módulo puro, test:temas)
+    appearance.svelte.ts   aparência da conta: tema, fundo e grade padrão, temas próprios
+    theme.svelte.ts        tema da mesa aberta (ou da conta) aplicado às variáveis CSS
+    fonts.ts               fontes do computador (app: fontes_sistema; web: Local Font Access)
     social.svelte.ts       amigos, compartilhamentos e a mesa compartilhada aberta
     backend.ts             LocalBackend (dispositivo) e PocketBackend (servidor)
     session.svelte.ts      servidor, login, papel da conta, opções e convites
@@ -243,6 +251,7 @@ src-tauri/                 casca do app instalável
   src/google.rs            login do Google no navegador do sistema e cofre de senhas
   src/janelas.rs           janelas de widget, bandeja e mesa escondida
   src/kwin.rs              "por cima" no KDE Wayland: script do KWin e regra de janela
+  src/fontes.rs            fontes instaladas no computador, para os temas (sem administrador)
 scripts/
   get-pocketbase.js        baixa o PocketBase (npm run server:get)
   server.js                sobe o PocketBase (npm run server)
@@ -250,6 +259,7 @@ scripts/
   test-bibtex.mts          leitor de BibTeX (npm run test:bib)
   test-tts.mts             texto da leitura em voz alta (npm run test:tts)
   test-calc.mts            calculadora (npm run test:calc)
+  test-themes.mts          temas (npm run test:temas)
   estudo-layout.mts        estudo da voz só do corpo com PDFs reais (pdfs-teste/, fora do Git)
   baixar-voz.sh            baixa a voz neural Phonon 40M (para importar ou para server/voz)
 ```
@@ -412,6 +422,23 @@ Da mais recente para a mais antiga.
   aberto. Traz os grupos, "Novo" de cada tipo e os salvos para reabrir ou excluir. O atalho
   de acrescentar widget (Ctrl+Alt+N) abre a barra e leva o foco ao primeiro tipo; Esc dentro
   dela fecha. Não aparece no mapa global nem na mesa compartilhada (o ☰ volta à mesa).
+- **Temas** (M4): o botão da paleta abre a Aparência. **Tema da conta**: Automático (Claro ou
+  Escuro, como o sistema), Claro, Escuro, Sépia, Azul noite, Alto contraste ou um tema
+  próprio. **Esta mesa**: o tema, o fundo e a grade de cada mesa (o que ela não escolher vem
+  da conta). Trocar de mesa troca as cores; uma janela destacada usa o tema da mesa do widget;
+  o mapa global e a mesa compartilhada (de outra pessoa) usam o tema da conta de quem vê.
+- **Gerenciar temas**: os prontos não se editam; "Duplicar" cria um próprio, com nome, sete
+  cores (as outras são derivadas: painel secundário, texto sobre o destaque, claro ou escuro)
+  e as fontes de títulos, texto e notas manuscritas. Um aviso aparece quando o contraste
+  fica abaixo do recomendado pela WCAG (4,5:1 para texto). "Usar fontes do computador" lista
+  as fontes instaladas: no app instalado pelo comando `fontes_sistema` (crate `fontdb`, só
+  leitura, sem administrador); na web, no Chrome e no Edge, pela Local Font Access (pede
+  permissão); nos outros navegadores, digita-se o nome. O tema guarda só o nome da fonte: num
+  computador sem ela vale a padrão daquele papel, com aviso no gerenciador.
+- Onde fica: o tema, o fundo e a grade da conta e os temas próprios em `users.prefs`
+  (`appearance` e `themes`); os de cada mesa em `desks.look` (migração
+  `1764800000_temas.js`). O backup leva os dois; ao importar, entram os temas próprios que
+  faltam e a aparência das mesas que não tinham a sua.
 
 ### 0.7.0: camada global, ref@ e ABNT, leitor com menu, voz só do corpo e janelas
 

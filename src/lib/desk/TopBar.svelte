@@ -10,7 +10,7 @@
   import { goToLogin, logout, session } from '../core/session.svelte';
   import { ROLE_LABEL } from '../core/types';
   import { isTauri } from '../core/util';
-  import { SUGGESTED, isHex, look, setLook } from '../core/appearance.svelte';
+  import LookPanel from './LookPanel.svelte';
   import { GOOGLE_AGENDA, google, googleUi } from '../core/google.svelte';
   import Icon from '../ui/Icon.svelte';
   import ShortcutsDialog from './ShortcutsDialog.svelte';
@@ -29,7 +29,6 @@
   let desksOpen = $state(false);
   let lookOpen = $state(false);
   let lookPos = $state({ top: 0, right: 0 });
-  let hex = $state(look.bg ?? '');
   let lookBtn = $state<HTMLButtonElement>();
 
   const STATUS: Record<string, string> = {
@@ -79,7 +78,6 @@
     }
     const r = lookBtn!.getBoundingClientRect();
     lookPos = { top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) };
-    hex = look.bg ?? '';
     lookOpen = true;
     acctOpen = false;
   }
@@ -154,23 +152,7 @@
 </header>
 
 {#if lookOpen}
-  <div class="look" role="dialog" aria-label="Aparência da mesa" style="top:{lookPos.top}px;right:{lookPos.right}px">
-    <h3>Fundo da mesa</h3>
-    <div class="swatches">
-      <button type="button" class="bgsw theme" class:on={!look.bg} title="Seguir o tema claro ou escuro" aria-label="Seguir o tema" aria-pressed={!look.bg} onclick={() => { setLook({ bg: null }); hex = ''; }}></button>
-      {#each SUGGESTED as c}
-        <button type="button" class="bgsw" class:on={look.bg?.toLowerCase() === c.toLowerCase()} style="background:{c}" aria-label="Fundo {c}" aria-pressed={look.bg?.toLowerCase() === c.toLowerCase()} onclick={() => { setLook({ bg: c }); hex = c; }}></button>
-      {/each}
-    </div>
-    <div class="row">
-      <label for="look-hex">HEX</label>
-      <input id="look-hex" class="inp hex" type="text" maxlength="7" placeholder="#DCE5E3" bind:value={hex} oninput={() => { if (isHex(hex)) setLook({ bg: hex.trim() }); }} />
-      <input type="color" aria-label="Escolher na paleta" value={look.bg && look.bg.length === 7 ? look.bg : '#dce5e3'} oninput={(e) => { hex = e.currentTarget.value; setLook({ bg: hex }); }} />
-    </div>
-    <div class="err" role="status">{hex && !isHex(hex) ? 'Use o formato #RRGGBB ou #RGB.' : ''}</div>
-    <label class="row" for="look-grid"><input id="look-grid" type="checkbox" checked={look.grid} onchange={(e) => setLook({ grid: e.currentTarget.checked })} /> Mostrar a grade</label>
-    <label class="row" for="look-tools" title="Vale para widgets novos. Em cada widget, o botão de barra no cabeçalho mostra ou esconde a dele."><input id="look-tools" type="checkbox" checked={look.tools} onchange={(e) => setLook({ tools: e.currentTarget.checked })} /> Widgets novos com a barra de ferramentas visível</label>
-  </div>
+  <LookPanel top={lookPos.top} right={lookPos.right} onclose={() => (lookOpen = false)} />
 {/if}
 
 {#if acctOpen}

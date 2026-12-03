@@ -163,7 +163,8 @@
       s.docs ? n(s.docs, 'PDF', 'PDFs') : '',
       s.ideas ? n(s.ideas, 'ideia', 'ideias') : '',
       s.mapItems ? n(s.mapItems, 'item do mapa global', 'itens do mapa global') : '',
-      s.refs ? n(s.refs, 'referência', 'referências') : ''
+      s.refs ? n(s.refs, 'referência', 'referências') : '',
+      s.themes ? n(s.themes, 'tema próprio', 'temas próprios') : ''
     ].filter(Boolean);
     msg = `Importação concluída: ${parts.join(', ')}. Nada que já existia foi apagado.`;
     onimported?.();

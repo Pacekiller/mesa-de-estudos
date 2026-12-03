@@ -1,3 +1,4 @@
+mod fontes;
 mod google;
 mod janelas;
 mod kwin;
@@ -7,6 +8,13 @@ use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 
 /// Contas e credenciais chegam do JavaScript; a autorização permanente nunca volta para ele.
+/// Fontes instaladas no computador, para os temas (0.8.0). Fora da linha principal: ler as
+/// pastas de fontes pode levar um instante.
+#[tauri::command]
+async fn fontes_sistema() -> Result<Vec<String>, String> {
+  tauri::async_runtime::spawn_blocking(fontes::familias).await.map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn google_sign_in(account: String, client_id: String, client_secret: String, scopes: Vec<String>) -> Result<google::Session, String> {
   google::sign_in(&google::Keyring, &google::Endpoints::default(), &account, &client_id, &client_secret, &scopes, |url| {
@@ -229,6 +237,7 @@ pub fn run() {
       voz_escolher,
       voz_ler,
       arquivo_salvar,
+      fontes_sistema,
       janela_abrir,
       janela_fechar,
       janela_focar,

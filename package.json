@@ -12,6 +12,7 @@
     "server:get": "node scripts/get-pocketbase.js",
     "server": "node scripts/server.js",
     "test:server": "bash scripts/test-server.sh",
+    "test:temas": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/test-themes.mts",
     "test:bib": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/test-bibtex.mts",
     "test:tts": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/test-tts.mts",
     "test:calc": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/test-calc.mts"

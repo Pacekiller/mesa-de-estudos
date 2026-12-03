@@ -109,7 +109,7 @@
 
 <style>
   .g-status { color: var(--ink); }
-  .g-status.warn { color: #b3261e; }
+  .g-status.warn { color: var(--warn); }
   .g-agenda { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel-2); display: grid; gap: 6px; justify-items: start; }
   .g-agenda p { margin: 0; font-size: 13px; }
   .g-opts { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }

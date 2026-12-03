@@ -461,7 +461,7 @@ dialog.wide{width:min(720px,calc(100vw - 32px))}
 .pm-list{margin:0 0 4px 30px;padding-left:8px;border-left:2px solid var(--line)}
 .pm-list .mi-b{font-size:13px}
 .pm-hint{font-size:11px;color:var(--muted);padding:6px 8px 2px}
-.look{position:fixed;z-index:99998;width:min(300px,calc(100vw - 16px));background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:12px;display:flex;flex-direction:column;gap:10px}
+.look{position:fixed;z-index:99998;width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 70px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:12px;display:flex;flex-direction:column;gap:10px}
 .look h3{margin:0;font:700 14px var(--f-display)}
 .look .swatches{display:flex;flex-wrap:wrap;gap:6px}
 .look .bgsw{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);cursor:pointer;padding:0;position:relative}

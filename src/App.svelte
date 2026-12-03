@@ -10,6 +10,7 @@
   import Desk from './lib/desk/Desk.svelte';
   import TopBar from './lib/desk/TopBar.svelte';
   import WidgetSidebar from './lib/desk/WidgetSidebar.svelte';
+  import ThemeManager from './lib/desk/ThemeManager.svelte';
   import { sideUi } from './lib/desk/sidebar.svelte';
   import AskHost from './lib/ui/AskHost.svelte';
   import { toast } from './lib/ui/dialogs.svelte';
@@ -18,7 +19,8 @@
   import { loadExts, recoverFromCrash } from './lib/ext/exts.svelte';
   import { Probe } from './lib/ext/sandbox';
   import { ask } from './lib/ui/dialogs.svelte';
-  import { adoptAccountLook, applyLook } from './lib/core/appearance.svelte';
+  import { adoptAccountLook } from './lib/core/appearance.svelte';
+  import { startThemes, themeCtx } from './lib/core/theme.svelte';
   import { adoptAccountKeys } from './lib/core/shortcuts.svelte';
   import { adoptLocalFiles, cleanupLocal, setFileScope } from './lib/core/files.svelte';
   import StorageBar from './lib/desk/StorageBar.svelte';
@@ -43,11 +45,20 @@
   import { deskOf } from './lib/core/desk.svelte';
 
   let scroller = $state<HTMLElement>();
+
+  // Tema (0.8.0, M4): o da mesa aberta; numa janela destacada, o da mesa do widget; no mapa
+  // global e na mesa compartilhada (de outra pessoa), o da conta.
+  $effect(() => {
+    if (floatKey) {
+      const w = desk.widgets[floatKey];
+      themeCtx.desk = w ? deskOf(w) : null;
+    } else themeCtx.desk = desk.loaded && !mapView.open && !shared.open ? desk.current : null;
+  });
   let dialog = $state<'' | 'backup' | 'users' | 'server'>('');
   let extsOpen = $state(false);
 
   onMount(() => {
-    applyLook();
+    startThemes();
     void boot();
     const leave = () => {
       Probe.live(false);
@@ -281,6 +292,7 @@
   <ExtManager bind:open={extsOpen} />
   <SocialDialogs bind:which={socialUi.which} />
   <GoogleDialog />
+  <ThemeManager />
   {#if calcUi.open}<Calculator />{/if}
   {#if globalUi.bib}<BibPanel />{/if}
 {/if}

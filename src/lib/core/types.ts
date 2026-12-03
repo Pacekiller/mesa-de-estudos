@@ -53,11 +53,24 @@ export interface Place {
 }
 
 /** Uma mesa. `id` é a chave da mesa dentro da conta. */
+/**
+ * Aparência própria de uma mesa (0.8.0, M4). Campo ausente = o da conta.
+ * - theme: id do tema ("auto" ou de um tema pronto ou próprio);
+ * - bg: fundo em HEX, ou null para o fundo do tema;
+ * - grid: mostrar a grade.
+ */
+export interface DeskLook {
+  theme?: string;
+  bg?: string | null;
+  grid?: boolean;
+}
+
 export interface DeskRec {
   id: string;
   name: string;
   order: number;
   updatedAt: number;
+  look?: DeskLook;
 }
 
 /** Chave fixa da mesa principal, que não pode ser excluída. */

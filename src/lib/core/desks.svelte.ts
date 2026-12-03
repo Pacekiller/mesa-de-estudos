@@ -1,6 +1,6 @@
 import type PocketBase from 'pocketbase';
 import { Coll } from './coll.svelte';
-import { MAIN_DESK, type DeskRec, type WidgetRec } from './types';
+import { MAIN_DESK, type DeskLook, type DeskRec, type WidgetRec } from './types';
 import { awayFromOrigin, desk, deskOf, moveOrigin, removeWidget, restoreWidget, setDeskCheck, touch } from './desk.svelte';
 import { clone, uid } from './util';
 
@@ -14,16 +14,31 @@ import { clone, uid } from './util';
  */
 export const NAME_MAX = 60;
 
-const norm = (r: any): DeskRec => ({
-  id: String(r.id),
-  name: String(r.name || 'Mesa').slice(0, NAME_MAX),
-  order: Number(r.order) || 0,
-  updatedAt: Number(r.updatedAt) || 0
-});
+/** Aparência de uma mesa vinda de fora (servidor, backup): só o que é válido. */
+export function normDeskLook(v: any): DeskLook | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const out: DeskLook = {};
+  if (typeof v.theme === 'string' && /^[a-z0-9-]{3,40}$/.test(v.theme)) out.theme = v.theme;
+  if (v.bg === null || (typeof v.bg === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.bg))) out.bg = v.bg;
+  if (typeof v.grid === 'boolean') out.grid = v.grid;
+  return Object.keys(out).length ? out : undefined;
+}
+
+const norm = (r: any): DeskRec => {
+  const d: DeskRec = {
+    id: String(r.id),
+    name: String(r.name || 'Mesa').slice(0, NAME_MAX),
+    order: Number(r.order) || 0,
+    updatedAt: Number(r.updatedAt) || 0
+  };
+  const look = normDeskLook(r.look);
+  if (look) d.look = look;
+  return d;
+};
 
 export const desks = new Coll<DeskRec>('desks', norm, {
-  toBody: (d) => ({ name: d.name, order: d.order }),
-  fromRow: (r) => ({ id: r.key, name: r.name, order: r.order, updatedAt: r.clientUpdated || 0 })
+  toBody: (d) => ({ name: d.name, order: d.order, look: d.look ?? null }),
+  fromRow: (r) => ({ id: r.key, name: r.name, order: r.order, look: r.look ?? undefined, updatedAt: r.clientUpdated || 0 })
 });
 
 setDeskCheck((key) => key === MAIN_DESK || !!desks.items[key]);

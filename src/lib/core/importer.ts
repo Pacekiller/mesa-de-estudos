@@ -1,7 +1,8 @@
 import { MAIN_DESK, type DeskRec, type WidgetRec } from './types';
 import { normalize } from './backend';
 import { desk, deskOf, exportAll, restoreWidget, touch } from './desk.svelte';
-import { desks, NAME_MAX } from './desks.svelte';
+import { desks, NAME_MAX, normDeskLook } from './desks.svelte';
+import { mergeThemes, themes } from './appearance.svelte';
 import { annots, exportAccount, ideas, mapItems, mapLinks, refs, tags, type AnnotRec, type IdeaRec, type MapItem, type MapLink, type RefRec, type TagRec } from './account.svelte';
 import { citedImageKeys, imageBlob, importDocument, importImage, PDF } from './files.svelte';
 import { Zip, ZipPassThrough, strToU8, strFromU8, unzip } from 'fflate';
@@ -54,6 +55,8 @@ export interface Backup {
   images: BackupImage[];
   /** Backup .zip (versão 5): imagens e PDFs em arquivos. */
   files: BackupFile[];
+  /** Temas próprios (0.8.0). */
+  themes: unknown[];
 }
 
 /* ------------------------------------------------------------------ gerar */
@@ -120,7 +123,7 @@ export async function buildBackupZip(withFiles: boolean, progress?: (done: numbe
     }
     progress?.(all.length, all.length);
   }
-  const json = JSON.stringify({ app: 'mesa-de-estudos', v: 5, desks: desks.snapshot(), widgets, ...exportAccount(), images: [], files: manifest }, null, 1);
+  const json = JSON.stringify({ app: 'mesa-de-estudos', v: 5, desks: desks.snapshot(), widgets, ...exportAccount(), themes: themes.custom, images: [], files: manifest }, null, 1);
   put('backup.json', strToU8(json));
   zip.end();
   if (fail) throw fail;
@@ -166,7 +169,8 @@ export function parseBackup(text: string): Backup {
   const deskRows: DeskRec[] = [];
   for (const d of Array.isArray(p?.desks) ? p.desks : []) {
     if (!d || !okKey(d.id) || deskRows.some((x) => x.id === d.id)) continue;
-    deskRows.push({ id: d.id, name: String(d.name || 'Mesa').slice(0, NAME_MAX), order: +d.order || 0, updatedAt: Date.now() });
+    const look = normDeskLook(d.look);
+    deskRows.push({ id: d.id, name: String(d.name || 'Mesa').slice(0, NAME_MAX), order: +d.order || 0, updatedAt: Date.now(), ...(look ? { look } : {}) });
   }
   const raw = Array.isArray(p?.widgets) ? p.widgets : Object.values(p?.widgets ?? {});
   const widgets: WidgetRec[] = [];
@@ -206,7 +210,7 @@ export function parseBackup(text: string): Backup {
   const images = (Array.isArray(p?.images) ? p.images : []).filter(
     (i: any) => i && okKey(i.key) && typeof i.data === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(i.data)
   ) as BackupImage[];
-  return { desks: deskRows, widgets, ideas: rows(p.ideas), tags: rows(p.tags), mapItems: rows(p.mapItems), mapLinks: rows(p.mapLinks), refs: rows(p.refs), annots: rows(p.annots), images, files: [] };
+  return { desks: deskRows, widgets, ideas: rows(p.ideas), tags: rows(p.tags), mapItems: rows(p.mapItems), mapLinks: rows(p.mapLinks), refs: rows(p.refs), annots: rows(p.annots), images, files: [], themes: Array.isArray(p?.themes) ? p.themes : [] };
 }
 
 /* ------------------------------------------------- mesa sem conta → conta */
@@ -328,6 +332,8 @@ export interface Summary {
   ideas: number;
   mapItems: number;
   refs: number;
+  /** Temas próprios (0.8.0). */
+  themes: number;
 }
 
 /** Lista da conta: entra o que falta; com a mesma chave, vale a alteração mais recente. */
@@ -347,7 +353,7 @@ function mergeList<T extends { id: string; updatedAt: number }>(coll: { items: R
 
 export async function applyImport(plan: Plan): Promise<Summary> {
   const b = plan.backup;
-  const sum: Summary = { desks: 0, added: 0, replaced: 0, both: 0, kept: 0, same: plan.same, images: 0, docs: 0, ideas: 0, mapItems: 0, refs: 0 };
+  const sum: Summary = { desks: 0, added: 0, replaced: 0, both: 0, kept: 0, same: plan.same, images: 0, docs: 0, ideas: 0, mapItems: 0, refs: 0, themes: 0 };
   // Imagens antes dos widgets, para já estarem no lugar quando eles abrirem.
   for (const img of b.images) {
     try {
@@ -405,5 +411,12 @@ export async function applyImport(plan: Plan): Promise<Summary> {
   // Referências: entram com os grupos trocados; o PDF vem no backup .zip (mesma chave).
   sum.refs = mergeList(refs, b.refs ?? [], (r) => ({ ...r, tags: mapTags(r.tags) }));
   mergeList(annots, b.annots ?? [], (a) => a);
+  // Temas (0.8.0): entram os próprios que faltam; mesa que já existe e não tem aparência
+  // própria recebe a do backup.
+  sum.themes = mergeThemes(b.themes ?? []);
+  for (const d of b.desks) {
+    const mine = desks.items[d.id];
+    if (mine && !mine.look && d.look) desks.put({ ...mine, look: d.look, updatedAt: Date.now() });
+  }
   return sum;
 }
