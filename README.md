@@ -154,7 +154,7 @@ Administração → "Leitura em voz alta", informe o endereço da pasta que cont
 (.deb, .rpm, .AppImage) e Windows (.msi, .exe) e cria um rascunho de release.
 
 ```bash
-npm version 0.7.0 --sign-git-tag   # atualiza package.json e cria a tag v0.7.0 assinada
+npm version 0.8.0 --sign-git-tag   # atualiza package.json e cria a tag v0.8.0 assinada
 git push --follow-tags
 ```
 
@@ -376,19 +376,25 @@ conta só lê e altera os próprios widgets.
   [Como compilar](Como%20compilar.md).
 - Copiar com formatação (ABNT, "Copiar com formatação"): no WebKitGTK do Linux, se o
   ClipboardItem falhar, o app usa o evento de cópia; confira no app instalado.
-- Pendente para depois da 0.7.0: as extensões aprovadas não recebem as referências da
+- Pendente (desde a 0.7.0): as extensões aprovadas não recebem as referências da
   bibliografia pela ponte de mensagens (nem a lista das menções `ref@`). Ficaram de fora
   da 0.7.0 de propósito; rever numa versão seguinte, enviando só autor, título e ano.
-- Pendente para depois da 0.7.0: as referências citadas com `ref@` não aparecem como nós no
+- Pendente (desde a 0.7.0): as referências citadas com `ref@` não aparecem como nós no
   mapa mental global, que continua só com widgets. A referência mostra quem a cita na lista
   "Citado em". Avaliar numa versão seguinte se o mapa passa a mostrá-las, com a ligação
   automática tracejada.
+- Em verificação (desde a 0.8.0): na voz neural, o destaque da frase lida pode se adiantar
+  ao áudio depois de alguns trechos, mais perto da troca de página. Foi visto na 0.6.0 e
+  ainda vai ser conferido na 0.7.0/0.8.0; se continuar, a correção é fazer o destaque seguir
+  o som de fato tocando (evento `playing`) em vez do comando de tocar.
+- Modo noturno do leitor: com dois ou mais leitores abertos, o balão da dica aparece só no
+  primeiro que abriu, que pode estar atrás de outro widget.
 
 ## Histórico por etapa
 
 Da mais recente para a mais antiga.
 
-### 0.8.0 (em andamento)
+### 0.8.0: Google só com o Drive, DOI, barra nova, temas e leitor noturno
 
 - **Google só para o Drive** (M1): a Google Agenda foi desligada por um interruptor no
   código (`GOOGLE_AGENDA = false` em `core/google.svelte.ts`). A conexão com o Google pede só
