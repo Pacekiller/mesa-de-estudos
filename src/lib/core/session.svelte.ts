@@ -242,7 +242,7 @@ export interface ServerSettings {
   maxDataMB: number;
   /** Tamanho máximo de um PDF guardado no servidor. */
   maxPdfMB: number;
-  /** Credenciais do projeto no Google Cloud (Drive e Agenda); nenhuma é de usuário. */
+  /** Credenciais do projeto no Google Cloud (Drive); nenhuma é de usuário. */
   googleWebClientId: string;
   googleDesktopClientId: string;
   googleDesktopSecret: string;

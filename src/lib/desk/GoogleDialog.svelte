@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { connect, disconnect, google, googleUi, isDesktop, setPdfTo } from '../core/google.svelte';
+  import { GOOGLE_AGENDA, connect, disconnect, getToken, google, googleUi, isDesktop, reconnect, setPdfTo } from '../core/google.svelte';
   import { ROOT_NAME, BIB_NAME } from '../core/drive';
   import { session } from '../core/session.svelte';
   import { ask } from '../ui/dialogs.svelte';
@@ -12,6 +12,8 @@
     if (googleUi.open && !dlg.open) {
       msg = '';
       dlg.showModal();
+      // No app instalado, um token novo (sem abrir nada) diz se a permissão da Agenda ainda existe.
+      if (!GOOGLE_AGENDA && isDesktop() && google.status === 'on') void getToken().catch(() => {});
     } else if (!googleUi.open && dlg.open) dlg.close();
   });
 
@@ -37,6 +39,16 @@
     }
   }
 
+  async function doReconnect() {
+    msg = isDesktop() ? 'Conclua a conexão na janela do navegador que abriu…' : '';
+    try {
+      const r = await reconnect();
+      msg = r === 'done' ? 'Conta Google reconectada, agora só com o Drive.' : 'A permissão antiga foi removida. Agora clique em "Conectar conta Google" para conectar só com o Drive.';
+    } catch (e) {
+      msg = e instanceof Error ? e.message : 'Não foi possível reconectar.';
+    }
+  }
+
   async function doDisconnect() {
     const r = await ask(
       'Desconectar a conta Google?',
@@ -50,7 +62,7 @@
 </script>
 
 <dialog bind:this={dlg} class="social" onclose={() => (googleUi.open = false)}>
-  <h2>Google Drive e Agenda</h2>
+  <h2>{GOOGLE_AGENDA ? 'Google Drive e Agenda' : 'Google Drive'}</h2>
   {#if google.status === 'unavailable'}
     {#if session.mode !== 'server' || !session.user}
       <p>A conexão com o Google está disponível com uma conta num servidor da Mesa.</p>
@@ -60,8 +72,14 @@
       <p>O Administrador deste servidor ainda não configurou o Google{isDesktop() ? ' para o app instalado' : ' para a web'}.</p>
     {/if}
   {:else}
-    <p>Os PDFs ficam no seu Google Drive, na pasta <b>{ROOT_NAME}/{BIB_NAME}</b>. O app só enxerga os arquivos que ele mesmo criou ou que você escolher no seletor do Drive. A Agenda é só leitura: ligue-a no widget Calendário, no botão do globo.</p>
+    <p>Os PDFs ficam no seu Google Drive, na pasta <b>{ROOT_NAME}/{BIB_NAME}</b>. O app só enxerga os arquivos que ele mesmo criou ou que você escolher no seletor do Drive.{GOOGLE_AGENDA ? ' A Agenda é só leitura: ligue-a no widget Calendário, no botão do globo.' : ''}</p>
     <p class="g-status" class:warn={google.status === 'expired' || google.status === 'error'} role="status">{statusText}</p>
+    {#if connected && google.agendaGrant}
+      <div class="g-agenda" role="note">
+        <p>A Mesa agora usa o Google só para o Drive, mas esta conexão ainda dá permissão de ler a sua Google Agenda. Reconecte para remover essa permissão; os PDFs no Drive não mudam.</p>
+        <button class="btn pri" type="button" disabled={google.busy} onclick={doReconnect}>Reconectar sem a Agenda</button>
+      </div>
+    {/if}
     <div class="row">
       {#if connected}
         <button class="btn" type="button" disabled={google.busy} onclick={doDisconnect}>Desconectar</button>
@@ -92,6 +110,8 @@
 <style>
   .g-status { color: var(--ink); }
   .g-status.warn { color: #b3261e; }
+  .g-agenda { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel-2); display: grid; gap: 6px; justify-items: start; }
+  .g-agenda p { margin: 0; font-size: 13px; }
   .g-opts { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
   .g-opts small { color: var(--muted); }
   .g-notes { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); display: grid; gap: 4px; }

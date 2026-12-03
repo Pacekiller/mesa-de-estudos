@@ -4,7 +4,7 @@
   import Icon from '../ui/Icon.svelte';
   import { mentionable } from '../core/mentions.svelte';
   import MentionText from '../desk/MentionText.svelte';
-  import { google, googleUi } from '../core/google.svelte';
+  import { GOOGLE_AGENDA, google, googleUi } from '../core/google.svelte';
   import { desk, deskOf, placeOf, setPlace, touch } from '../core/desk.svelte';
   import { deskName } from '../core/desks.svelte';
   import type { WidgetRec } from '../core/types';
@@ -108,7 +108,8 @@
   /* ------------------------------------------------------ Google Agenda */
 
   const conf = $derived(data.google);
-  const gOn = $derived(!readonly && !!conf?.on);
+  // Agenda desligada (GOOGLE_AGENDA): nada do Google aparece nem é buscado; data.google fica guardado.
+  const gOn = $derived(GOOGLE_AGENDA && !readonly && !!conf?.on);
   let cals = $state<GCal[]>([]);
   let gEvents = $state<GEvent[]>([]);
   /** idle · loading · click (na web, precisa de um clique para renovar) · error · ok */
@@ -238,12 +239,12 @@
       <b class="cal-title">{title}</b>
       <button class="btn ic" type="button" aria-label="Próximo mês" onclick={() => shift(1)}>›</button>
     {/if}
-    {#if !readonly}
+    {#if !readonly && GOOGLE_AGENDA}
       <button class="btn ic" type="button" aria-label="Google Agenda" title="Google Agenda" aria-expanded={panel} class:on={panel || gOn} onclick={() => (panel = !panel)}><Icon name="globe" /></button>
     {/if}
   </div>
 
-  {#if panel}
+  {#if panel && GOOGLE_AGENDA}
     <div class="cal-g" role="region" aria-label="Google Agenda">
       <b>Google Agenda <span class="muted">(só leitura)</span></b>
       {#if google.status === 'unavailable'}

@@ -25,7 +25,7 @@ Para compilar e testar localmente, veja [Como compilar](Como%20compilar.md).
   opção de esconder a mesa.
 - **Widgets**: Nota adesiva (e notas incorporadas), Gaveta de ideias, Cards, Mapa mental,
   Caderno (texto rico, cores, imagens), Cronômetro, Tarefas, Leitura, Repetição espaçada,
-  Notas Cornell, Calendário (por mesa ou geral, "só hoje" e Google Agenda), Kanban,
+  Notas Cornell, Calendário (por mesa ou geral e "só hoje"), Kanban,
   Bibliografia (no estilo JabRef, com BibTeX, DOI e referência ABNT NBR 6023:2025 para
   copiar), PDF (leitor com anotações, menu para enviar trechos a Cards, Notas e Caderno, e
   leitura em voz alta só do corpo da página, sem cabeçalho, rodapé e notas) e Imagem (com
@@ -34,8 +34,8 @@ Para compilar e testar localmente, veja [Como compilar](Como%20compilar.md).
 - **Conta e servidor**: sincronização entre dispositivos (com fila sem rede e atualização ao
   vivo), amigos e mesas compartilhadas em somente leitura, backup em .zip (com as imagens e
   os PDFs) e importação com merge, cotas e convites.
-- **Google** (opcional): PDFs no Google Drive de cada pessoa e eventos da Google Agenda,
-  só leitura; a autorização fica no dispositivo, nunca no servidor.
+- **Google** (opcional): PDFs no Google Drive de cada pessoa; a autorização fica no
+  dispositivo, nunca no servidor. A Google Agenda está desligada desde a 0.8.0.
 - **Três modos de uso**: sem conta (dados no dispositivo), com conta (dados no servidor) e
   app instalado (Linux e Windows), com ou sem servidor.
 
@@ -104,14 +104,14 @@ em Conta > Servidor. Cada sistema é compilado nele mesmo (Windows no Windows).
 No [Google Cloud Console](https://console.cloud.google.com/):
 
 1. Crie um projeto (por exemplo, "Mesa de Estudos").
-2. **APIs e serviços → Biblioteca**: ative **Google Drive API**, **Google Picker API** e
-   **Google Calendar API**.
+2. **APIs e serviços → Biblioteca**: ative **Google Drive API** e **Google Picker API**.
 3. **Google Auth Platform**:
    - em **Branding**, preencha o nome do app e o e-mail de suporte;
    - em **Público**, escolha **Externo** e mantenha o status **Em teste**. Em
      **Usuários de teste**, adicione o e-mail Google de cada pessoa que vai conectar (até 100);
-   - em **Acesso a dados**, adicione os escopos `openid`, `email`,
-     `.../auth/drive.file` e `.../auth/calendar.readonly`.
+   - em **Acesso a dados**, adicione os escopos `openid`, `email` e `.../auth/drive.file`.
+     Nenhum deles é "sensível" para o Google, o que simplifica a verificação do app. (Até a
+     0.7.0 a Mesa pedia também `.../auth/calendar.readonly`; ele pode ser removido.)
 4. **Google Auth Platform → Clientes → Criar cliente**:
    - tipo **App para computador**: copie o **ID do cliente** e a **chave secreta** (o app
      instalado usa os dois; o Google trata essa chave como pública);
@@ -125,7 +125,7 @@ No [Google Cloud Console](https://console.cloud.google.com/):
 6. **IAM e administrador → Configurações**: anote o **Número do projeto**.
 7. Na Mesa: **menu da conta → Administração → Google**, preencha os cinco campos e salve.
 
-Depois, cada pessoa conecta a própria conta em **menu da conta → Google Drive e Agenda**.
+Depois, cada pessoa conecta a própria conta em **menu da conta → Google Drive**.
 
 ## Instalar a voz neural (Administrador)
 
@@ -183,7 +183,7 @@ src/
     sync.ts                pendências sem rede, cópia local e atualização ao vivo
     google.svelte.ts       conexão com o Google (token no dispositivo, nunca no servidor)
     drive.ts               Google Drive: pasta do app, envio, download e seletor
-    gcal.ts                Google Agenda, só leitura
+    gcal.ts                Google Agenda, só leitura (desligada: GOOGLE_AGENDA)
     seed.ts                widgets de exemplo da primeira abertura
   lib/desk/                barra, superfície, moldura dos widgets, mesas, mapa global, diálogos
     sendTo.svelte.ts       enviar para outro widget (trechos do PDF, cards → Repetição espaçada)
@@ -336,7 +336,8 @@ conta só lê e altera os próprios widgets.
   WebKitGTK (sem WebGPU) ela usa a CPU com uma linha de execução. A voz do sistema pode não
   existir no app instalado no Linux. Os modelos Phonon 40M são de uso não comercial
   (CC BY-NC 4.0).
-- Google Agenda: sem rede não há eventos do Google (não ficam guardados no dispositivo);
+- Google Agenda: desligada desde a 0.8.0 (`GOOGLE_AGENDA` em `core/google.svelte.ts`). Se
+  for religada: sem rede não há eventos do Google (não ficam guardados no dispositivo);
   convites e eventos só podem ser respondidos ou editados no próprio Google Agenda.
 - O leitor no app instalado (Tauri) foi testado no navegador; confira no primeiro
   `npm run tauri dev` (pdf.js legacy e WASM no WebKitGTK).
@@ -373,6 +374,20 @@ conta só lê e altera os próprios widgets.
 ## Histórico por etapa
 
 Da mais recente para a mais antiga.
+
+### 0.8.0 (em andamento)
+
+- **Google só para o Drive** (M1): a Google Agenda foi desligada por um interruptor no
+  código (`GOOGLE_AGENDA = false` em `core/google.svelte.ts`). A conexão com o Google pede só
+  `openid`, `email` e `drive.file`; o widget Calendário não mostra mais o botão do globo nem
+  o painel, e nada é buscado na Calendar API. O que cada calendário guardou da Agenda fica
+  intocado, para o caso de religar.
+- Quem conectou antes da 0.8.0 ainda tem a permissão de leitura da Agenda. A Mesa avisa uma
+  vez (por conta, em cada dispositivo) e oferece **Reconectar sem a Agenda** no diálogo
+  **Google Drive**: desconectar revoga a autorização antiga no Google e conectar pede só o
+  Drive. No app instalado isso é um clique; na web, o navegador exige um segundo clique em
+  "Conectar conta Google". Também é possível tirar o acesso em myaccount.google.com →
+  Segurança → Apps de terceiros.
 
 ### 0.7.0: camada global, ref@ e ABNT, leitor com menu, voz só do corpo e janelas
 
@@ -462,6 +477,9 @@ Da mais recente para a mais antiga.
 - Testes: `npm run test:tts` (texto: frases, hifenização, idioma).
 
 ### Etapa 5, fase 6: Google Agenda (só leitura)
+
+> **Desligada desde a 0.8.0.** O que segue descreve o recurso como era; o código continua no
+> projeto, atrás do interruptor `GOOGLE_AGENDA`.
 
 - **No widget Calendário**, o botão do globo abre o painel da Google Agenda: "Mostrar eventos
   da Google Agenda" liga a camada, e a lista de agendas escolhe quais aparecem (de início,

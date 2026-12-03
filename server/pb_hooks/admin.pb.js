@@ -14,7 +14,7 @@ routerAdd("GET", "/api/mesa/config", (e) => {
 });
 
 /**
- * Credenciais do projeto Google (Drive e Agenda) para o app, só para contas autenticadas.
+ * Credenciais do projeto Google (Drive) para o app, só para contas autenticadas.
  * Não há autorização de usuário aqui: ela fica no dispositivo de cada um.
  */
 routerAdd("GET", "/api/mesa/google", (e) => {
