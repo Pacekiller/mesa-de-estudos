@@ -1,0 +1,12 @@
+Mesa de Estudos 0.8.2
+
+Correção: escolher as fontes de um tema.
+
+- No gerenciador de temas, cada fonte (títulos, texto, notas manuscritas)
+  tem um seletor: um botão com a fonte atual e uma lista com busca, a
+  padrão, as fontes do app e as do computador, cada uma escrita nela
+  mesma. Também aceita o nome de uma fonte digitado.
+- No app instalado, as fontes do computador aparecem na hora; no Chrome e
+  no Edge, depois de um clique que pede permissão.
+- Nos temas prontos, um aviso explica que eles não mudam, com o botão
+  "Duplicar para editar".

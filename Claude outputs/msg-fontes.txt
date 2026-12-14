@@ -1,0 +1,14 @@
+0.8.2: seletor de fontes no gerenciador de temas
+
+- Os campos de fonte (texto + datalist) não mostravam opções, sobretudo no
+  WebKitGTK do app instalado, e nos temas prontos ficavam desativados sem
+  explicação.
+- desk/FontPicker.svelte: botão com a fonte atual escrita nela mesma e lista
+  com busca: padrão, fontes do app, fontes do computador (app instalado: na
+  hora; Chrome/Edge: depois de um clique) e um nome digitado. Teclado (setas,
+  Enter, Esc), posição pela tela, abre para cima quando não cabe.
+- Temas prontos: aviso e botão "Duplicar para editar".
+- README.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011aB5pnoKkZxNjP331rML5j

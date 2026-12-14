@@ -1,0 +1,12 @@
+Guia de extensões no README do kit
+
+- kit-extensao/README.md vira o guia completo (substitui o doc externo "Como
+  criar uma extensão"): o que é, primeira extensão, contrato (cabeçalho,
+  Mesa.widget, ctx), o que pode, o que não pode (com o que fazer no lugar),
+  limites em números, encaixe com o resto da mesa (barra lateral, temas,
+  janela própria, PDF, menções, mesa compartilhada, backup), ciclo de vida,
+  travamento, receitas, problemas comuns e lista de conferência.
+- Capacidades conferidas na moldura isolada real (Chrome, 14/12/2026).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011aB5pnoKkZxNjP331rML5j

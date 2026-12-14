@@ -2,8 +2,9 @@
   import { look, setLook, setThemes, themes, THEMES_MAX } from '../core/appearance.svelte';
   import { deskName, desks } from '../core/desks.svelte';
   import { allThemes, setDeskLook, themeCtx, themeUi } from '../core/theme.svelte';
-  import { AUTO, BUNDLED_FONTS, EDITABLE, FONT_LABEL, NAME_MAX, contrastIssues, derive, fontStack, isHex, newThemeId, okFont, type ColorKey, type FontRole, type Theme } from '../core/themes';
-  import { canListFonts, fontAvailable, listSystemFonts } from '../core/fonts';
+  import { AUTO, EDITABLE, FONT_LABEL, NAME_MAX, contrastIssues, derive, fontStack, isHex, newThemeId, okFont, type ColorKey, type FontRole, type Theme } from '../core/themes';
+  import { fontAvailable } from '../core/fonts';
+  import FontPicker from './FontPicker.svelte';
   import { ask } from '../ui/dialogs.svelte';
   import ThemeSwatch from './ThemeSwatch.svelte';
 
@@ -13,8 +14,6 @@
    */
   let dlg: HTMLDialogElement;
   let selId = $state('claro');
-  let sysFonts = $state<string[] | null>(null);
-  let fontsMsg = $state('');
 
   $effect(() => {
     if (themeUi.open && !dlg.open) {
@@ -74,15 +73,6 @@
     selId = 'claro';
   }
 
-  async function loadFonts() {
-    fontsMsg = 'Lendo as fontes do computador…';
-    const got = await listSystemFonts();
-    sysFonts = got;
-    fontsMsg = got ? `${got.length} fontes encontradas neste computador.` : 'Não foi possível ler as fontes aqui. Digite o nome da fonte.';
-  }
-
-  /** Opções de cada fonte: padrão, as do app e as do computador (se lidas). */
-  const fontOptions = $derived([...BUNDLED_FONTS, ...(sysFonts ?? []).filter((n) => !BUNDLED_FONTS.includes(n))]);
   const missing = (name?: string) => !!name && !fontAvailable(name);
 </script>
 
@@ -102,9 +92,15 @@
         {#if editable}
           <input class="inp thm-name" type="text" aria-label="Nome do tema" maxlength={NAME_MAX} value={sel.name} onchange={(e) => rename(e.currentTarget.value.trim())} />
         {:else}
-          <b class="thm-title">{sel.name}</b><span class="muted small">tema pronto: duplique para editar</span>
+          <b class="thm-title">{sel.name}</b>
         {/if}
       </div>
+      {#if !editable}
+        <div class="thm-ro" role="note">
+          <span>Os temas prontos não mudam. Para escolher outras cores e fontes, crie uma cópia editável.</span>
+          <button class="btn pri" type="button" onclick={duplicate}>Duplicar para editar</button>
+        </div>
+      {/if}
 
       <div class="thm-preview" style="background:{sel.c.desk};font-family:{fontStack('ui', sel.f.ui)}">
         <div class="thm-card" style="background:{sel.c.panel};color:{sel.c.ink};border-color:{sel.c.line}">
@@ -132,20 +128,13 @@
       <h3>Fontes</h3>
       <div class="thm-fonts">
         {#each ['display', 'ui', 'hand'] as const as role (role)}
-          <label class="thm-font">
+          <div class="thm-font">
             <span>{FONT_LABEL[role]}</span>
-            <input class="inp" type="text" list="thm-fontlist" placeholder="Padrão" disabled={!editable} value={sel.f[role] ?? ''} aria-label="Fonte: {FONT_LABEL[role]}" onchange={(e) => setFont(role, e.currentTarget.value)} />
-            {#if missing(sel.f[role])}<small class="warn-txt">Não instalada aqui: usa a padrão.</small>{/if}
-          </label>
+            <FontPicker {role} label={FONT_LABEL[role]} value={sel.f[role] ?? ''} disabled={!editable} onpick={(n) => setFont(role, n)} />
+            {#if missing(sel.f[role])}<small class="warn-txt">Não instalada neste computador: aqui vale a padrão.</small>{/if}
+          </div>
         {/each}
-        <datalist id="thm-fontlist">{#each fontOptions as n (n)}<option value={n}></option>{/each}</datalist>
       </div>
-      {#if editable}
-        <div class="row wrap">
-          {#if canListFonts() && !sysFonts}<button class="btn" type="button" onclick={loadFonts}>Usar fontes do computador</button>{/if}
-          <span class="muted small" role="status">{fontsMsg || 'Digite o nome de uma fonte instalada ou escolha na lista.'}</span>
-        </div>
-      {/if}
 
       <div class="row wrap thm-actions">
         <button class="btn pri" type="button" disabled={look.theme === sel.id} onclick={() => setLook({ theme: sel.id })}>{look.theme === sel.id ? 'Tema da conta' : 'Usar na conta'}</button>
@@ -190,6 +179,8 @@
   .thm-fonts { display: grid; gap: 6px; }
   .thm-font { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 4px 8px; font-size: 13px; }
   .thm-font small { grid-column: 2; }
+  .thm-ro { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; background: var(--panel-2); font-size: 13px; }
+  .thm-ro span { flex: 1; min-width: 200px; }
   .warn-txt { color: var(--warn); }
   .small { font-size: 12px; }
   .wrap { flex-wrap: wrap; gap: 6px; align-items: center; }

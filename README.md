@@ -155,7 +155,7 @@ Administração → "Leitura em voz alta", informe o endereço da pasta que cont
 (.deb, .rpm, .AppImage) e Windows (.msi, .exe) e cria um rascunho de release.
 
 ```bash
-npm version 0.8.1 --sign-git-tag   # atualiza package.json e cria a tag v0.8.1 assinada
+npm version 0.8.2 --sign-git-tag   # atualiza package.json e cria a tag v0.8.2 assinada
 git push --follow-tags
 ```
 
@@ -396,6 +396,18 @@ conta só lê e altera os próprios widgets.
 ## Histórico por etapa
 
 Da mais recente para a mais antiga.
+
+### 0.8.2: seletor de fontes no gerenciador de temas
+
+- **Correção: fontes no gerenciador de temas.** Os campos de fonte eram caixas de texto com
+  sugestões do navegador (`datalist`), que só apareciam ao digitar e quase não aparecem no
+  WebKitGTK do app instalado no Linux; nos temas prontos ficavam desativados sem explicação.
+  Agora cada papel (títulos, texto, notas manuscritas) tem um seletor (`desk/FontPicker.svelte`):
+  um botão com a fonte atual escrita nela mesma, que abre uma lista com busca, a padrão, as
+  fontes do app e as do computador (no app instalado, lidas na hora; no Chrome e no Edge,
+  depois de "Mostrar as fontes do computador"), e a opção de usar um nome digitado. A lista
+  se posiciona pela tela e abre para cima quando não cabe embaixo. Nos temas prontos, um aviso
+  explica que eles não mudam, com o botão "Duplicar para editar".
 
 ### 0.8.1: fórmulas LaTeX (KaTeX) no texto rico
 
