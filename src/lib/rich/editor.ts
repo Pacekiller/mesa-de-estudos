@@ -2,7 +2,7 @@
  * Editor rico da mesa (TipTap). Este módulo é carregado sob demanda, na primeira vez
  * que um widget com texto rico aparece, para não pesar na abertura do app.
  */
-import { Editor, Extension, Node, mergeAttributes, wrappingInputRule } from '@tiptap/core';
+import { Editor, Extension, InputRule, Node, mergeAttributes, wrappingInputRule } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
@@ -11,7 +11,10 @@ import { Highlight } from '@tiptap/extension-highlight';
 import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
 import { Placeholder } from '@tiptap/extensions';
 import { actionFor, comboOf, EDITOR_FACTORY } from '../core/shortcuts.svelte';
+import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
+import 'katex/dist/katex.min.css';
 import { hasMarkup, textToHtml } from './convert';
+import { BLOCK_DOLLAR, KATEX, LATEX_MAX, findInlineDollar } from './math';
 
 export type { Editor };
 
@@ -381,6 +384,15 @@ export function run(editor: Editor, id: string): boolean {
     case 'ed.dash': return listStyle(editor, 'dash');
     case 'ed.alpha': return listStyle(editor, 'alpha');
     case 'ed.clear': return c().unsetAllMarks().clearNodes().run();
+    case 'ed.math': {
+      // Abre o editor de fórmulas: na fórmula selecionada, ou com o texto selecionado como código.
+      const open = mathOpeners.get(editor);
+      if (!open) return false;
+      const sel = editor.state.selection as unknown as { node?: PMNode; from: number };
+      if (sel.node && /^(inline|block)Math$/.test(sel.node.type.name)) open({ latex: sel.node.attrs.latex, block: sel.node.type.name === 'blockMath', pos: sel.from });
+      else open({ latex: selectedText(editor), block: false, pos: -1 });
+      return true;
+    }
     case 'indent': return tab(editor, 1);
     case 'outdent': return tab(editor, -1);
   }
@@ -472,6 +484,99 @@ function keysAndPaste(getEditor: () => Editor, images?: ImageHost, mentions?: Me
   });
 }
 
+/* ---------------------------------------------------------------- fórmulas */
+
+/** Fórmula clicada no editor (para abrir o editor de fórmulas). */
+export interface MathHit {
+  latex: string;
+  block: boolean;
+  pos: number;
+}
+
+/**
+ * Fórmulas (KaTeX). A extensão oficial digita com $$ (linha) e $$$ (bloco); aqui a digitação
+ * segue o LaTeX e o Markdown: $…$ na linha e $$…$$ sozinho num parágrafo para bloco.
+ */
+function mathNodes(onMath?: (hit: MathHit) => void) {
+  const inline = InlineMath.extend({
+    addInputRules() {
+      return [
+        new InputRule({
+          find: (text) => {
+            const m = findInlineDollar(text);
+            return m ? { index: m.index, text: m.text, data: { latex: m.latex } } : null;
+          },
+          handler: ({ state, range, match }) => {
+            const latex = (match as unknown as { data?: { latex?: string } }).data?.latex;
+            if (typeof latex !== 'string') return null;
+            state.tr.replaceWith(range.from, range.to, this.type.create({ latex }));
+          }
+        })
+      ];
+    }
+  }).configure({
+    katexOptions: { ...KATEX, displayMode: false },
+    onClick: onMath ? (node, pos) => onMath({ latex: node.attrs.latex, block: false, pos }) : undefined
+  });
+  const block = BlockMath.extend({
+    addInputRules() {
+      return [
+        new InputRule({
+          find: BLOCK_DOLLAR,
+          handler: ({ state, range, match }) => {
+            const latex = match[1].trim();
+            if (!latex || latex.length > LATEX_MAX) return null;
+            const $from = state.doc.resolve(range.from);
+            const whole = $from.parent.isTextblock && range.from === $from.start() && range.to === $from.end();
+            const at = whole && $from.depth > 0 ? { from: $from.before(), to: $from.after() } : range;
+            state.tr.replaceWith(at.from, at.to, this.type.create({ latex }));
+          }
+        })
+      ];
+    }
+  }).configure({
+    katexOptions: { ...KATEX, displayMode: true },
+    onClick: onMath ? (node, pos) => onMath({ latex: node.attrs.latex, block: true, pos }) : undefined
+  });
+  return [inline, block];
+}
+
+/**
+ * Insere uma fórmula na seleção, ou troca a que está em `pos` (pode passar de linha para
+ * bloco e vice-versa). Código vazio apaga a fórmula.
+ */
+export function putMath(editor: Editor, latex: string, block: boolean, pos?: number): boolean {
+  const code = latex.trim().slice(0, LATEX_MAX);
+  const type = editor.schema.nodes[block ? 'blockMath' : 'inlineMath'];
+  if (!type) return false;
+  return editor
+    .chain()
+    .focus()
+    .command(({ tr, state }) => {
+      if (pos != null) {
+        const old = state.doc.nodeAt(pos);
+        if (!old || !/^(inline|block)Math$/.test(old.type.name)) return false;
+        if (!code) {
+          tr.delete(pos, pos + old.nodeSize);
+          return true;
+        }
+        if (old.type === type) tr.setNodeMarkup(pos, undefined, { latex: code });
+        else tr.replaceWith(pos, pos + old.nodeSize, type.create({ latex: code }));
+        return true;
+      }
+      if (!code) return false;
+      tr.replaceSelectionWith(type.create({ latex: code }));
+      return true;
+    })
+    .run();
+}
+
+/** Texto selecionado (vira o código inicial ao abrir o editor de fórmulas com uma seleção). */
+export const selectedText = (editor: Editor) => {
+  const { from, to } = editor.state.selection;
+  return editor.state.doc.textBetween(from, to, ' ').slice(0, LATEX_MAX);
+};
+
 /* ------------------------------------------------------------------ criação */
 
 export interface RichOptions {
@@ -487,7 +592,12 @@ export interface RichOptions {
   images?: ImageHost;
   /** Menções a outros widgets (o @ abre a lista). */
   mentions?: MentionApi;
+  /** Clique numa fórmula: abre o editor de fórmulas. */
+  onMath?: (hit: MathHit) => void;
 }
+
+/** Quem abre o editor de fórmulas de cada editor (para o atalho). */
+const mathOpeners = new WeakMap<Editor, (hit: MathHit) => void>();
 
 export function createRich(o: RichOptions): Editor {
   let editor: Editor;
@@ -519,7 +629,8 @@ export function createRich(o: RichOptions): Editor {
       Placeholder.configure({ placeholder: o.placeholder ?? '' }),
       keysAndPaste(() => editor, o.images, o.mentions),
       ...(o.images ? [imageNode(o.images)] : []),
-      ...(o.mentions ? [mentionNode(o.mentions)] : [])
+      ...(o.mentions ? [mentionNode(o.mentions)] : []),
+      ...mathNodes(o.onMath)
     ],
     editorProps: {
       attributes: {
@@ -542,5 +653,6 @@ export function createRich(o: RichOptions): Editor {
       o.onBlur?.();
     }
   });
+  if (o.onMath) mathOpeners.set(editor, o.onMath);
   return editor;
 }

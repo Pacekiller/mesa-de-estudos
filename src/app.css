@@ -689,3 +689,11 @@ dialog:has(.mr){width:min(980px,calc(100vw - 32px));max-width:none}
 .mr-text .ins{background:#cdeedb;color:#0d5a33}
 .mr-pick{gap:14px;flex-wrap:wrap;font-size:13px}
 .mr-pick label{display:inline-flex;gap:4px;align-items:center}
+/* Fórmulas (KaTeX) no texto rico */
+.rich [data-type="block-math"]{display:block;text-align:center;margin:.35em 0;overflow-x:auto;overflow-y:hidden}
+.rich [data-type="block-math"] .katex-display{margin:0}
+.rich .tiptap-mathematics-render--editable{cursor:pointer;border-radius:4px}
+.rich .tiptap-mathematics-render--editable:hover{background:var(--panel-2)}
+.rich .ProseMirror-selectednode.tiptap-mathematics-render,.rich .ProseMirror-selectednode[data-type$="-math"]{outline:2px solid var(--accent);outline-offset:1px;border-radius:4px}
+.rich :is(.inline-math-error,.block-math-error){color:var(--warn);font-family:"IBM Plex Mono",monospace;font-size:.9em}
+.rt-math{font-weight:600}

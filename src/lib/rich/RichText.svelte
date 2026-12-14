@@ -7,6 +7,8 @@
   import { toast } from '../ui/dialogs.svelte';
 
   import { closePicker, goTo, labelOf, openPicker, pickerKey, watchLabel } from '../core/mentions.svelte';
+  import MathEditor from './MathEditor.svelte';
+  import { renderMathIn } from './math';
 
   const imgHost = { add: addImage, url: (k: string) => imageUrl(k), error: (m: string) => toast(m) };
   const mentionApi = {
@@ -56,6 +58,28 @@
   const bar = $derived(readonly ? 'none' : toolbar);
 
   let host: HTMLDivElement;
+  let root: HTMLDivElement;
+  /** Fórmula sendo editada (pos -1: nova). */
+  let math = $state<{ latex: string; block: boolean; pos: number } | null>(null);
+  function openMath() {
+    if (!ed || !lib) return;
+    lib.run(ed, 'ed.math');
+  }
+  function saveMath(latex: string, block: boolean) {
+    const hit = math;
+    math = null;
+    if (ed && lib && hit) lib.putMath(ed, latex, block, hit.pos >= 0 ? hit.pos : undefined);
+  }
+  function removeMath() {
+    const hit = math;
+    math = null;
+    if (ed && lib && hit && hit.pos >= 0) lib.putMath(ed, '', hit.block, hit.pos);
+  }
+  // Enquanto o editor carrega, o HTML aparece como prévia: as fórmulas já desenhadas.
+  const drawMath = (node: HTMLElement, _h?: string) => {
+    renderMathIn(node);
+    return { update: () => renderMathIn(node) };
+  };
   let lib = $state<Lib | null>(null);
   let ed = $state<Editor | null>(null);
   let tick = $state(0);
@@ -85,6 +109,7 @@
         images: images ? imgHost : undefined,
         editable: !readonly,
         mentions: mentionApi,
+        onMath: readonly ? undefined : (hit) => (math = hit),
         onChange: (h) => {
           last = h;
           pending = h;
@@ -152,7 +177,7 @@
   };
 </script>
 
-<div class="rt rt-{bar} {cls}" class:nowrap={!wrap}>
+<div class="rt rt-{bar} {cls}" class:nowrap={!wrap} bind:this={root}>
   {#if bar !== 'none'}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="rt-bar" role="toolbar" aria-label="Formatação" tabindex="-1" onmousedown={keep}>
@@ -160,6 +185,7 @@
       <button class="btn" type="button" title={hint('ed.italic')} aria-label="Itálico" aria-pressed={on('italic')} onclick={() => act('ed.italic')}><i>I</i></button>
       <button class="btn" type="button" title={hint('ed.underline')} aria-label="Sublinhado" aria-pressed={on('underline')} onclick={() => act('ed.underline')}><u>S</u></button>
       <button class="btn" type="button" title={hint('ed.strike')} aria-label="Tachado" aria-pressed={on('strike')} onclick={() => act('ed.strike')}><s>T</s></button>
+      <button class="btn rt-math" type="button" title={hint('ed.math')} aria-label="Fórmula" aria-expanded={!!math} onclick={openMath}>∑</button>
       {#if toolbar !== 'text'}
       <button class="btn" type="button" title={hint('ed.highlight')} aria-label="Marca-texto" aria-pressed={on('highlight')} onclick={() => act('ed.highlight')}><span class="rt-hl">M</span></button>
       <span class="sep"></span>
@@ -210,6 +236,9 @@
     </div>
   {/if}
   <div class="rt-host rich" bind:this={host}>
-    {#if !ed}<div class="rt-loading" aria-hidden="true">{@html sanitize(html || '')}</div>{/if}
+    {#if !ed}<div class="rt-loading" aria-hidden="true" use:drawMath={html}>{@html sanitize(html || '')}</div>{/if}
   </div>
+  {#if math && root}
+    <MathEditor latex={math.latex} block={math.block} editing={math.pos >= 0} anchor={root} onsave={saveMath} onremove={removeMath} oncancel={() => { math = null; ed?.commands.focus(); }} />
+  {/if}
 </div>

@@ -17,6 +17,7 @@ Para compilar e testar localmente, veja [Como compilar](Como%20compilar.md).
 - **Temas**: Claro, Escuro, Sépia, Azul noite e Alto contraste, ou automático pelo sistema;
   temas próprios com cores e fontes (inclusive as instaladas no computador); um tema, um
   fundo e uma grade para cada mesa.
+- **Fórmulas** em LaTeX (KaTeX) em todo texto rico: `$…$`, `$$…$$` ou o botão ∑.
 - **Mesas**: várias mesas por conta, widgets livres (arrastar, redimensionar, sobrepor),
   widgets permanentes que aparecem em todas as mesas, mapa mental global, menções entre
   widgets com @ e a referências da Bibliografia com ref@.
@@ -154,7 +155,7 @@ Administração → "Leitura em voz alta", informe o endereço da pasta que cont
 (.deb, .rpm, .AppImage) e Windows (.msi, .exe) e cria um rascunho de release.
 
 ```bash
-npm version 0.8.0 --sign-git-tag   # atualiza package.json e cria a tag v0.8.0 assinada
+npm version 0.8.1 --sign-git-tag   # atualiza package.json e cria a tag v0.8.1 assinada
 git push --follow-tags
 ```
 
@@ -200,7 +201,9 @@ src/
   lib/global/              camada global: painel, Bibliografia em painel, limite de leitores
   lib/float/               janela própria de um widget (app instalado): FloatApp e estado
   lib/rich/
-    editor.ts              editor TipTap (carregado sob demanda), listas, recuo, cor e atalhos
+    editor.ts              editor TipTap (carregado sob demanda), listas, recuo, cor, fórmulas e atalhos
+    math.ts                fórmulas: regras do $, opções do KaTeX, desenho no texto só de leitura
+    MathEditor.svelte      editor de fórmulas (código LaTeX, prévia, modelos)
     RichText.svelte        campo de texto rico usado pelos widgets
     convert.ts             limpeza de HTML, WhatsApp/Markdown nos dois sentidos, editor antigo
   lib/widgets/             um componente por tipo + index.ts com os registros
@@ -393,6 +396,27 @@ conta só lê e altera os próprios widgets.
 ## Histórico por etapa
 
 Da mais recente para a mais antiga.
+
+### 0.8.1: fórmulas LaTeX (KaTeX) no texto rico
+
+- **Fórmulas (KaTeX)** em todos os campos de texto rico: Caderno, Cards, Repetição
+  espaçada, Nota adesiva, Pilha de notas e caixas de texto da Imagem. Digitando:
+  `$a^2+b^2=c^2$` vira fórmula na linha e `$$…$$` sozinho num parágrafo vira fórmula em
+  bloco ("R$ 10" e "US$20" continuam texto: o `$` de abertura não pode vir logo depois de
+  letra ou número nem antes de espaço). O botão ∑ da barra (e Ctrl+Shift+E) abre o editor
+  de fórmulas: código LaTeX, na linha ou em bloco, prévia ao vivo, aviso de erro e modelos
+  (fração, raiz, índices, somatório, integral, casos, matriz, símbolos, letras gregas). Um
+  clique numa fórmula abre para editar ou remover; com texto selecionado, o atalho usa a
+  seleção como código.
+- Guardado como o código LaTeX no HTML (`<span data-type="inline-math" data-latex="…">` e
+  `<div data-type="block-math" …>`, extensão oficial `@tiptap/extension-mathematics`); o
+  desenho é refeito ao mostrar, inclusive no texto só de leitura (cards, Repetição espaçada,
+  prévia). "Copiar como Markdown" e o texto puro levam `$…$`/`$$…$$`; colar texto com essas
+  marcações vira fórmula.
+- KaTeX sem comandos que abrem links ou imagens (`trust: false`), erro em vermelho sem quebrar
+  a folha, saída também em MathML (leitores de tela). Carregado sob demanda, junto com o
+  editor; funciona offline, inclusive no app instalado.
+- TipTap atualizado para 3.35.2 (a extensão exige a mesma versão do núcleo).
 
 ### 0.8.0: Google só com o Drive, DOI, barra nova, temas e leitor noturno
 

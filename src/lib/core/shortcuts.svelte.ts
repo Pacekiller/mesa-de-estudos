@@ -32,6 +32,7 @@ export const ACTIONS: Action[] = [
   { id: 'ed.dash', label: 'Lista com travessão (-)', scope: 'editor', def: 'Ctrl+Shift+6' },
   { id: 'ed.alpha', label: 'Lista com letras (a)', scope: 'editor', def: 'Ctrl+Shift+5' },
   { id: 'ed.clear', label: 'Limpar formatação', scope: 'editor', def: 'Ctrl+\\' },
+  { id: 'ed.math', label: 'Fórmula (LaTeX)', scope: 'editor', def: 'Ctrl+Shift+E' },
   { id: 'desk.add', label: 'Abrir a barra de widgets (☰)', scope: 'mesa', def: 'Ctrl+Alt+N' },
   { id: 'desk.menu', label: 'Abrir o seletor de mesas', scope: 'mesa', def: 'Ctrl+Alt+M' },
   { id: 'desk.next', label: 'Ir para a próxima mesa', scope: 'mesa', def: 'Ctrl+Alt+PageDown' },

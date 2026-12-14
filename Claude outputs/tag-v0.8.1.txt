@@ -1,0 +1,16 @@
+Mesa de Estudos 0.8.1
+
+Fórmulas em LaTeX (KaTeX) em todos os campos de texto rico.
+
+- Caderno, Cards, Repetição espaçada, Nota adesiva, Pilha de notas e
+  caixas de texto da Imagem aceitam fórmulas.
+- Digitando: $a^2+b^2=c^2$ na linha e $$…$$ sozinho num parágrafo em
+  bloco; "R$ 10" e "US$20" continuam texto.
+- Botão ∑ e Ctrl+Shift+E: editor de fórmulas com o código LaTeX, prévia
+  ao vivo, aviso de erro e modelos (fração, raiz, somatório, integral,
+  matriz, casos, símbolos e letras gregas). Um clique numa fórmula abre
+  para editar ou remover.
+- Copiar como texto ou Markdown leva $…$; colar texto com $…$ vira
+  fórmula. Cards e Repetição espaçada mostram a fórmula desenhada.
+- Funciona offline e no app instalado; o KaTeX só carrega com o editor.
+- TipTap atualizado para 3.35.2.

@@ -1,3 +1,4 @@
+import { renderMathIn } from '../rich/math';
 import { globalUi, openBib } from '../global/global.svelte';
 import { focusWindow, isFloating } from '../float/float.svelte';
 import { tick, untrack } from 'svelte';
@@ -70,6 +71,7 @@ export function labelOf(id: string, line?: number | string | null, depth = 0): s
  */
 export function liveMentions(node: HTMLElement, html?: string) {
   const run = () => {
+    renderMathIn(node);
     for (const el of node.querySelectorAll<HTMLElement>('span[data-mention], span[data-ref]')) {
       const id = el.dataset.ref ? REF + el.dataset.ref : el.dataset.mention!;
       el.className = isRef(id) ? 'mention ref' : 'mention';

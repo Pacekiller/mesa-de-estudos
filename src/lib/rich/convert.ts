@@ -22,9 +22,9 @@ const parse = (html: string) => new DOMParser().parseFromString(`<body>${html ||
 const ALLOWED: Record<string, string[]> = {
   p: ['data-indent'], h1: ['data-indent'], h2: ['data-indent'], h3: ['data-indent'],
   br: [], strong: [], b: [], em: [], i: [], u: [], s: [], del: [], strike: [], mark: [],
-  code: [], pre: [], blockquote: [], hr: [], span: ['style', 'data-mention', 'data-line', 'data-ref'],
+  code: [], pre: [], blockquote: [], hr: [], span: ['style', 'data-mention', 'data-line', 'data-ref', 'data-type', 'data-latex'],
   ul: ['data-marker', 'data-type'], ol: ['type', 'start', 'data-delim'],
-  li: ['data-type', 'data-checked'], label: [], input: ['type', 'checked'], div: [],
+  li: ['data-type', 'data-checked'], label: [], input: ['type', 'checked'], div: ['data-type', 'data-latex'],
   img: ['data-file', 'width', 'alt']
 };
 /** Removidos com o conteúdo. Os demais elementos desconhecidos só perdem a marcação. */
@@ -52,6 +52,15 @@ function cleanNode(el: Element) {
       child.remove();
       continue;
     }
+    // Fórmula (KaTeX): só o código fica; o desenho é refeito ao mostrar.
+    if (isMath(child)) {
+      const latex = (child.getAttribute('data-latex') || '').slice(0, 2000);
+      for (const a of [...child.attributes]) child.removeAttribute(a.name);
+      child.setAttribute('data-type', tag === 'div' ? 'block-math' : 'inline-math');
+      child.setAttribute('data-latex', latex);
+      child.replaceChildren();
+      continue;
+    }
     cleanNode(child);
     const keep = ALLOWED[tag];
     if (!keep) {
@@ -71,6 +80,12 @@ function cleanNode(el: Element) {
   }
   // comentários
   for (const n of [...el.childNodes]) if (n.nodeType === 8) n.remove();
+}
+
+/** Fórmula guardada (span na linha, div em bloco), com o código em data-latex. */
+function isMath(el: Element): boolean {
+  const t = el.getAttribute('data-type');
+  return el.hasAttribute('data-latex') && ((el.tagName === 'SPAN' && t === 'inline-math') || (el.tagName === 'DIV' && t === 'block-math'));
 }
 
 /** HTML seguro para mostrar com {@html}: só formatação de texto, sem scripts, links ou eventos. */
@@ -119,6 +134,10 @@ function inline(node: Node, out: Out): string {
   const tag = el.tagName.toLowerCase();
   if (tag === 'br') return '\n';
   if (tag === 'img') return '[imagem]';
+  if (isMath(el)) {
+    const latex = el.getAttribute('data-latex') ?? '';
+    return el.tagName === 'DIV' ? `$$${latex}$$` : `$${latex}$`;
+  }
   if (tag === 'input' || tag === 'label') return '';
   const inner = [...el.childNodes].map((c) => inline(c, out)).join('');
   if (out === 'plain') return inner;
@@ -158,6 +177,7 @@ function block(el: Element, ctx: Ctx): string[] {
   switch (tag) {
     case 'p':
     case 'div': {
+      if (isMath(el)) return lines(`$$${el.getAttribute('data-latex') ?? ''}$$`);
       if (tag === 'div' && [...el.children].some((c) => isBlock(c))) return blocks(el, ctx);
       const ind = Math.min(8, parseInt(el.getAttribute('data-indent') || '0') || 0);
       const lead = out === 'plain' ? '\t'.repeat(ind) : '\u00a0'.repeat(ind * 4);
@@ -290,7 +310,8 @@ export function hasMarkup(text: string): boolean {
   return (
     /^[ \t\u00a0]*([-*+•]\s|\d+[.)]\s|[a-z]\)\s|\[[ xX]\]\s|[☐☑]\s?|#{1,6}\s|>\s?|```)/m.test(text) ||
     /(^|[\s(])([*_~])\S([^\n]*?\S)?\2(?=$|[\s.,;:!?)])/m.test(text) ||
-    /\*\*\S|~~\S|==\S|`[^`\n]+`|__\S/.test(text)
+    /\*\*\S|~~\S|==\S|`[^`\n]+`|__\S/.test(text) ||
+    /\$\$[^$\n]+\$\$|(^|[^\p{L}\p{N}$\\])\$\S([^$\n]*?\S)?\$(?![\p{L}\p{N}$])/u.test(text)
   );
 }
 
@@ -323,6 +344,9 @@ export function inlineToHtml(src: string, d: Dialect): string {
   // Código primeiro: nada dentro dele é formatado.
   s = s.replace(/```([^`\n]+?)```/g, (_, c) => hold(`<code>${esc(c)}</code>`));
   s = s.replace(/`([^`\n]+?)`/g, (_, c) => hold(`<code>${esc(c)}</code>`));
+  // Fórmulas: $$…$$ e $…$ (o $ de abertura não vem depois de letra ou número, como em R$10).
+  s = s.replace(/\$\$([^$\n]+?)\$\$/g, (_, c) => hold(`<span data-type="inline-math" data-latex="${esc(c.trim())}"></span>`));
+  s = s.replace(/(^|[^\p{L}\p{N}$\\])\$(\S(?:[^$\n]*?\S)?)\$(?![\p{L}\p{N}$])/gu, (_, pre, c) => pre + hold(`<span data-type="inline-math" data-latex="${esc(c)}"></span>`));
   if (d === 'markdown') s = s.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_, t, u) => `${t} (${u})`);
   s = esc(s);
   const B = '(^|[^\\w])';
@@ -468,7 +492,9 @@ export function textToHtml(text: string, dialect: Dialect = detect(text)): strin
     if (md && !line.trim()) continue; // no Markdown, a linha em branco só separa parágrafos
 
     let r: RegExpMatchArray | null;
-    if (md && (r = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/))) {
+    if ((r = line.match(/^\s*\$\$([^$]+)\$\$\s*$/))) {
+      out.push(`<div data-type="block-math" data-latex="${esc(r[1].trim())}"></div>`);
+    } else if (md && (r = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/))) {
       const n = Math.min(3, r[1].length);
       out.push(`<h${n}>${inlineToHtml(r[2], dialect)}</h${n}>`);
     } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line) && md) {

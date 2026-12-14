@@ -1,0 +1,20 @@
+0.8.1: fórmulas LaTeX (KaTeX) em todo texto rico
+
+- Extensão oficial @tiptap/extension-mathematics com KaTeX, em todos os campos
+  de texto rico (Caderno, Cards, Repetição espaçada, Nota adesiva, Pilha de notas,
+  caixas de texto da Imagem). TipTap atualizado para 3.35.2.
+- Digitação no padrão LaTeX/Markdown: $…$ na linha e $$…$$ sozinho num parágrafo
+  em bloco; "R$ 10" e "US$20" continuam texto (rich/math.ts).
+- Botão ∑ e Ctrl+Shift+E: editor de fórmulas com código LaTeX, na linha ou em
+  bloco, prévia ao vivo, aviso de erro e modelos (rich/MathEditor.svelte). Clique
+  numa fórmula para editar ou remover.
+- HTML guardado só com o código (data-latex); sanitize aceita as fórmulas; texto
+  só de leitura (cards, Repetição espaçada, prévia) desenha com o KaTeX.
+- Copiar como texto/Markdown leva $…$ e $$…$$; colar texto com essas marcações
+  vira fórmula.
+- KaTeX com trust: false, erro em vermelho sem quebrar, saída também em MathML;
+  carregado sob demanda junto com o editor.
+- README.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011aB5pnoKkZxNjP331rML5j
