@@ -112,6 +112,24 @@ npm run build
 Com um domínio como argumento, o PocketBase emite o certificado HTTPS sozinho.
 Faça cópia de segurança de `server/pb_data`: é ali que ficam contas e mesas.
 
+### E-mail (SMTP) e confirmação de conta
+
+O servidor exige **e-mail confirmado** para gravar (padrão desde a P0 de privacidade; o
+Administrador grava sempre e pode desligar a exigência em Conta > Administração). Para os
+e-mails de confirmação saírem, no painel `/_/`:
+
+1. **Settings > Application**: em **Application URL**, o endereço público
+   (`https://mesa.exemplo.org`). O link de confirmação usa esse endereço.
+2. **Settings > Mail settings**: nome e endereço do remetente; ligue **Use SMTP mail server**
+   e informe servidor, porta (587 com STARTTLS ou 465 com TLS), usuário e senha do provedor
+   (o do seu domínio, ou um serviço como Amazon SES, Brevo, Mailgun, Postmark). Use
+   **Send test email** para conferir.
+3. Opcional: em **Collections > users > Options > Mail templates**, traduza os textos.
+
+Sem SMTP, as contas novas não conseguem confirmar o e-mail (a mesa delas fica só no
+dispositivo). A conta ainda não confirmada vê um aviso com **Reenviar e-mail** e **Já
+confirmei**. O superusuário pode marcar uma conta como confirmada no painel.
+
 ## App instalável
 
 ```bash

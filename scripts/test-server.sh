@@ -34,8 +34,10 @@ code "$B/mesa/config" >/dev/null
 expect "servidor novo: cadastro só por convite" "$(field 'd["signup"]')" invite
 expect "servidor novo: avisa que não há Administrador" "$(field 'd["firstRun"]')" True
 expect "servidor novo: cadastro sem convite é recusado" "$(signup zed@ex.org Zed)" 400
-# O resto da bateria usa o cadastro aberto (como o Administrador pode escolher).
-code -X PATCH "$S" -H "Authorization: $TS" -d '{"signup":"open"}' >/dev/null
+code "$B/mesa/config" >/dev/null
+expect "servidor novo: exige e-mail confirmado" "$(field 'd["requireVerified"]')" True
+# O resto da bateria usa o cadastro aberto e sem confirmação (o Administrador pode escolher).
+code -X PATCH "$S" -H "Authorization: $TS" -d '{"signup":"open","requireVerified":false}' >/dev/null
 
 expect "primeira conta é criada" "$(signup ana@ex.org Ana)" 200
 expect "primeira conta NÃO vira admin" "$(field 'd["role"]')" user
