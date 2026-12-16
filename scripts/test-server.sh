@@ -459,6 +459,21 @@ expect "voz neural: arquivo desconhecido" "$(code "$B/mesa/voz/phonon/pt/outro.t
 expect "admin tira o espelho" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}')" 200
 
 
+# ------------------------- credenciais do Google (P0) -------------------------
+G="$B/mesa/google"
+expect "admin grava as credenciais do Google" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"googleWebClientId":"web-id","googleDesktopClientId":"desk-id","googleDesktopSecret":"desk-secreto","googleApiKey":"chave-api","googleAppId":"123"}')" 200
+expect "sem login não recebe as credenciais" "$(code "$G")" 401
+code "$G" -H "Authorization: $TB" >/dev/null
+expect "web recebe o id de cliente web e a chave de API" "$(field 'd["webClientId"] + "|" + d["apiKey"]')" "web-id|chave-api"
+expect "web não recebe a chave secreta do cliente de computador" "$(field 'd["desktopSecret"]')" ""
+code "$G?client=desktop" -H "Authorization: $TB" >/dev/null
+expect "pedir como desktop sem a origem do app não basta" "$(field 'd["desktopSecret"]')" ""
+code "$G?client=desktop" -H "Authorization: $TB" -H "Origin: https://site-qualquer.example" >/dev/null
+expect "outra origem não recebe a chave secreta" "$(field 'd["desktopSecret"]')" ""
+code "$G?client=desktop" -H "Authorization: $TB" -H "Origin: tauri://localhost" >/dev/null
+expect "app instalado recebe a chave secreta" "$(field 'd["desktopSecret"]')" desk-secreto
+code -X PATCH "$S" -H "Authorization: $TA" -d '{"googleWebClientId":"","googleDesktopClientId":"","googleDesktopSecret":"","googleApiKey":"","googleAppId":""}' >/dev/null
+
 # ------------------------- cabeçalhos de segurança (P0) -------------------------
 H="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$PORT/api/health")"
 hdr() { printf '%s' "$H" | tr -d '\r' | grep -i "^$1:" | head -1 | cut -d' ' -f2-; }

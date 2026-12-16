@@ -176,14 +176,19 @@ No [Google Cloud Console](https://console.cloud.google.com/):
      0.7.0 a Mesa pedia também `.../auth/calendar.readonly`; ele pode ser removido.)
 4. **Google Auth Platform → Clientes → Criar cliente**:
    - tipo **App para computador**: copie o **ID do cliente** e a **chave secreta** (o app
-     instalado usa os dois; o Google trata essa chave como pública);
+     instalado usa os dois; o Google trata essa chave como pública). O servidor só entrega a
+     chave secreta ao app instalado (`GET /api/mesa/google?client=desktop` com a origem do
+     Tauri), nunca a quem usa a web;
    - tipo **Aplicativo da Web**: em **Origens JavaScript autorizadas**, informe o endereço do
      servidor da Mesa (por exemplo, `https://mesa.exemplo.com`; para testes,
      `http://localhost:8090`). A web exige HTTPS, exceto em `localhost`. Não é preciso URI
      de redirecionamento.
 5. **APIs e serviços → Credenciais → Criar credenciais → Chave de API** (usada pelo seletor
-   do Drive na web). Recomendado restringir: em **Sites**, o endereço do servidor (`/*`) e
-   `https://docs.google.com/*`; em **APIs**, Google Picker API e Google Drive API.
+   do Drive na web). **Restrinja a chave** (ela vai para o navegador de qualquer conta
+   logada): em **Restrições de aplicativo → Sites (referenciadores HTTP)**, só o endereço do
+   servidor (`https://mesa.exemplo.org/*`) e `https://docs.google.com/*`; em **Restrições de
+   API**, só Google Picker API e Google Drive API. O servidor manda `Referrer-Policy:
+   strict-origin`, que envia a origem que essa restrição confere.
 6. **IAM e administrador → Configurações**: anote o **Número do projeto**.
 7. Na Mesa: **menu da conta → Administração → Google**, preencha os cinco campos e salve.
 

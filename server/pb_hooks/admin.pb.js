@@ -17,11 +17,24 @@ routerAdd("GET", "/api/mesa/config", (e) => {
 /**
  * Credenciais do projeto Google (Drive) para o app, só para contas autenticadas.
  * Não há autorização de usuário aqui: ela fica no dispositivo de cada um.
+ *
+ * A chave secreta do cliente "App para computador" só vai para o app instalado: ele pede
+ * com ?client=desktop e o navegador dele se apresenta com a origem do Tauri
+ * (tauri://localhost no Linux/macOS, http(s)://tauri.localhost no Windows) ou, no
+ * desenvolvimento (npm run tauri dev), com http://localhost:5173. Uma página web na origem
+ * do servidor não manda Origin num GET da mesma origem, então não a recebe. Não é um
+ * segredo de verdade (o Google trata como pública a chave de app instalado), mas não há
+ * por que entregá-la a quem usa a web.
  */
 routerAdd("GET", "/api/mesa/google", (e) => {
   const m = require(`${__hooks}/mesa.js`);
   const g = m.settings(e.app).google;
-  return e.json(200, Object.assign({ enabled: !!(g.webClientId || g.desktopClientId) }, g));
+  const origin = String(e.request.header.get("Origin") || "");
+  const desktop = e.request.url.query().get("client") === "desktop" &&
+    ["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost", "http://localhost:5173", "http://127.0.0.1:5173"].indexOf(origin) >= 0;
+  const out = { enabled: !!(g.webClientId || g.desktopClientId), webClientId: g.webClientId, apiKey: g.apiKey, appId: g.appId, desktopClientId: g.desktopClientId, desktopSecret: "" };
+  if (desktop) out.desktopSecret = g.desktopSecret;
+  return e.json(200, out);
 }, $apis.requireAuth());
 
 routerAdd("POST", "/api/mesa/invites", (e) => {
