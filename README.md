@@ -77,6 +77,9 @@ unset MESA_ADMIN_SENHA
 
 Outra forma: no painel `/_/`, autenticado como superusuário, crie a conta em `users` com
 `role = admin` (o superusuário pode escolher o papel).
+
+O servidor começa com o **cadastro por convite**: o Administrador gera convites em
+Conta > Administração e pode abrir ou fechar o cadastro ali mesmo.
 O painel do PocketBase fica em `http://127.0.0.1:8090/_/` (crie o superusuário com
 `./server/pocketbase superuser upsert EMAIL SENHA --dir server/pb_data`).
 

@@ -30,6 +30,13 @@ code -X POST "$B/collections/_superusers/auth-with-password" -d '{"identity":"ro
 TS="$(field 'd["token"]')"
 S="$B/collections/mesa_settings/records/mesasettings000"
 
+code "$B/mesa/config" >/dev/null
+expect "servidor novo: cadastro só por convite" "$(field 'd["signup"]')" invite
+expect "servidor novo: avisa que não há Administrador" "$(field 'd["firstRun"]')" True
+expect "servidor novo: cadastro sem convite é recusado" "$(signup zed@ex.org Zed)" 400
+# O resto da bateria usa o cadastro aberto (como o Administrador pode escolher).
+code -X PATCH "$S" -H "Authorization: $TS" -d '{"signup":"open"}' >/dev/null
+
 expect "primeira conta é criada" "$(signup ana@ex.org Ana)" 200
 expect "primeira conta NÃO vira admin" "$(field 'd["role"]')" user
 expect "comando mesa-admin promove uma conta existente" "$("$PB" mesa-admin ana@ex.org "${DIRS[@]}" >/dev/null 2>&1; echo $?)" 0
