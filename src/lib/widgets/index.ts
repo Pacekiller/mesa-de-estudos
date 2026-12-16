@@ -9,6 +9,8 @@ import Tasks from './Tasks.svelte';
 import Reading from './Reading.svelte';
 import Srs from './Srs.svelte';
 import Cornell from './Cornell.svelte';
+import Fichamento from './Fichamento.svelte';
+import { blocos, fichaHtml, normaliza, novo as novaFicha } from '../fichamento/ficha';
 import Calendar from './Calendar.svelte';
 import PdfFile from './PdfFile.svelte';
 import BibShortcut from '../bib/BibShortcut.svelte';
@@ -193,6 +195,18 @@ registerWidget({
     `<p><strong>Perguntas e palavras-chave</strong></p>${lines(d.cues)}` +
     `<p><strong>Anotações</strong></p>${lines(d.notes)}` +
     `<p><strong>Resumo</strong></p>${lines(d.summary)}`
+});
+registerWidget({
+  // 0.8.3: veio da extensão "Fichamento ABNT" (kit de extensões), com os mesmos dados.
+  type: 'fichamento', group: 'escrita', name: 'Fichamento ABNT', icon: 'ficha',
+  size: { w: 460, h: 560 }, min: { w: 340, h: 320 },
+  create: novaFicha,
+  component: Fichamento,
+  volatile: ['aba'],
+  migrate: (d) => (d.v === 1 && d.obra && d.resumo && d.analise && d.mostrar && Array.isArray(d.citacoes) ? null : normaliza(d)),
+  badge: (d) => d.citacoes?.length || null,
+  badgeLabel: 'citações',
+  toHtml: (d) => fichaHtml(blocos(normaliza(d)))
 });
 registerWidget({
   type: 'calendar', group: 'organizacao', name: 'Calendário', icon: 'calendar',

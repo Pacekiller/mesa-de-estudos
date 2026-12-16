@@ -155,6 +155,10 @@ async function prepare(orig: HTMLElement, copy: HTMLElement) {
     c.replaceWith(div);
   }
   for (const sel of DROP) copy.querySelectorAll(sel).forEach((e) => e.remove());
+  // O widget escolhe o que vai para o papel: data-pdf="skip" sai, data-pdf="only" (escondido
+  // na tela) aparece. O Fichamento usa isso para levar a ficha inteira, e não a aba aberta.
+  copy.querySelectorAll('[data-pdf="skip"]').forEach((e) => e.remove());
+  copy.querySelectorAll<HTMLElement>('[data-pdf="only"]').forEach((e) => e.removeAttribute('hidden'));
   copy.querySelectorAll('button').forEach((b) => {
     if (!b.classList.contains('mention') && !b.classList.contains('tag')) b.remove();
   });

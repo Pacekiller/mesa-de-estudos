@@ -1,0 +1,10 @@
+Versão 0.8.3: widget Fichamento ABNT
+
+- Novo widget interno Fichamento ABNT (grupo Escrita), vindo da extensão
+  feita com o kit, com os mesmos dados: referência NBR 6023:2025, chamada
+  autor-data NBR 10520:2023, resumo NBR 6028:2021, citações diretas e
+  indiretas (apud, grifo nosso, tradução nossa), análise e ficha copiável.
+- Preenche a obra pela Bibliografia ou por BibTeX colado.
+- PDF do widget: data-pdf="skip" e data-pdf="only" escolhem o que vai
+  para o papel; o Fichamento exporta a ficha inteira.
+- Regras em src/lib/fichamento/, testadas com npm run test:ficha.

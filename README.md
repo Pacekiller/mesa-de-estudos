@@ -29,7 +29,8 @@ Para compilar e testar localmente, veja [Como compilar](Como%20compilar.md).
   opção de esconder a mesa.
 - **Widgets**: Nota adesiva (e notas incorporadas), Gaveta de ideias, Cards, Mapa mental,
   Caderno (texto rico, cores, imagens), Cronômetro, Tarefas, Leitura, Repetição espaçada,
-  Notas Cornell, Calendário (por mesa ou geral e "só hoje"), Kanban,
+  Notas Cornell, Fichamento ABNT (referência NBR 6023:2025, resumo NBR 6028:2021 e citações
+  autor-data NBR 10520:2023), Calendário (por mesa ou geral e "só hoje"), Kanban,
   Bibliografia (no estilo JabRef, com BibTeX, DOI e referência ABNT NBR 6023:2025 para
   copiar), PDF (leitor com anotações, menu para enviar trechos a Cards, Notas e Caderno, e
   leitura em voz alta só do corpo da página, sem cabeçalho, rodapé e notas) e Imagem (com
@@ -73,6 +74,7 @@ npm run check          # tipos (svelte-check + tsc)
 npm run test:bib       # leitor de BibTeX
 npm run test:tts       # texto da leitura em voz alta (frases, hifenização, idioma)
 npm run test:calc      # calculadora
+npm run test:ficha     # regras da ABNT do Fichamento
 npm run test:temas     # temas: prontos, contraste, derivar, validar
 npm run test:server    # 259 conferências das regras de acesso, num banco temporário
 ```
@@ -155,7 +157,7 @@ Administração → "Leitura em voz alta", informe o endereço da pasta que cont
 (.deb, .rpm, .AppImage) e Windows (.msi, .exe) e cria um rascunho de release.
 
 ```bash
-npm version 0.8.2 --sign-git-tag   # atualiza package.json e cria a tag v0.8.2 assinada
+npm version 0.8.3 --sign-git-tag   # atualiza package.json e cria a tag v0.8.3 assinada
 git push --follow-tags
 ```
 
@@ -220,6 +222,9 @@ src/
   lib/bib/                 Bibliografia: BibTeX, biblioteca, tabela, editor, importação, PDFs
     abnt.ts                referência ABNT NBR 6023:2025 (módulo puro, testado em test:bib)
     cite.ts                copiar a referência ABNT, com o aviso do que falta
+  lib/fichamento/          widget Fichamento ABNT (módulos puros, testados em test:ficha)
+    regras.ts              referência NBR 6023:2025, chamada NBR 10520:2023, resumo NBR 6028:2021
+    ficha.ts               dados do widget e a ficha montada (blocos, HTML, texto)
   lib/tts/
     text.ts                texto para ouvir: frases, hifenização, idioma, fim da seleção
     layout.ts              só o corpo da página: cabeçalho, rodapé, números e notas (puro)
@@ -263,6 +268,7 @@ scripts/
   test-bibtex.mts          leitor de BibTeX (npm run test:bib)
   test-tts.mts             texto da leitura em voz alta (npm run test:tts)
   test-calc.mts            calculadora (npm run test:calc)
+  test-fichamento.mts      regras da ABNT do Fichamento (npm run test:ficha)
   test-themes.mts          temas (npm run test:temas)
   estudo-layout.mts        estudo da voz só do corpo com PDFs reais (pdfs-teste/, fora do Git)
   baixar-voz.sh            baixa a voz neural Phonon 40M (para importar ou para server/voz)
@@ -396,6 +402,33 @@ conta só lê e altera os próprios widgets.
 ## Histórico por etapa
 
 Da mais recente para a mais antiga.
+
+### 0.8.3: widget Fichamento ABNT
+
+- **Fichamento ABNT** (grupo Escrita), para livros, capítulos, artigos, teses, dissertações,
+  TCCs e documentos on-line. Começou como extensão feita com o kit e virou widget interno,
+  com os mesmos dados. Cinco abas:
+  - **Obra:** os campos mudam com o tipo. Gera a referência pela NBR 6023:2025 (sobrenome em
+    maiúsculas, título em negrito, até 3 autores e "et al." opcional com 4 ou mais,
+    autor-entidade, entrada pelo título sem autor, [S. l.] e [s. n.], DOI, "Disponível em" e
+    "Acesso em") e a chamada autor-data pela NBR 10520:2023, nas duas formas: (Silva, 2020) e
+    Silva (2020), com letra para obras do mesmo autor no mesmo ano. Avisa os elementos
+    essenciais que faltam. Preenche a partir de uma referência da Bibliografia ou de uma
+    entrada BibTeX colada.
+  - **Resumo:** contador de palavras com a extensão da NBR 6028:2021 (artigo 100 a 250,
+    trabalho acadêmico 150 a 500, outros 50 a 100, resenha sem limite) e palavras-chave no
+    formato "Palavras-chave: a; b; c.".
+  - **Citações:** diretas (página obrigatória; curta entre aspas ou longa em bloco, automática
+    pelo tamanho ou escolhida), indiretas, citação de citação (apud), "grifo nosso",
+    "tradução nossa" e comentário. Editar, reordenar e remover com confirmação no widget.
+  - **Análise:** tipo de fichamento, assunto, ideias principais, comentário crítico, conexões,
+    localização da obra, data e quem fichou.
+  - **Ficha:** a ficha montada, com "Copiar ficha" (com negrito, para o Caderno ou um editor
+    de texto). O selo mostra o número de citações; "Copiar como…" usa a ficha.
+- **Exportação em PDF:** um widget pode marcar o que sai do papel (`data-pdf="skip"`) e o que
+  só aparece nele (`data-pdf="only"`). O Fichamento usa isso para exportar a ficha inteira,
+  qualquer que seja a aba aberta.
+- Regras em `src/lib/fichamento/` (`regras.ts` e `ficha.ts`), testadas com `npm run test:ficha`.
 
 ### 0.8.2: seletor de fontes no gerenciador de temas
 

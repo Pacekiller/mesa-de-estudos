@@ -1,0 +1,6 @@
+Mesa de Estudos 0.8.3
+
+Novo widget Fichamento ABNT: referência (NBR 6023:2025), chamada autor-data
+(NBR 10520:2023), resumo (NBR 6028:2021), citações e análise, com
+preenchimento pela Bibliografia ou BibTeX, ficha copiável com formatação e
+exportação da ficha inteira em PDF.

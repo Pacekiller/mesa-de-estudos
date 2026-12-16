@@ -13,6 +13,7 @@
     max: '<rect x="2.5" y="2.5" width="11" height="11" rx="1.2"/><path d="M2.5 5.5h11"/>',
     restore: '<rect x="2.5" y="5" width="8.5" height="8.5" rx="1.2"/><path d="M5 5V2.5h8.5V11H11"/>',
     repeat: '<path d="M3 7a5 5 0 0 1 9-2.500M13 2v3h-3M13 9a5 5 0 0 1-9 2.500M3 14v-3h3"/>',
+    ficha: '<rect x="2" y="3" width="12" height="10" rx="1.2"/><path d="M5 6.5h6M5 9h4M5 3v10"/>',
     cornell: '<rect x="2.500" y="2" width="11" height="12" rx="1"/><path d="M6 2v8.500M2.500 10.500h11"/>',
     calendar: '<rect x="2" y="3" width="12" height="11" rx="1.500"/><path d="M2 6.500h12M5 1.500v3M11 1.500v3"/>',
     kanban: '<rect x="2" y="2.500" width="3.200" height="11" rx="0.800"/><rect x="6.400" y="2.500" width="3.200" height="7" rx="0.800"/><rect x="10.800" y="2.500" width="3.200" height="9" rx="0.800"/>',
