@@ -458,5 +458,23 @@ expect "voz neural: arquivo desconhecido" "$(code "$B/mesa/voz/phonon/pt/outro.t
 [ -n "$VOZ_FAKE" ] && rm -rf server/voz
 expect "admin tira o espelho" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}')" 200
 
+
+# ------------------------- cabeçalhos de segurança (P0) -------------------------
+H="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$PORT/api/health")"
+hdr() { printf '%s' "$H" | tr -d '\r' | grep -i "^$1:" | head -1 | cut -d' ' -f2-; }
+expect "CSP com frame-ancestors 'none'" "$(hdr Content-Security-Policy | grep -c "frame-ancestors 'none'")" 1
+expect "CSP sem origens genéricas (http: / https:)" "$(hdr Content-Security-Policy | grep -cE "(^| )https?:( |;|$)")" 0
+expect "X-Content-Type-Options" "$(hdr X-Content-Type-Options)" nosniff
+expect "X-Frame-Options" "$(hdr X-Frame-Options)" DENY
+expect "Referrer-Policy" "$(hdr Referrer-Policy)" strict-origin
+expect "Permissions-Policy desliga microfone e câmera" "$(hdr Permissions-Policy | grep -c 'microphone=()')" 1
+expect "sem HTTPS não manda HSTS" "$(hdr Strict-Transport-Security)" ""
+H="$(curl -sS -D - -o /dev/null -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$PORT/api/health")"
+expect "atrás de proxy HTTPS manda HSTS" "$(hdr Strict-Transport-Security | grep -c max-age=31536000)" 1
+code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":"https://espelho.example.org/voz/"}' >/dev/null
+H="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$PORT/api/health")"
+expect "CSP libera a origem do espelho da voz" "$(hdr Content-Security-Policy | grep -c 'https://espelho.example.org')" 1
+code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}' >/dev/null
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

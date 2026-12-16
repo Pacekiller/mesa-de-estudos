@@ -124,6 +124,12 @@ confirmação, troca de e-mail ou de senha a cada 10 min, 20 pedidos de amizade 
 Atrás de um proxy reverso, informe o cabeçalho do IP real em Settings > Application > User
 IP proxy headers (ex.: `X-Forwarded-For`), senão todo mundo conta como um só IP.
 
+**Cabeçalhos de segurança** (`server/pb_hooks/seguranca.pb.js`): CSP só com as origens que o
+app usa (Google para login e Drive, Crossref, o espelho da voz se houver), HSTS (com HTTPS,
+direto ou atrás de proxy com `X-Forwarded-Proto: https`), `frame-ancestors 'none'`,
+`X-Content-Type-Options`, `Referrer-Policy: strict-origin` e `Permissions-Policy` sem câmera,
+microfone e localização. Um serviço externo novo no app precisa entrar na CSP desse arquivo.
+
 Com um domínio como argumento, o PocketBase emite o certificado HTTPS sozinho.
 Faça cópia de segurança de `server/pb_data`: é ali que ficam contas e mesas.
 
