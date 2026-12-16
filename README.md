@@ -92,7 +92,7 @@ npm run test:tts       # texto da leitura em voz alta (frases, hifenização, id
 npm run test:calc      # calculadora
 npm run test:ficha     # regras da ABNT do Fichamento
 npm run test:temas     # temas: prontos, contraste, derivar, validar
-npm run test:server    # 259 conferências das regras de acesso, num banco temporário
+npm run test:server    # 304 conferências das regras de acesso, num banco temporário
 ```
 
 O CI (`.github/workflows/ci.yml`) roda as mesmas a cada push. Os comandos de build e de
