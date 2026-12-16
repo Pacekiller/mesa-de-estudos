@@ -2,22 +2,22 @@
 
 /**
  * Cadastro de contas.
- * - A primeira conta do servidor vira Administrador, qualquer que seja o modo de cadastro.
- * - Depois disso vale a opção "signup" de mesa_settings: aberto, por convite ou fechado.
- * - Toda conta nova entra como Usuário; só um Administrador muda papéis.
+ * - Nenhum cadastro pela API vira Administrador sozinho (nem o primeiro): o primeiro
+ *   Administrador é criado por quem opera o servidor, com o comando
+ *   `./server/pocketbase mesa-admin EMAIL` (ver comandos.pb.js) ou pelo painel /_/,
+ *   autenticado como superusuário.
+ * - Vale a opção "signup" de mesa_settings: aberto, por convite ou fechado.
+ * - Toda conta nova entra como Usuário; só um Administrador (ou o superusuário) muda papéis.
  */
 onRecordCreateRequest((e) => {
   const m = require(`${__hooks}/mesa.js`);
-  let admins = 0;
-  try {
-    admins = e.app.countRecords("users", $dbx.hashExp({ role: "admin" }));
-  } catch (_) {}
-  if (admins === 0) {
-    e.record.set("role", "admin");
+  // Superusuário (painel /_/): pode criar a conta já com o papel escolhido.
+  if (e.hasSuperuserAuth()) {
+    if (["reader", "user", "reviewer", "admin"].indexOf(e.record.getString("role")) < 0) e.record.set("role", "user");
     return e.next();
   }
 
-  const mode = e.hasSuperuserAuth() ? "open" : m.settings(e.app).signup;
+  const mode = m.settings(e.app).signup;
   if (mode === "closed") throw new ForbiddenError("O cadastro neste servidor está fechado.");
   let invite = null;
   if (mode === "invite") {

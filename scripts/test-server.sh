@@ -6,6 +6,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PB="${POCKETBASE_BIN:-$ROOT/server/pocketbase}"
 PORT=8099
 TMP="$(mktemp -d)"
+DIRS=(--dir "$TMP/data" --migrationsDir "$ROOT/server/pb_migrations" --hooksDir "$ROOT/server/pb_hooks")
+# Superusuário do banco de teste (o painel /_/ e a API de configurações).
+"$PB" superuser upsert root@ex.org senhaRoot12345 --dir "$TMP/data" >/dev/null 2>&1
 "$PB" serve --http "127.0.0.1:$PORT" --dir "$TMP/data" \
   --migrationsDir "$ROOT/server/pb_migrations" --hooksDir "$ROOT/server/pb_hooks" >"$TMP/log" 2>&1 &
 PID=$!
@@ -23,8 +26,20 @@ signup() { code -X POST "$B/collections/users/records" -d "{\"email\":\"$1\",\"p
 login() { code -X POST "$B/collections/users/auth-with-password" -d "{\"identity\":\"$1\",\"password\":\"senha12345\"}" >/dev/null; }
 widget() { echo "{\"id\":\"$1\",\"key\":\"${3:-$1}\",\"owner\":\"$2\",\"type\":\"sticky\",\"title\":\"n\",\"x\":1,\"y\":2,\"w\":3,\"h\":4,\"z\":1,\"closed\":false,\"data\":{\"text\":\"oi\"},\"clientUpdated\":5}"; }
 
+code -X POST "$B/collections/_superusers/auth-with-password" -d '{"identity":"root@ex.org","password":"senhaRoot12345"}' >/dev/null
+TS="$(field 'd["token"]')"
+S="$B/collections/mesa_settings/records/mesasettings000"
+
 expect "primeira conta é criada" "$(signup ana@ex.org Ana)" 200
-expect "primeira conta vira admin" "$(field 'd["role"]')" admin
+expect "primeira conta NÃO vira admin" "$(field 'd["role"]')" user
+expect "comando mesa-admin promove uma conta existente" "$("$PB" mesa-admin ana@ex.org "${DIRS[@]}" >/dev/null 2>&1; echo $?)" 0
+code "$B/collections/users/records?filter=(email='ana@ex.org')" -H "Authorization: $TS" >/dev/null
+expect "conta promovida é admin" "$(field 'd["items"][0]["role"]')" admin
+expect "mesa-admin sem senha não cria conta nova" "$("$PB" mesa-admin novo@ex.org "${DIRS[@]}" >/dev/null 2>&1; echo $?)" 1
+expect "mesa-admin cria conta nova com MESA_ADMIN_SENHA" "$(MESA_ADMIN_SENHA=senha12345 "$PB" mesa-admin root2@ex.org "${DIRS[@]}" >/dev/null 2>&1; echo $?)" 0
+code "$B/collections/users/records?filter=(email='root2@ex.org')" -H "Authorization: $TS" >/dev/null
+expect "conta criada pelo comando é admin e confirmada" "$(field 'd["items"][0]["role"] + str(d["items"][0]["verified"])')" adminTrue
+code -X DELETE "$B/collections/users/records/$(field 'd["items"][0]["id"]')" -H "Authorization: $TS" >/dev/null
 expect "segunda conta é criada" "$(signup bia@ex.org Bia)" 200
 expect "segunda conta é user" "$(field 'd["role"]')" user
 expect "cadastro pedindo admin é recusado" "$(signup mal@ex.org Mal admin)" 400

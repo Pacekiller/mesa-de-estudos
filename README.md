@@ -63,7 +63,20 @@ npm run dev            # interface em http://localhost:5173 (encaminha /api ao s
 
 Sem o servidor rodando, a interface abre no modo "só neste dispositivo".
 
-A primeira conta criada vira **Administrador**; as seguintes entram como **Usuário**.
+Nenhum cadastro vira **Administrador** sozinho: toda conta nova entra como **Usuário**.
+O primeiro Administrador é criado por quem opera o servidor, no terminal:
+
+```bash
+# conta que já existe: só promove
+./server/pocketbase mesa-admin voce@exemplo.org --dir server/pb_data --hooksDir server/pb_hooks
+# conta nova: a senha vem da variável de ambiente (não fica no histórico do terminal)
+read -rs MESA_ADMIN_SENHA && export MESA_ADMIN_SENHA
+./server/pocketbase mesa-admin voce@exemplo.org --dir server/pb_data --hooksDir server/pb_hooks
+unset MESA_ADMIN_SENHA
+```
+
+Outra forma: no painel `/_/`, autenticado como superusuário, crie a conta em `users` com
+`role = admin` (o superusuário pode escolher o papel).
 O painel do PocketBase fica em `http://127.0.0.1:8090/_/` (crie o superusuário com
 `./server/pocketbase superuser upsert EMAIL SENHA --dir server/pb_data`).
 
@@ -245,7 +258,8 @@ src/
 server/
   pb_migrations/           coleções e regras de acesso, uma migração por fase
   pb_hooks/
-    papeis.pb.js           cadastro: primeira conta Administrador, convites, cadastro fechado
+    papeis.pb.js           cadastro: sempre como Usuário, convites, cadastro fechado
+    comandos.pb.js         comando `pocketbase mesa-admin EMAIL` (cria/promove o Administrador)
     admin.pb.js            configuração pública, credenciais do Google e convites
     extensoes.pb.js        rotas /api/mesa/ext e limites dos widgets de extensão
     arquivos.pb.js         imagens e PDFs: tamanho real e cota no envio, uso da conta, limpeza
