@@ -106,8 +106,23 @@ O PocketBase serve a aplicação e a API na mesma origem:
 npm run build
 ./server/pocketbase serve mesa.exemplo.org \
   --dir server/pb_data --migrationsDir server/pb_migrations \
-  --hooksDir server/pb_hooks --publicDir dist
+  --hooksDir server/pb_hooks --publicDir dist \
+  --origins https://mesa.exemplo.org,tauri://localhost,http://tauri.localhost,https://tauri.localhost
 ```
+
+Ou, com o mesmo efeito: `MESA_HTTP=mesa.exemplo.org MESA_ORIGINS=... npm run server`.
+
+**CORS (`--origins`):** só essas origens chamam a API a partir de outro site. A primeira é o
+próprio endereço; as `tauri://localhost`, `http://tauri.localhost` e `https://tauri.localhost`
+são do app instalado (Linux/macOS e Windows), que fala com o servidor de outra origem. Sem
+`--origins`, o PocketBase aceita qualquer origem: use isso só no desenvolvimento.
+
+**Limite de requisições:** ligado por padrão (migração `1764920000`), por IP: 10 tentativas
+de senha por minuto (e 5 a cada 10 s), 10 cadastros a cada 10 min, 5 pedidos de
+confirmação, troca de e-mail ou de senha a cada 10 min, 20 pedidos de amizade a cada
+10 min e 300 requisições a cada 10 s no geral. Ajuste em `/_/` > Settings > Rate limiting.
+Atrás de um proxy reverso, informe o cabeçalho do IP real em Settings > Application > User
+IP proxy headers (ex.: `X-Forwarded-For`), senão todo mundo conta como um só IP.
 
 Com um domínio como argumento, o PocketBase emite o certificado HTTPS sozinho.
 Faça cópia de segurança de `server/pb_data`: é ali que ficam contas e mesas.
