@@ -124,6 +124,14 @@ confirmação, troca de e-mail ou de senha a cada 10 min, 20 pedidos de amizade 
 Atrás de um proxy reverso, informe o cabeçalho do IP real em Settings > Application > User
 IP proxy headers (ex.: `X-Forwarded-For`), senão todo mundo conta como um só IP.
 
+**Logs** (migração `1765400000`): o PocketBase guarda os registros de acesso por 14 dias e
+não grava o IP (Settings > Logs: "Max days retention" 14, "Enable IP logging" desligado). O
+limite de requisições continua por IP, porque conta em memória e não lê os logs. Os logs
+guardam data, método, endereço, status e user agent, sem IP nem id da conta ("Enable auth
+id logging" desligado, o padrão). Para investigar abuso, ligue temporariamente o que
+precisar e registre o motivo. A exclusão de conta grava uma linha só com o id excluído.
+Se mudar o prazo, mude também a seção 6 da política e a versão (`LEGAL_VERSION`).
+
 **Cabeçalhos de segurança** (`server/pb_hooks/seguranca.pb.js`): CSP só com as origens que o
 app usa (Google para login e Drive, Crossref, o espelho da voz se houver), HSTS (com HTTPS,
 direto ou atrás de proxy com `X-Forwarded-Proto: https`), `frame-ancestors 'none'`,

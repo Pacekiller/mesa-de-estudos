@@ -22,7 +22,7 @@ Encarregado pelo tratamento de dados pessoais (DPO): [NOME DO ENCARREGADO], e-ma
 
 **Dados sociais:** pedidos de amizade, amizades, mesas que você compartilha e o histórico desses compartilhamentos (com os nomes das duas pessoas).
 
-**Dados técnicos:** endereço IP, data e hora, navegador (user agent), endereço pedido e identificador da conta, nos registros (logs) de acesso do servidor, usados para segurança e para limitar abusos.
+**Dados técnicos:** data e hora, navegador (user agent), endereço pedido e resultado, nos registros (logs) de acesso do servidor, usados para segurança e para investigar abusos. Quando uma conta é excluída, o identificador interno dela (sem nome nem e-mail) fica nos logs pelo mesmo prazo, para refazer a exclusão caso seja preciso restaurar uma cópia de segurança. O seu endereço IP é usado só no momento da requisição, em memória, para limitar tentativas repetidas (por exemplo, de senha); ele não é gravado nos logs.
 
 **No seu dispositivo:** uma cópia da sua mesa (para abrir sem rede), as imagens e PDFs já baixados, o token de sessão e preferências de tela ficam no armazenamento do navegador ou do app instalado. No app instalado, a autorização do Google fica no cofre de senhas do sistema.
 
@@ -66,7 +66,7 @@ Alguns desses serviços ficam fora do Brasil e do Espaço Econômico Europeu (Go
 - **Cópias de segurança:** o servidor faz uma cópia diária e guarda as 7 últimas. Depois de excluída, a conta some das cópias em até 7 dias, quando a última cópia que a contém é substituída. As cópias só são usadas para recuperar o servidor em caso de falha.
 - **Imagens que nenhum widget usa:** apagadas automaticamente depois de 7 dias.
 - **Compartilhamentos vencidos:** saem automaticamente. O histórico deles fica enquanto as contas existirem e, depois da exclusão de uma conta, aparece como "conta excluída".
-- **Registros de acesso (logs):** [PRAZO, EX.: 7 DIAS] e depois são apagados.
+- **Registros de acesso (logs):** 14 dias; depois o servidor os apaga automaticamente.
 - **No seu dispositivo:** até você sair da conta escolhendo apagar os dados do dispositivo, excluir a conta ou limpar os dados do navegador/app.
 
 ## 7. Seus direitos

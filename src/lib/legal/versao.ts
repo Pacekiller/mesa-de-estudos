@@ -5,5 +5,5 @@
  * cada conta precisa aceitar de novo no próximo login. A mesma versão está no servidor, em
  * server/pb_hooks/mesa.js (LEGAL_VERSION); `npm run test:server` confere que as duas batem.
  */
-export const LEGAL_VERSION = '2026-12-17';
-export const LEGAL_DATE = '17 de dezembro de 2026';
+export const LEGAL_VERSION = '2026-12-18';
+export const LEGAL_DATE = '18 de dezembro de 2026';

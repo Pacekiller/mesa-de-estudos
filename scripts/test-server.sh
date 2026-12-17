@@ -40,6 +40,8 @@ expect "servidor novo: exige e-mail confirmado" "$(field 'd["requireVerified"]')
 code "$B/settings" -H "Authorization: $TS" >/dev/null
 expect "limite de requisições ligado" "$(field 'd["rateLimits"]["enabled"]')" True
 expect "limite de tentativas de senha configurado" "$(field '[r["maxRequests"] for r in d["rateLimits"]["rules"] if r["label"]=="*:authWithPassword"][0]')" 10
+expect "logs guardados por 14 dias" "$(field 'd["logs"]["maxDays"]')" 14
+expect "logs sem o IP" "$(field 'd["logs"]["logIP"]')" False
 for _ in $(seq 1 10); do login zed@ex.org; done
 expect "11ª tentativa de senha em 1 minuto é barrada" "$(code -X POST "$B/collections/users/auth-with-password" -d '{"identity":"zed@ex.org","password":"errada123"}')" 429
 # A bateria faz centenas de pedidos seguidos do mesmo IP: desliga o limite daqui em diante.
@@ -514,6 +516,12 @@ code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":"https://espelho.e
 H="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$PORT/api/health")"
 expect "CSP libera a origem do espelho da voz" "$(hdr Content-Security-Policy | grep -c 'https://espelho.example.org')" 1
 code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}' >/dev/null
+
+# ------------------------- logs sem IP (P2) -------------------------
+# o PocketBase grava os logs em lote; espera o lote atual
+for _ in 1 2 3 4 5 6 7 8 9 10; do code "$B/logs?perPage=500&filter=$(python3 -c 'import urllib.parse;print(urllib.parse.quote("data.type=\"request\""))')" -H "Authorization: $TS" >/dev/null; [ "$(field 'd["totalItems"] > 0')" = True ] && break; sleep 1; done
+expect "há registros de requisições" "$(field 'd["totalItems"] > 0')" True
+expect "nenhum registro guarda IP" "$(field 'sum(1 for i in d["items"] if i["data"].get("remoteIP") or i["data"].get("userIP"))')" 0
 
 # ------------------------- e-mails e lista de contas (P1) -------------------------
 code "$U/$CI" -H "Authorization: $TA" >/dev/null

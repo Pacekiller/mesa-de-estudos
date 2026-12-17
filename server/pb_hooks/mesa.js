@@ -8,7 +8,7 @@
  * Versão da Política de Privacidade e dos Termos de Uso em vigor. Tem de ser igual à de
  * src/lib/legal/versao.ts (npm run test:server confere). Trocar pede novo aceite a todos.
  */
-const LEGAL_VERSION = "2026-12-17";
+const LEGAL_VERSION = "2026-12-18";
 
 const LIMITS = {
   code: 180000,        // bytes do arquivo da extensão
