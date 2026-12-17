@@ -47,7 +47,14 @@ Para compilar e testar localmente, veja [Como compilar](Como%20compilar.md).
 ## Requisitos
 
 - Node.js 22 ou mais recente (os testes usam `--experimental-strip-types`).
-- Para o servidor: `npm run server:get` baixa o PocketBase (usa `unzip` no Linux/macOS e PowerShell no Windows).
+- Para o servidor: `npm run server:get` baixa o PocketBase da plataforma (Linux, macOS ou
+  Windows; amd64 ou arm64) para `server/`, confere o SHA-256 com o do release oficial e
+  descompacta (usa `unzip` no Linux/macOS e PowerShell no Windows). O binário não fica no Git.
+  Sem Node: `scripts/get-pocketbase.sh` (Linux/macOS, também confere o SHA-256) ou, à mão,
+  baixe `pocketbase_<versão>_<sistema>_<arquitetura>.zip` em
+  https://github.com/pocketbase/pocketbase/releases, confira com o `checksums.txt` do mesmo
+  release (`sha256sum`, ou `Get-FileHash` no PowerShell) e extraia o `pocketbase` para
+  `server/`. Outra versão: `POCKETBASE_VERSION=0.40.7 npm run server:get`.
 - Para o app instalável: Rust e as dependências de sistema do Tauri 2
   (no Linux, entre outras, `webkit2gtk-4.1`). Veja https://tauri.app/start/prerequisites/
 
