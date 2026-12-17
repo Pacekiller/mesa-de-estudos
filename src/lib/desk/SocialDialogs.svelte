@@ -20,7 +20,6 @@
   const desk = $derived(which.startsWith('share:') ? which.slice(6) : '');
   const accepted = $derived(social.friends.filter((f) => f.status === 'accepted'));
   const incoming = $derived(social.friends.filter((f) => f.status === 'pending' && !f.outgoing));
-  const outgoing = $derived(social.friends.filter((f) => f.status === 'pending' && f.outgoing));
   const deskShares = $derived(social.mine.filter((s) => s.desk === desk));
 
   $effect(() => {
@@ -43,7 +42,7 @@
     ev.preventDefault();
     busy = true;
     try {
-      msg = (await requestFriend(email.trim())) || 'Pedido enviado. Ele aparece para a outra pessoa na tela de amigos.';
+      msg = await requestFriend(email.trim());
       email = '';
     } catch (e) {
       msg = e instanceof Error ? e.message : 'Não foi possível enviar o pedido.';
@@ -89,7 +88,7 @@
 <dialog bind:this={dlg} class="social" onclose={() => (which = '')}>
   {#if which === 'friends'}
     <h2>Amigos</h2>
-    <p>Com um amigo você compartilha mesas em somente leitura. O pedido vai pelo e-mail da conta da outra pessoa neste servidor.</p>
+    <p>Com um amigo você compartilha mesas em somente leitura. O pedido vai pelo e-mail da conta da outra pessoa neste servidor. Por privacidade, o app não diz se o e-mail tem conta: os pedidos enviados só aparecem aqui quando a pessoa aceita.</p>
     <form class="row" onsubmit={sendRequest}>
       <input class="inp" type="email" required placeholder="e-mail da conta do amigo" aria-label="E-mail do amigo" bind:value={email} style="flex:1;min-width:0" />
       <button class="btn pri" type="submit" disabled={busy}>Pedir amizade</button>
@@ -110,13 +109,6 @@
     {:else}
       <p class="empty">Nenhuma amizade ainda.</p>
     {/each}
-    {#if outgoing.length}
-      <h3>Esperando resposta</h3>
-      {#each outgoing as f (f.id)}
-        <div class="so-row"><span><b>{f.name}</b> <small>{f.email}</small></span>
-          <button class="btn" type="button" onclick={() => dropFriend(f.id)}>Cancelar pedido</button></div>
-      {/each}
-    {/if}
   {:else if desk}
     <h2>Compartilhar “{deskName(desk)}”</h2>
     <p>O amigo vê a mesa ao vivo, sem poder mover, editar, fechar ou exportar nada. Widgets permanentes de outras mesas e extensões em avaliação ficam de fora; menções a widgets de outras mesas aparecem como “não compartilhado”.</p>

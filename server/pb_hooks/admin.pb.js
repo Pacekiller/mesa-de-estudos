@@ -65,3 +65,13 @@ routerAdd("POST", "/api/mesa/invites", (e) => {
   e.app.save(rec);
   return e.json(200, rec);
 }, $apis.requireAuth());
+
+/**
+ * Contas do servidor para o Administrador (nome, e-mail, papel, confirmação). Com
+ * emailVisibility desligado, a API de coleções não mostra o e-mail das outras contas.
+ */
+routerAdd("GET", "/api/mesa/accounts", (e) => {
+  if (e.auth.getString("role") !== "admin") throw new ForbiddenError("Só o Administrador lista as contas.");
+  const rows = e.app.findRecordsByFilter("users", "id != ''", "email", 10000, 0);
+  return e.json(200, rows.map((u) => ({ id: u.id, email: u.getString("email"), name: u.getString("name"), role: u.getString("role"), verified: u.getBool("verified") })));
+}, $apis.requireAuth());

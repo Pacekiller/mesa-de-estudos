@@ -135,7 +135,7 @@ export async function requestFriend(email: string): Promise<string> {
   try {
     const r = await pb.send<{ status: string }>('/api/mesa/friends', { method: 'POST', body: { email } });
     await reload();
-    return r.status === 'accepted' ? 'Vocês agora são amigos (a outra pessoa já tinha pedido).' : '';
+    return r.status === 'accepted' ? 'Vocês agora são amigos (a outra pessoa já tinha pedido).' : 'Pedido enviado. Se houver uma conta com esse e-mail neste servidor, a pessoa vê o pedido na tela de amigos; quando ela aceitar, ela aparece aqui.';
   } catch (e) {
     throw new Error(why(e, 'Não foi possível enviar o pedido.'));
   }

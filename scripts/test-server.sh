@@ -331,10 +331,18 @@ expect "admin devolve o papel" "$(code -X PATCH "$U/$BI" -H "Authorization: $TA"
 # ------------------- amigos e mesas compartilhadas (fase 5) -------------------
 FR="$B/mesa/friends"; SH="$B/mesa/shares"
 expect "pedido de amizade pelo e-mail" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"Caio@ex.org"}')" 200
-FBC="$(field 'd["id"]')"
-expect "o pedido fica pendente" "$(field 'd["status"]')" pending
-expect "pedido repetido é recusado" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"caio@ex.org"}')" 400
-expect "e-mail sem conta é recusado" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"ninguem@ex.org"}')" 404
+RESP_COM="$(cat "$TMP/out")"
+expect "resposta genérica: não revela o id do pedido" "$(field '"id" in d')" False
+expect "pedido repetido tem a mesma resposta" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"caio@ex.org"}')" 200
+expect "e-mail sem conta tem a mesma resposta (código)" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"ninguem@ex.org"}')" 200
+expect "e-mail sem conta tem a mesma resposta (corpo)" "$(cat "$TMP/out")" "$RESP_COM"
+code "$FR" -H "Authorization: $TB" >/dev/null
+expect "quem pediu não vê o pedido pendente na lista" "$(field 'len(d)')" 0
+code "$C/friendships/records" -H "Authorization: $TB" >/dev/null
+expect "nem pela API de registros" "$(field 'd["totalItems"]')" 0
+code "$FR" -H "Authorization: $TC" >/dev/null
+FBC="$(field 'd[0]["id"]')"
+expect "o pedido fica pendente para quem recebe" "$(field 'd[0]["status"]')" pending
 expect "pedir amizade a si mesma é recusado" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"bia@ex.org"}')" 400
 expect "ninguém cria amizade direto pela API" "$(code -X POST "$C/friendships/records" -H "Authorization: $TB" -d "{\"from\":\"$BI\",\"to\":\"$CI\",\"status\":\"accepted\"}")" 403
 expect "ninguém aceita pela API de registros" "$(code -X PATCH "$C/friendships/records/$FBC" -H "Authorization: $TC" -d '{"status":"accepted"}')" 403
@@ -355,6 +363,8 @@ expect "extensão em avaliação aberta na mesa" "$(code -X POST "$R" -H "Author
 expect "removido ainda citado na mesa" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(SW sh000006)" >/dev/null; code -X PATCH "$R/$(field 'd["id"]')" -H "Authorization: $TB" -d '{"gone":true,"closed":true,"data":{}}')" 200
 expect "não compartilha antes de aceitar a amizade" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"compart1\",\"friend\":\"$CI\",\"days\":7}")" 400
 expect "quem recebeu aceita" "$(code -X POST "$FR/$FBC/accept" -H "Authorization: $TC")" 200
+code "$FR" -H "Authorization: $TB" >/dev/null
+expect "depois de aceito, quem pediu vê a amizade" "$(field 'len(d) == 1 and d[0]["status"] == "accepted"')" True
 expect "aceitar de novo é recusado" "$(code -X POST "$FR/$FBC/accept" -H "Authorization: $TC")" 400
 expect "não compartilha mesa que não existe" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"naoexiste\",\"friend\":\"$CI\",\"days\":7}")" 404
 expect "não compartilha com quem não é amigo" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"compart1\",\"friend\":\"$A\",\"days\":7}")" 400
@@ -504,6 +514,19 @@ code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":"https://espelho.e
 H="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$PORT/api/health")"
 expect "CSP libera a origem do espelho da voz" "$(hdr Content-Security-Policy | grep -c 'https://espelho.example.org')" 1
 code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}' >/dev/null
+
+# ------------------------- e-mails e lista de contas (P1) -------------------------
+code "$U/$CI" -H "Authorization: $TA" >/dev/null
+expect "admin não vê o e-mail pela API de coleções" "$(field 'd.get("email","")')" ""
+code "$B/mesa/accounts" -H "Authorization: $TA" >/dev/null
+expect "admin vê os e-mails pela rota da Mesa" "$(field 'any(a["email"]=="caio@ex.org" for a in d)')" True
+expect "usuária não lista as contas" "$(code "$B/mesa/accounts" -H "Authorization: $TC")" 403
+code "$U/$CI" -H "Authorization: $TC" >/dev/null
+expect "cada um vê o próprio e-mail" "$(field 'd["email"]')" caio@ex.org
+code "$FR" -H "Authorization: $TC" >/dev/null
+code -X POST "$FR" -H "Authorization: $TC" -d '{"email":"ana@ex.org"}' >/dev/null
+code "$FR" -H "Authorization: $TA" >/dev/null
+expect "quem recebe o pedido vê o e-mail de quem pediu" "$(field '[f["email"] for f in d if not f["outgoing"]][0]')" caio@ex.org
 
 # ------------------------- exclusão de conta (P1) -------------------------
 DEL="$B/mesa/account/delete"

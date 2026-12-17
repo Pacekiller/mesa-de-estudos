@@ -168,8 +168,9 @@ export async function login(email: string, password: string): Promise<string> {
 export async function signup(name: string, email: string, password: string, invite = ''): Promise<string> {
   if (!pb) return 'Nenhum servidor configurado.';
   try {
-    // emailVisibility: quem pode ver o registro (a própria pessoa e o Administrador) vê também o e-mail.
-    await pb.collection('users').create({ name, email, password, passwordConfirm: password, role: 'user', emailVisibility: true, invite, termsVersion: LEGAL_VERSION });
+    // emailVisibility desligado: o e-mail só aparece para a própria pessoa (e, por rotas da
+    // Mesa, para o Administrador e os amigos).
+    await pb.collection('users').create({ name, email, password, passwordConfirm: password, role: 'user', emailVisibility: false, invite, termsVersion: LEGAL_VERSION });
   } catch (e: any) {
     const msg = e?.response?.message;
     if (e?.status === 403 || (msg && !e?.response?.data?.email && !e?.response?.data?.password && msg !== 'Failed to create record.')) return msg;
@@ -337,7 +338,8 @@ export async function deleteInvite(id: string) {
 /* ---- administração de papéis (somente Administrador; o servidor confere) ---- */
 export async function listAccounts(): Promise<Account[]> {
   if (!pb) return [];
-  const rows = await pb.collection('users').getFullList({ sort: 'email' });
+  // Pela rota da Mesa: a API de coleções não mostra o e-mail das outras contas.
+  const rows = await pb.send<any[]>('/api/mesa/accounts', { method: 'GET' });
   return rows.map(toAccount);
 }
 
