@@ -505,5 +505,33 @@ H="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$PORT/api/health")"
 expect "CSP libera a origem do espelho da voz" "$(hdr Content-Security-Policy | grep -c 'https://espelho.example.org')" 1
 code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}' >/dev/null
 
+# ------------------------- exclusão de conta (P1) -------------------------
+DEL="$B/mesa/account/delete"
+expect "sem login não exclui conta" "$(code -X POST "$DEL" -d '{"password":"senha12345"}')" 401
+expect "senha errada não exclui a conta" "$(code -X POST "$DEL" -H "Authorization: $TB" -d '{"password":"errada000"}')" 400
+expect "a pessoa não exclui a conta direto pela API" "$(code -X DELETE "$U/$BI" -H "Authorization: $TB")" 403
+expect "admin não exclui outra conta direto pela API" "$(code -X DELETE "$U/$BI" -H "Authorization: $TA")" 403
+expect "o único admin não se exclui" "$(code -X POST "$DEL" -H "Authorization: $TA" -d '{"password":"senha12345"}')" 400
+sq() { python3 - "$TMP/data/data.db" "$1" <<'PYQ'
+import sqlite3,sys
+print(sqlite3.connect(sys.argv[1]).execute(sys.argv[2]).fetchone()[0])
+PYQ
+}
+expect "antes: a conta tem widgets" "$(sq "SELECT COUNT(*) > 0 FROM widgets WHERE owner='$BI'")" 1
+expect "antes: a conta aparece nos históricos" "$(sq "SELECT COUNT(*) > 0 FROM share_audit WHERE owner='$BI' OR friend='$BI'")" 1
+FIDS="$(sq "SELECT COALESCE(group_concat(id,' '),'') FROM files WHERE owner='$BI' AND storage='server'")"
+expect "antes: a conta tem arquivos no disco" "$(for f in $FIDS; do find "$TMP/data/storage" -type d -name "$f"; done | wc -l | tr -d ' ' | sed 's/^0$/nenhum/;s/^[1-9][0-9]*$/sim/')" sim
+expect "a pessoa exclui a própria conta com a senha" "$(code -X POST "$DEL" -H "Authorization: $TB" -d '{"password":"senha12345"}')" 200
+expect "a conta sumiu" "$(sq "SELECT COUNT(*) FROM users WHERE id='$BI'")" 0
+expect "widgets, mesas, arquivos e listas sumiram" "$(sq "SELECT (SELECT COUNT(*) FROM widgets WHERE owner='$BI')+(SELECT COUNT(*) FROM desks WHERE owner='$BI')+(SELECT COUNT(*) FROM files WHERE owner='$BI')+(SELECT COUNT(*) FROM ideas WHERE owner='$BI')+(SELECT COUNT(*) FROM refs WHERE owner='$BI')+(SELECT COUNT(*) FROM annots WHERE owner='$BI')")" 0
+expect "extensões da conta sumiram" "$(sq "SELECT COUNT(*) FROM extensions WHERE owner='$BI'")" 0
+expect "amizades e compartilhamentos sumiram" "$(sq "SELECT (SELECT COUNT(*) FROM friendships WHERE \"from\"='$BI' OR \"to\"='$BI')+(SELECT COUNT(*) FROM desk_shares WHERE owner='$BI' OR friend='$BI')")" 0
+expect "históricos sem o id da conta" "$(sq "SELECT (SELECT COUNT(*) FROM ext_audit WHERE owner='$BI' OR actor='$BI')+(SELECT COUNT(*) FROM share_audit WHERE owner='$BI' OR friend='$BI' OR actor='$BI')+(SELECT COUNT(*) FROM invites WHERE usedBy='$BI' OR createdBy='$BI')")" 0
+expect "históricos sem o nome da conta" "$(sq "SELECT COUNT(*) FROM share_audit WHERE ownerName LIKE 'Bia%' OR friendName LIKE 'Bia%'")" 0
+expect "históricos mostram conta excluída" "$(sq "SELECT COUNT(*) > 0 FROM share_audit WHERE ownerName='conta excluída' OR friendName='conta excluída'")" 1
+expect "a outra pessoa continua vendo o histórico" "$(code "$C/share_audit/records" -H "Authorization: $TC" >/dev/null; field 'd["totalItems"] > 0')" True
+expect "conta excluída não entra mais" "$(code -X POST "$B/collections/users/auth-with-password" -d '{"identity":"bia@ex.org","password":"senha12345"}')" 400
+expect "os arquivos da conta saíram do disco" "$(for f in $FIDS; do find "$TMP/data/storage" -type d -name "$f"; done | wc -l | tr -d ' ')" 0
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

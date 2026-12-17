@@ -9,6 +9,7 @@
   import { closeShared, shared, social, socialUi } from '../core/social.svelte';
   import { goToLogin, logout, session } from '../core/session.svelte';
   import { legalUi } from '../legal/legal.svelte';
+  import { accountUi } from '../auth/AccountDialog.svelte';
   import { ROLE_LABEL } from '../core/types';
   import { isTauri } from '../core/util';
   import LookPanel from './LookPanel.svelte';
@@ -160,6 +161,9 @@
   <div class="menu right" role="menu" style="top:52px">
     {#if session.user}
       <div class="who"><b>{session.user.name || session.user.email}</b>{session.user.email} · {ROLE_LABEL[session.user.role]}</div>
+      {#if !session.offline}
+        <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; accountUi.open = true; }}>Minha conta</button></div>
+      {/if}
       {#if social.ready}
         <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; socialUi.which = 'friends'; }}>Amigos{social.friends.some((f) => f.status === 'pending' && !f.outgoing) ? ' (pedido novo)' : ''}</button></div>
       {/if}

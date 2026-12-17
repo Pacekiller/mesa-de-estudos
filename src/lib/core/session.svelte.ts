@@ -185,6 +185,32 @@ export function logout() {
   session.mode = session.serverOk ? 'login' : 'local';
 }
 
+/**
+ * Sai da conta e apaga deste dispositivo os dados dela (cópia da mesa, alterações por enviar,
+ * imagens e PDFs baixados). Recarrega a página para nenhuma sincronização em andamento gravar
+ * de novo depois da limpeza.
+ */
+export async function logoutAndPurge(userId: string) {
+  logout();
+  try {
+    const { localStore } = await import('./localstore');
+    await (await localStore()).purgeAccount(userId);
+  } catch {}
+  location.reload();
+}
+
+/** Exclui a conta no servidor (confirma a senha). Devolve '' ou a mensagem do problema. */
+export async function deleteAccount(password: string): Promise<string> {
+  if (!pb || !session.user) return 'Sem conexão com o servidor.';
+  try {
+    await pb.send('/api/mesa/account/delete', { method: 'POST', body: { password } });
+    return '';
+  } catch (e: any) {
+    if (e?.status === 429) return 'Muitas tentativas seguidas. Aguarde alguns minutos.';
+    return e?.response?.message || 'Não foi possível excluir a conta agora. Tente de novo.';
+  }
+}
+
 /** Usar sem conta: tudo fica neste dispositivo. */
 export function useLocal() {
   try {
