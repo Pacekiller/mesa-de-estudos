@@ -194,8 +194,10 @@ confirmei**. O superusuário pode marcar uma conta como confirmada no painel.
 A Política de Privacidade e os Termos de Uso ficam em `src/lib/legal/privacidade.md` e
 `src/lib/legal/termos.md` (Markdown simples: títulos, parágrafos, listas, tabelas, negrito).
 Abrem com ou sem login (rodapé da tela de entrada, menu da conta > Privacidade e termos) e
-pelos endereços públicos `https://seu-dominio/#privacidade` e `#termos` (use o primeiro como
-link da política no Google Cloud Console). Antes de publicar, **preencha os trechos entre
+pelos endereços `https://seu-dominio/#privacidade` e `#termos`. O build também gera páginas
+estáticas, sem JavaScript: `/sobre/` (página inicial pública: o que a Mesa faz e como usa a
+conta Google), `/privacidade/` e `/termos/`. Use essas três no Google Cloud Console (veja
+`docs/privacidade/google-verificacao.md`, o checklist para sair do modo Teste). Antes de publicar, **preencha os trechos entre
 colchetes** (`[NOME DO CONTROLADOR]`, `[E-MAIL DO ENCARREGADO]` etc.), que aparecem
 destacados. Ao mudar um texto de forma relevante, troque `LEGAL_VERSION` em
 `src/lib/legal/versao.ts` **e** em `server/pb_hooks/mesa.js`: cada conta aceita de novo no
@@ -216,7 +218,8 @@ Direitos de quem usa (LGPD art. 18 / GDPR arts. 15-22), direto no app:
 
 Documentos internos de quem opera o servidor, em `docs/privacidade/`: `ropa.md` (registro
 das operações de tratamento), `incidentes.md` (plano de resposta a incidentes, com o comando
-`mesa-revogar-sessoes`) e `operadores.md` (operadores, DPAs e regiões). Preencha os trechos
+`mesa-revogar-sessoes`), `operadores.md` (operadores, DPAs e regiões) e
+`google-verificacao.md` (publicar o app no Google). Preencha os trechos
 entre colchetes antes de abrir ao público.
 
 ## App instalável
@@ -242,6 +245,9 @@ No [Google Cloud Console](https://console.cloud.google.com/):
    - em **Acesso a dados**, adicione os escopos `openid`, `email` e `.../auth/drive.file`.
      Nenhum deles é "sensível" para o Google, o que simplifica a verificação do app. (Até a
      0.7.0 a Mesa pedia também `.../auth/calendar.readonly`; ele pode ser removido.)
+   - para sair do modo Teste (sem limite de 100 pessoas e sem a autorização vencer em 7 dias),
+     siga `docs/privacidade/google-verificacao.md`: domínio verificado, página inicial
+     `/sobre/`, política `/privacidade/`, termos `/termos/` e verificação da marca.
 4. **Google Auth Platform → Clientes → Criar cliente**:
    - tipo **App para computador**: copie o **ID do cliente** e a **chave secreta** (o app
      instalado usa os dois; o Google trata essa chave como pública). O servidor só entrega a

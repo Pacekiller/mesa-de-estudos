@@ -1,6 +1,7 @@
 <script lang="ts">
   import { login, session, signup, useLocal } from '../core/session.svelte';
   import { legalUi } from '../legal/legal.svelte';
+  import { isTauri } from '../core/util';
 
   let { onserver }: { onserver: () => void } = $props();
   let creating = $state(false);
@@ -52,7 +53,7 @@
       <button class="linkbtn" type="button" onclick={useLocal}>Usar sem conta, só neste dispositivo</button>
     </div>
     <p>Servidor: {session.serverUrl} · <button class="linkbtn" type="button" onclick={onserver}>trocar</button></p>
-    <p class="sub" style="font-size:12px;color:var(--muted)"><button class="linkbtn" type="button" onclick={() => (legalUi.doc = 'privacidade')}>Política de Privacidade</button> · <button class="linkbtn" type="button" onclick={() => (legalUi.doc = 'termos')}>Termos de Uso</button></p>
+    <p class="sub" style="font-size:12px;color:var(--muted)"><button class="linkbtn" type="button" onclick={() => (legalUi.doc = 'privacidade')}>Política de Privacidade</button> · <button class="linkbtn" type="button" onclick={() => (legalUi.doc = 'termos')}>Termos de Uso</button>{#if !isTauri()} · <a href="/sobre/">Sobre a Mesa</a>{/if}</p>
   </div>
 </div>
 
