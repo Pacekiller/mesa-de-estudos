@@ -7,7 +7,9 @@
   import { mapView } from './mapview.svelte';
   import { focusSide, setSide, sideUi } from './sidebar.svelte';
   import { closeShared, shared, social, socialUi } from '../core/social.svelte';
-  import { goToLogin, logout, session } from '../core/session.svelte';
+  import { goToLogin, logout, logoutAndPurge, session } from '../core/session.svelte';
+  import { localStore } from '../core/localstore';
+  import { ask } from '../ui/dialogs.svelte';
   import { legalUi } from '../legal/legal.svelte';
   import { accountUi } from '../auth/AccountDialog.svelte';
   import { ROLE_LABEL } from '../core/types';
@@ -18,6 +20,27 @@
   import ShortcutsDialog from './ShortcutsDialog.svelte';
   import { canFloat, floatUi, hideDesk } from '../float/float.svelte';
   import { comboFor, keysUi, matches, typing } from '../core/shortcuts.svelte';
+
+  /**
+   * Sair: por padrão apaga deste dispositivo os dados da conta (computador compartilhado);
+   * quem usa o próprio dispositivo pode manter a cópia para abrir sem rede.
+   */
+  async function signOut() {
+    const user = session.user;
+    if (!user) return logout();
+    let pending = 0;
+    try {
+      pending = await (await localStore()).pendingFor(user.id);
+    } catch {}
+    const warn = pending ? ` Atenção: ${pending === 1 ? '1 alteração ainda não subiu' : `${pending} alterações ainda não subiram`} ao servidor${session.offline ? ' (sem conexão)' : ''}; apagar agora as perde.` : '';
+    const r = await ask(
+      'Sair da conta',
+      'Apagar deste dispositivo a cópia da sua mesa, das listas e das imagens e PDFs baixados? A conta e tudo o que já está no servidor continuam lá. Se este dispositivo é só seu, você pode manter a cópia para abrir mais rápido e sem rede.' + warn,
+      [[pending ? 'keep' : 'purge', pending ? 'Sair e manter a cópia' : 'Sair e apagar deste dispositivo', 'pri'], [pending ? 'purge' : 'keep', pending ? 'Sair e apagar mesmo assim' : 'Sair e manter a cópia', pending ? 'danger' : undefined], ['', 'Cancelar']]
+    );
+    if (r === 'purge') await logoutAndPurge(user.id);
+    else if (r === 'keep') logout();
+  }
 
   let { scroller, onbackup, onusers, onserver, onexts }: {
     scroller?: HTMLElement;
@@ -173,7 +196,7 @@
       {#if session.user.role === 'admin'}
         <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; onusers(); }}>Administração</button></div>
       {/if}
-      <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; logout(); }}>Sair</button></div>
+      <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; void signOut(); }}>Sair</button></div>
     {:else}
       <div class="who"><b>Sem conta</b>A mesa fica só neste dispositivo.</div>
       {#if session.serverOk}
