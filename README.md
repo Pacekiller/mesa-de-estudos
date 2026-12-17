@@ -92,7 +92,7 @@ npm run test:tts       # texto da leitura em voz alta (frases, hifenização, id
 npm run test:calc      # calculadora
 npm run test:ficha     # regras da ABNT do Fichamento
 npm run test:temas     # temas: prontos, contraste, derivar, validar
-npm run test:server    # 304 conferências das regras de acesso, num banco temporário
+npm run test:server    # 349 conferências das regras de acesso, num banco temporário
 ```
 
 O CI (`.github/workflows/ci.yml`) roda as mesmas a cada push. Os comandos de build e de
@@ -162,6 +162,19 @@ colchetes** (`[NOME DO CONTROLADOR]`, `[E-MAIL DO ENCARREGADO]` etc.), que apare
 destacados. Ao mudar um texto de forma relevante, troque `LEGAL_VERSION` em
 `src/lib/legal/versao.ts` **e** em `server/pb_hooks/mesa.js`: cada conta aceita de novo no
 próximo login.
+
+Direitos de quem usa (LGPD art. 18 / GDPR arts. 15-22), direto no app:
+
+- **Acesso e portabilidade:** Backup > Baixar backup (.zip com tudo) e "Exportar .bib".
+- **Correção:** menu da conta > Minha conta: nome e troca de e-mail (link de confirmação no
+  endereço novo; precisa de SMTP e da Application URL).
+- **Eliminação:** Minha conta > Excluir minha conta, com a senha. Apaga a conta, as mesas,
+  os arquivos, as extensões, as amizades e os compartilhamentos; nos históricos de outras
+  pessoas fica "conta excluída". O único Administrador precisa promover outro antes. As
+  cópias de segurança diárias (7 últimas) deixam de ter a conta em até 7 dias.
+- **Sair da conta** pergunta se apaga deste dispositivo a cópia da mesa e dos arquivos.
+- **Amigos:** o pedido de amizade não revela se o e-mail tem conta; os e-mails das contas
+  não aparecem na API (o Administrador os vê em Administração).
 
 ## App instalável
 
