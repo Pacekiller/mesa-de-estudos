@@ -92,7 +92,7 @@ npm run test:tts       # texto da leitura em voz alta (frases, hifenização, id
 npm run test:calc      # calculadora
 npm run test:ficha     # regras da ABNT do Fichamento
 npm run test:temas     # temas: prontos, contraste, derivar, validar
-npm run test:server    # 349 conferências das regras de acesso, num banco temporário
+npm run test:server    # 358 conferências das regras de acesso, num banco temporário
 ```
 
 O CI (`.github/workflows/ci.yml`) roda as mesmas a cada push. Os comandos de build e de
@@ -213,6 +213,11 @@ Direitos de quem usa (LGPD art. 18 / GDPR arts. 15-22), direto no app:
 - **Sair da conta** pergunta se apaga deste dispositivo a cópia da mesa e dos arquivos.
 - **Amigos:** o pedido de amizade não revela se o e-mail tem conta; os e-mails das contas
   não aparecem na API (o Administrador os vê em Administração).
+
+Documentos internos de quem opera o servidor, em `docs/privacidade/`: `ropa.md` (registro
+das operações de tratamento), `incidentes.md` (plano de resposta a incidentes, com o comando
+`mesa-revogar-sessoes`) e `operadores.md` (operadores, DPAs e regiões). Preencha os trechos
+entre colchetes antes de abrir ao público.
 
 ## App instalável
 
