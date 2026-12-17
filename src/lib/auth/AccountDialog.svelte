@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  import { deleteAccount, logoutAndPurge, session } from '../core/session.svelte';
+  import { deleteAccount, logoutAndPurge, requestEmailChange, session, updateName } from '../core/session.svelte';
   import { disconnect, google } from '../core/google.svelte';
   import { legalUi } from '../legal/legal.svelte';
 
@@ -13,15 +13,39 @@
   let delPass = $state('');
   let delMsg = $state('');
   let busy = $state(false);
+  let name = $state('');
+  let nameMsg = $state('');
+  let newEmail = $state('');
+  let emailMsg = $state('');
 
   $effect(() => {
     if (accountUi.open && !dlg.open) {
       delOpen = false;
       delPass = '';
       delMsg = '';
+      name = session.user?.name ?? '';
+      nameMsg = '';
+      newEmail = '';
+      emailMsg = '';
       dlg.showModal();
     } else if (!accountUi.open && dlg.open) dlg.close();
   });
+
+  async function saveName(ev: SubmitEvent) {
+    ev.preventDefault();
+    busy = true;
+    nameMsg = (await updateName(name)) || 'Nome salvo.';
+    busy = false;
+  }
+
+  async function changeEmail(ev: SubmitEvent) {
+    ev.preventDefault();
+    busy = true;
+    const err = await requestEmailChange(newEmail);
+    emailMsg = err || `Enviamos um link de confirmação para ${newEmail.trim()}. Abra-o e confirme com a sua senha; até lá, o e-mail da conta continua ${session.user?.email}. Depois da troca, entre de novo com o e-mail novo.`;
+    if (!err) newEmail = '';
+    busy = false;
+  }
 
   async function doDelete(ev: SubmitEvent) {
     ev.preventDefault();
@@ -43,6 +67,22 @@
   <h2 id="ac-title">Minha conta</h2>
   {#if session.user}
     <p><b>{session.user.name || '(sem nome)'}</b> · {session.user.email}</p>
+
+    <h3>Nome</h3>
+    <form class="form ac-row" onsubmit={saveName}>
+      <label for="ac-name" class="sr">Nome</label>
+      <input class="inp" id="ac-name" type="text" autocomplete="name" maxlength="80" required bind:value={name} />
+      <button class="btn" type="submit" disabled={busy || !name.trim() || name.trim() === session.user.name}>Salvar nome</button>
+    </form>
+    {#if nameMsg}<p role="status">{nameMsg}</p>{/if}
+
+    <h3>E-mail</h3>
+    <form class="form ac-row" onsubmit={changeEmail}>
+      <label for="ac-email" class="sr">Novo e-mail</label>
+      <input class="inp" id="ac-email" type="email" autocomplete="email" placeholder="novo e-mail" required bind:value={newEmail} />
+      <button class="btn" type="submit" disabled={busy || !newEmail.trim()}>Trocar e-mail</button>
+    </form>
+    {#if emailMsg}<p role="status">{emailMsg}</p>{/if}
 
     <h3>Seus dados</h3>
     <ul class="g-notes">
@@ -78,6 +118,9 @@
 </dialog>
 
 <style>
+  .ac-row { display: flex; gap: 8px; align-items: center; }
+  .ac-row .inp { flex: 1; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .ac-del { border: 1px solid var(--warn); border-radius: 8px; padding: 10px; }
   .g-notes { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); display: grid; gap: 4px; }
 </style>

@@ -200,6 +200,40 @@ export async function logoutAndPurge(userId: string) {
   location.reload();
 }
 
+/** Troca o nome da conta. Devolve '' ou a mensagem do problema. */
+export async function updateName(name: string): Promise<string> {
+  if (!pb || !session.user) return 'Sem conexão com o servidor.';
+  const clean = name.trim().slice(0, 80);
+  if (!clean) return 'Informe um nome.';
+  try {
+    const r = await pb.collection('users').update(session.user.id, { name: clean });
+    session.user.name = (r as any).name ?? clean;
+    return '';
+  } catch (e: any) {
+    return e?.response?.message || 'Não foi possível salvar o nome.';
+  }
+}
+
+/**
+ * Pede a troca de e-mail: o PocketBase manda um link de confirmação para o endereço novo
+ * (que pede a senha). O e-mail só muda depois de confirmado, e aí é preciso entrar de novo.
+ */
+export async function requestEmailChange(newEmail: string): Promise<string> {
+  if (!pb || !session.user) return 'Sem conexão com o servidor.';
+  const clean = newEmail.trim().toLowerCase();
+  if (!clean || clean.indexOf('@') < 1) return 'Informe um e-mail válido.';
+  if (clean === session.user.email.toLowerCase()) return 'Este já é o e-mail da conta.';
+  try {
+    await pb.collection('users').requestEmailChange(clean);
+    return '';
+  } catch (e: any) {
+    if (e?.status === 429) return 'Muitos pedidos seguidos. Aguarde alguns minutos.';
+    const data = e?.response?.data;
+    if (data?.newEmail) return 'Este e-mail não pode ser usado (é inválido ou já tem conta).';
+    return 'Não foi possível pedir a troca agora. O servidor pode estar sem envio de e-mails configurado.';
+  }
+}
+
 /** Exclui a conta no servidor (confirma a senha). Devolve '' ou a mensagem do problema. */
 export async function deleteAccount(password: string): Promise<string> {
   if (!pb || !session.user) return 'Sem conexão com o servidor.';

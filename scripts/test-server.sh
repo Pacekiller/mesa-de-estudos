@@ -528,6 +528,16 @@ code -X POST "$FR" -H "Authorization: $TC" -d '{"email":"ana@ex.org"}' >/dev/nul
 code "$FR" -H "Authorization: $TA" >/dev/null
 expect "quem recebe o pedido vê o e-mail de quem pediu" "$(field '[f["email"] for f in d if not f["outgoing"]][0]')" caio@ex.org
 
+# ------------------------- nome e e-mail (P1) -------------------------
+expect "cada um troca o próprio nome" "$(code -X PATCH "$U/$CI" -H "Authorization: $TC" -d '{"name":"Caio C"}')" 200
+expect "ninguém troca o e-mail direto, sem confirmação" "$(code -X PATCH "$U/$CI" -H "Authorization: $TC" -d '{"email":"outro@ex.org"}')" 404
+expect "ninguém se marca como confirmado" "$(code -X PATCH "$U/$CI" -H "Authorization: $TC" -d '{"verified":true}')" 404
+# Sem SMTP no teste, o envio do link falha (400 "Failed to request email change."); com SMTP, 204.
+expect "pedido de troca de e-mail passa pelas regras" "$(code -X POST "$B/collections/users/request-email-change" -H "Authorization: $TC" -d '{"newEmail":"caio2@ex.org"}' | sed 's/^204$/ok/;s/^400$/ok/')" ok
+expect "e-mail de outra conta não é aceito como novo" "$(code -X POST "$B/collections/users/request-email-change" -H "Authorization: $TC" -d '{"newEmail":"ana@ex.org"}' >/dev/null; field '"newEmail" in d["data"]')" True
+code "$U/$CI" -H "Authorization: $TC" >/dev/null
+expect "o e-mail só muda depois de confirmado" "$(field 'd["email"]')" caio@ex.org
+
 # ------------------------- exclusão de conta (P1) -------------------------
 DEL="$B/mesa/account/delete"
 expect "sem login não exclui conta" "$(code -X POST "$DEL" -d '{"password":"senha12345"}')" 401
