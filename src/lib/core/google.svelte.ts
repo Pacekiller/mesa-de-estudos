@@ -163,7 +163,8 @@ export async function initGoogle() {
   const pref = user?.prefs?.pdfTo;
   if (!pb || !user || session.mode !== 'server' || session.offline) return;
   try {
-    google.config = await pb.send('/api/mesa/google', { method: 'GET', requestKey: null });
+    // A chave do cliente de computador só vem para o app instalado (ver admin.pb.js).
+    google.config = await pb.send('/api/mesa/google', { method: 'GET', requestKey: null, query: isDesktop() ? { client: 'desktop' } : {} });
   } catch {
     return;
   }

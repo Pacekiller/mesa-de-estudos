@@ -63,7 +63,23 @@ npm run dev            # interface em http://localhost:5173 (encaminha /api ao s
 
 Sem o servidor rodando, a interface abre no modo "só neste dispositivo".
 
-A primeira conta criada vira **Administrador**; as seguintes entram como **Usuário**.
+Nenhum cadastro vira **Administrador** sozinho: toda conta nova entra como **Usuário**.
+O primeiro Administrador é criado por quem opera o servidor, no terminal:
+
+```bash
+# conta que já existe: só promove
+./server/pocketbase mesa-admin voce@exemplo.org --dir server/pb_data --hooksDir server/pb_hooks
+# conta nova: a senha vem da variável de ambiente (não fica no histórico do terminal)
+read -rs MESA_ADMIN_SENHA && export MESA_ADMIN_SENHA
+./server/pocketbase mesa-admin voce@exemplo.org --dir server/pb_data --hooksDir server/pb_hooks
+unset MESA_ADMIN_SENHA
+```
+
+Outra forma: no painel `/_/`, autenticado como superusuário, crie a conta em `users` com
+`role = admin` (o superusuário pode escolher o papel).
+
+O servidor começa com o **cadastro por convite**: o Administrador gera convites em
+Conta > Administração e pode abrir ou fechar o cadastro ali mesmo.
 O painel do PocketBase fica em `http://127.0.0.1:8090/_/` (crie o superusuário com
 `./server/pocketbase superuser upsert EMAIL SENHA --dir server/pb_data`).
 
@@ -76,7 +92,7 @@ npm run test:tts       # texto da leitura em voz alta (frases, hifenização, id
 npm run test:calc      # calculadora
 npm run test:ficha     # regras da ABNT do Fichamento
 npm run test:temas     # temas: prontos, contraste, derivar, validar
-npm run test:server    # 259 conferências das regras de acesso, num banco temporário
+npm run test:server    # 304 conferências das regras de acesso, num banco temporário
 ```
 
 O CI (`.github/workflows/ci.yml`) roda as mesmas a cada push. Os comandos de build e de
@@ -90,11 +106,50 @@ O PocketBase serve a aplicação e a API na mesma origem:
 npm run build
 ./server/pocketbase serve mesa.exemplo.org \
   --dir server/pb_data --migrationsDir server/pb_migrations \
-  --hooksDir server/pb_hooks --publicDir dist
+  --hooksDir server/pb_hooks --publicDir dist \
+  --origins https://mesa.exemplo.org,tauri://localhost,http://tauri.localhost,https://tauri.localhost
 ```
+
+Ou, com o mesmo efeito: `MESA_HTTP=mesa.exemplo.org MESA_ORIGINS=... npm run server`.
+
+**CORS (`--origins`):** só essas origens chamam a API a partir de outro site. A primeira é o
+próprio endereço; as `tauri://localhost`, `http://tauri.localhost` e `https://tauri.localhost`
+são do app instalado (Linux/macOS e Windows), que fala com o servidor de outra origem. Sem
+`--origins`, o PocketBase aceita qualquer origem: use isso só no desenvolvimento.
+
+**Limite de requisições:** ligado por padrão (migração `1764920000`), por IP: 10 tentativas
+de senha por minuto (e 5 a cada 10 s), 10 cadastros a cada 10 min, 5 pedidos de
+confirmação, troca de e-mail ou de senha a cada 10 min, 20 pedidos de amizade a cada
+10 min e 300 requisições a cada 10 s no geral. Ajuste em `/_/` > Settings > Rate limiting.
+Atrás de um proxy reverso, informe o cabeçalho do IP real em Settings > Application > User
+IP proxy headers (ex.: `X-Forwarded-For`), senão todo mundo conta como um só IP.
+
+**Cabeçalhos de segurança** (`server/pb_hooks/seguranca.pb.js`): CSP só com as origens que o
+app usa (Google para login e Drive, Crossref, o espelho da voz se houver), HSTS (com HTTPS,
+direto ou atrás de proxy com `X-Forwarded-Proto: https`), `frame-ancestors 'none'`,
+`X-Content-Type-Options`, `Referrer-Policy: strict-origin` e `Permissions-Policy` sem câmera,
+microfone e localização. Um serviço externo novo no app precisa entrar na CSP desse arquivo.
 
 Com um domínio como argumento, o PocketBase emite o certificado HTTPS sozinho.
 Faça cópia de segurança de `server/pb_data`: é ali que ficam contas e mesas.
+
+### E-mail (SMTP) e confirmação de conta
+
+O servidor exige **e-mail confirmado** para gravar (padrão desde a P0 de privacidade; o
+Administrador grava sempre e pode desligar a exigência em Conta > Administração). Para os
+e-mails de confirmação saírem, no painel `/_/`:
+
+1. **Settings > Application**: em **Application URL**, o endereço público
+   (`https://mesa.exemplo.org`). O link de confirmação usa esse endereço.
+2. **Settings > Mail settings**: nome e endereço do remetente; ligue **Use SMTP mail server**
+   e informe servidor, porta (587 com STARTTLS ou 465 com TLS), usuário e senha do provedor
+   (o do seu domínio, ou um serviço como Amazon SES, Brevo, Mailgun, Postmark). Use
+   **Send test email** para conferir.
+3. Opcional: em **Collections > users > Options > Mail templates**, traduza os textos.
+
+Sem SMTP, as contas novas não conseguem confirmar o e-mail (a mesa delas fica só no
+dispositivo). A conta ainda não confirmada vê um aviso com **Reenviar e-mail** e **Já
+confirmei**. O superusuário pode marcar uma conta como confirmada no painel.
 
 ## App instalável
 
@@ -121,14 +176,19 @@ No [Google Cloud Console](https://console.cloud.google.com/):
      0.7.0 a Mesa pedia também `.../auth/calendar.readonly`; ele pode ser removido.)
 4. **Google Auth Platform → Clientes → Criar cliente**:
    - tipo **App para computador**: copie o **ID do cliente** e a **chave secreta** (o app
-     instalado usa os dois; o Google trata essa chave como pública);
+     instalado usa os dois; o Google trata essa chave como pública). O servidor só entrega a
+     chave secreta ao app instalado (`GET /api/mesa/google?client=desktop` com a origem do
+     Tauri), nunca a quem usa a web;
    - tipo **Aplicativo da Web**: em **Origens JavaScript autorizadas**, informe o endereço do
      servidor da Mesa (por exemplo, `https://mesa.exemplo.com`; para testes,
      `http://localhost:8090`). A web exige HTTPS, exceto em `localhost`. Não é preciso URI
      de redirecionamento.
 5. **APIs e serviços → Credenciais → Criar credenciais → Chave de API** (usada pelo seletor
-   do Drive na web). Recomendado restringir: em **Sites**, o endereço do servidor (`/*`) e
-   `https://docs.google.com/*`; em **APIs**, Google Picker API e Google Drive API.
+   do Drive na web). **Restrinja a chave** (ela vai para o navegador de qualquer conta
+   logada): em **Restrições de aplicativo → Sites (referenciadores HTTP)**, só o endereço do
+   servidor (`https://mesa.exemplo.org/*`) e `https://docs.google.com/*`; em **Restrições de
+   API**, só Google Picker API e Google Drive API. O servidor manda `Referrer-Policy:
+   strict-origin`, que envia a origem que essa restrição confere.
 6. **IAM e administrador → Configurações**: anote o **Número do projeto**.
 7. Na Mesa: **menu da conta → Administração → Google**, preencha os cinco campos e salve.
 
@@ -245,7 +305,8 @@ src/
 server/
   pb_migrations/           coleções e regras de acesso, uma migração por fase
   pb_hooks/
-    papeis.pb.js           cadastro: primeira conta Administrador, convites, cadastro fechado
+    papeis.pb.js           cadastro: sempre como Usuário, convites, cadastro fechado
+    comandos.pb.js         comando `pocketbase mesa-admin EMAIL` (cria/promove o Administrador)
     admin.pb.js            configuração pública, credenciais do Google e convites
     extensoes.pb.js        rotas /api/mesa/ext e limites dos widgets de extensão
     arquivos.pb.js         imagens e PDFs: tamanho real e cota no envio, uso da conta, limpeza

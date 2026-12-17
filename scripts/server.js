@@ -15,14 +15,23 @@ if (!existsSync(bin)) {
   process.exit(1);
 }
 
+// CORS: origens que podem chamar a API de outra origem, separadas por vírgula (ex.:
+// MESA_ORIGINS="https://mesa.exemplo.org,tauri://localhost,http://tauri.localhost,https://tauri.localhost").
+// Sem a variável, vale o padrão do PocketBase (qualquer origem), cômodo só no desenvolvimento.
+const origins = (process.env.MESA_ORIGINS ?? '').trim();
+// MESA_HTTP: endereço ou domínio do serve (ex.: "mesa.exemplo.org" para HTTPS automático).
+const http = (process.env.MESA_HTTP ?? '').trim();
+
 const child = spawn(
   bin,
   [
     'serve',
+    ...(http ? [http] : []),
     '--dir', 'server/pb_data',
     '--migrationsDir', 'server/pb_migrations',
     '--hooksDir', 'server/pb_hooks',
-    '--publicDir', 'dist'
+    '--publicDir', 'dist',
+    ...(origins ? ['--origins', origins] : [])
   ],
   { cwd: root, stdio: 'inherit' }
 );

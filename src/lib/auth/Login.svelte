@@ -22,7 +22,10 @@
 <div class="login">
   <div class="login-card">
     <h1>Mesa de Estudos</h1>
-    <p>{creating ? (session.config.firstRun ? 'Esta é a primeira conta do servidor: ela será o Administrador.' : 'Crie sua conta para guardar a mesa no servidor.') : 'Entre para abrir a sua mesa em qualquer dispositivo.'}</p>
+    <p>{creating ? 'Crie sua conta para guardar a mesa no servidor.' : 'Entre para abrir a sua mesa em qualquer dispositivo.'}</p>
+    {#if session.config.firstRun}
+      <p class="sub" style="font-size:13px;color:var(--muted)">Este servidor ainda não tem Administrador. Quem opera o servidor cria o primeiro com o comando <code>pocketbase mesa-admin</code> (veja o README).</p>
+    {/if}
     <form class="form" onsubmit={submit}>
       {#if creating && mode === 'invite'}
         <label for="lg-invite">Código de convite<input class="inp" id="lg-invite" type="text" autocomplete="off" bind:value={invite} required maxlength="40" /></label>

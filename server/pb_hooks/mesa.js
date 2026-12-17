@@ -203,7 +203,7 @@ function checkAccountRecord(app, record, isNew) {
 
 /** Opções do servidor (registro único de mesa_settings), com padrões seguros se faltar. */
 function settings(app) {
-  const d = { signup: "open", requireVerified: false, maxWidgets: 300, maxDataMB: 50, maxPdfMB: 30, ttsModelUrl: "", google: { webClientId: "", desktopClientId: "", desktopSecret: "", apiKey: "", appId: "" } };
+  const d = { signup: "invite", requireVerified: true, maxWidgets: 300, maxDataMB: 50, maxPdfMB: 30, ttsModelUrl: "", google: { webClientId: "", desktopClientId: "", desktopSecret: "", apiKey: "", appId: "" } };
   try {
     const r = app.findRecordById("mesa_settings", "mesasettings000");
     d.signup = r.getString("signup") || d.signup;

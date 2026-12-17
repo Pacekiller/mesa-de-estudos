@@ -6,6 +6,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PB="${POCKETBASE_BIN:-$ROOT/server/pocketbase}"
 PORT=8099
 TMP="$(mktemp -d)"
+DIRS=(--dir "$TMP/data" --migrationsDir "$ROOT/server/pb_migrations" --hooksDir "$ROOT/server/pb_hooks")
+# Superusuário do banco de teste (o painel /_/ e a API de configurações).
+"$PB" superuser upsert root@ex.org senhaRoot12345 --dir "$TMP/data" >/dev/null 2>&1
 "$PB" serve --http "127.0.0.1:$PORT" --dir "$TMP/data" \
   --migrationsDir "$ROOT/server/pb_migrations" --hooksDir "$ROOT/server/pb_hooks" >"$TMP/log" 2>&1 &
 PID=$!
@@ -23,8 +26,37 @@ signup() { code -X POST "$B/collections/users/records" -d "{\"email\":\"$1\",\"p
 login() { code -X POST "$B/collections/users/auth-with-password" -d "{\"identity\":\"$1\",\"password\":\"senha12345\"}" >/dev/null; }
 widget() { echo "{\"id\":\"$1\",\"key\":\"${3:-$1}\",\"owner\":\"$2\",\"type\":\"sticky\",\"title\":\"n\",\"x\":1,\"y\":2,\"w\":3,\"h\":4,\"z\":1,\"closed\":false,\"data\":{\"text\":\"oi\"},\"clientUpdated\":5}"; }
 
+code -X POST "$B/collections/_superusers/auth-with-password" -d '{"identity":"root@ex.org","password":"senhaRoot12345"}' >/dev/null
+TS="$(field 'd["token"]')"
+S="$B/collections/mesa_settings/records/mesasettings000"
+
+code "$B/mesa/config" >/dev/null
+expect "servidor novo: cadastro só por convite" "$(field 'd["signup"]')" invite
+expect "servidor novo: avisa que não há Administrador" "$(field 'd["firstRun"]')" True
+expect "servidor novo: cadastro sem convite é recusado" "$(signup zed@ex.org Zed)" 400
+code "$B/mesa/config" >/dev/null
+expect "servidor novo: exige e-mail confirmado" "$(field 'd["requireVerified"]')" True
+code "$B/settings" -H "Authorization: $TS" >/dev/null
+expect "limite de requisições ligado" "$(field 'd["rateLimits"]["enabled"]')" True
+expect "limite de tentativas de senha configurado" "$(field '[r["maxRequests"] for r in d["rateLimits"]["rules"] if r["label"]=="*:authWithPassword"][0]')" 10
+for _ in $(seq 1 10); do login zed@ex.org; done
+expect "11ª tentativa de senha em 1 minuto é barrada" "$(code -X POST "$B/collections/users/auth-with-password" -d '{"identity":"zed@ex.org","password":"errada123"}')" 429
+# A bateria faz centenas de pedidos seguidos do mesmo IP: desliga o limite daqui em diante.
+code -X PATCH "$B/settings" -H "Authorization: $TS" -d '{"rateLimits":{"enabled":false}}' >/dev/null
+expect "limite desligado só para a bateria" "$(field 'd["rateLimits"]["enabled"]')" False
+# O resto da bateria usa o cadastro aberto e sem confirmação (o Administrador pode escolher).
+code -X PATCH "$S" -H "Authorization: $TS" -d '{"signup":"open","requireVerified":false}' >/dev/null
+
 expect "primeira conta é criada" "$(signup ana@ex.org Ana)" 200
-expect "primeira conta vira admin" "$(field 'd["role"]')" admin
+expect "primeira conta NÃO vira admin" "$(field 'd["role"]')" user
+expect "comando mesa-admin promove uma conta existente" "$("$PB" mesa-admin ana@ex.org "${DIRS[@]}" >/dev/null 2>&1; echo $?)" 0
+code "$B/collections/users/records?filter=(email='ana@ex.org')" -H "Authorization: $TS" >/dev/null
+expect "conta promovida é admin" "$(field 'd["items"][0]["role"]')" admin
+expect "mesa-admin sem senha não cria conta nova" "$("$PB" mesa-admin novo@ex.org "${DIRS[@]}" >/dev/null 2>&1; echo $?)" 1
+expect "mesa-admin cria conta nova com MESA_ADMIN_SENHA" "$(MESA_ADMIN_SENHA=senha12345 "$PB" mesa-admin root2@ex.org "${DIRS[@]}" >/dev/null 2>&1; echo $?)" 0
+code "$B/collections/users/records?filter=(email='root2@ex.org')" -H "Authorization: $TS" >/dev/null
+expect "conta criada pelo comando é admin e confirmada" "$(field 'd["items"][0]["role"] + str(d["items"][0]["verified"])')" adminTrue
+code -X DELETE "$B/collections/users/records/$(field 'd["items"][0]["id"]')" -H "Authorization: $TS" >/dev/null
 expect "segunda conta é criada" "$(signup bia@ex.org Bia)" 200
 expect "segunda conta é user" "$(field 'd["role"]')" user
 expect "cadastro pedindo admin é recusado" "$(signup mal@ex.org Mal admin)" 400
@@ -425,6 +457,39 @@ expect "voz neural: caminho fora da pasta" "$(code "$B/mesa/voz/phonon/..%2F..%2
 expect "voz neural: arquivo desconhecido" "$(code "$B/mesa/voz/phonon/pt/outro.txt" -H "Authorization: $TB")" 404
 [ -n "$VOZ_FAKE" ] && rm -rf server/voz
 expect "admin tira o espelho" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}')" 200
+
+
+# ------------------------- credenciais do Google (P0) -------------------------
+G="$B/mesa/google"
+expect "admin grava as credenciais do Google" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"googleWebClientId":"web-id","googleDesktopClientId":"desk-id","googleDesktopSecret":"desk-secreto","googleApiKey":"chave-api","googleAppId":"123"}')" 200
+expect "sem login não recebe as credenciais" "$(code "$G")" 401
+code "$G" -H "Authorization: $TB" >/dev/null
+expect "web recebe o id de cliente web e a chave de API" "$(field 'd["webClientId"] + "|" + d["apiKey"]')" "web-id|chave-api"
+expect "web não recebe a chave secreta do cliente de computador" "$(field 'd["desktopSecret"]')" ""
+code "$G?client=desktop" -H "Authorization: $TB" >/dev/null
+expect "pedir como desktop sem a origem do app não basta" "$(field 'd["desktopSecret"]')" ""
+code "$G?client=desktop" -H "Authorization: $TB" -H "Origin: https://site-qualquer.example" >/dev/null
+expect "outra origem não recebe a chave secreta" "$(field 'd["desktopSecret"]')" ""
+code "$G?client=desktop" -H "Authorization: $TB" -H "Origin: tauri://localhost" >/dev/null
+expect "app instalado recebe a chave secreta" "$(field 'd["desktopSecret"]')" desk-secreto
+code -X PATCH "$S" -H "Authorization: $TA" -d '{"googleWebClientId":"","googleDesktopClientId":"","googleDesktopSecret":"","googleApiKey":"","googleAppId":""}' >/dev/null
+
+# ------------------------- cabeçalhos de segurança (P0) -------------------------
+H="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$PORT/api/health")"
+hdr() { printf '%s' "$H" | tr -d '\r' | grep -i "^$1:" | head -1 | cut -d' ' -f2-; }
+expect "CSP com frame-ancestors 'none'" "$(hdr Content-Security-Policy | grep -c "frame-ancestors 'none'")" 1
+expect "CSP sem origens genéricas (http: / https:)" "$(hdr Content-Security-Policy | grep -cE "(^| )https?:( |;|$)")" 0
+expect "X-Content-Type-Options" "$(hdr X-Content-Type-Options)" nosniff
+expect "X-Frame-Options" "$(hdr X-Frame-Options)" DENY
+expect "Referrer-Policy" "$(hdr Referrer-Policy)" strict-origin
+expect "Permissions-Policy desliga microfone e câmera" "$(hdr Permissions-Policy | grep -c 'microphone=()')" 1
+expect "sem HTTPS não manda HSTS" "$(hdr Strict-Transport-Security)" ""
+H="$(curl -sS -D - -o /dev/null -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$PORT/api/health")"
+expect "atrás de proxy HTTPS manda HSTS" "$(hdr Strict-Transport-Security | grep -c max-age=31536000)" 1
+code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":"https://espelho.example.org/voz/"}' >/dev/null
+H="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$PORT/api/health")"
+expect "CSP libera a origem do espelho da voz" "$(hdr Content-Security-Policy | grep -c 'https://espelho.example.org')" 1
+code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}' >/dev/null
 
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

@@ -139,6 +139,7 @@ function explain(e: any): string {
     if (data.password) return 'A senha precisa ter entre 8 e 71 caracteres.';
     if (data.email) return 'Informe um e-mail válido.';
   }
+  if (e?.status === 429) return 'Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.';
   if (e?.status === 400) return 'E-mail ou senha incorretos.';
   if (e?.status === 0) return 'Não foi possível falar com o servidor. Confira a conexão.';
   return 'Não foi possível concluir. Tente de novo.';
