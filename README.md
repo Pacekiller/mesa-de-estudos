@@ -279,6 +279,34 @@ Sem servidor (ou para não usar o dele), baixe a pasta com o mesmo script no com
 "Importar do disco…" escolhendo a pasta `phonon`. Um espelho próprio também serve: em
 Administração → "Leitura em voz alta", informe o endereço da pasta que contém `phonon/`.
 
+### Licença da voz e servidor comercial
+
+- **Atribuição.** Voz neural: modelos [Phonon 40M](https://huggingface.co/gradium/phonon-40m-pt)
+  da Gradium, licença [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br)
+  (uso **não comercial**); vozes do catálogo
+  [gradium/phonon-voices](https://huggingface.co/gradium/phonon-voices) (Apache 2.0). O app
+  mostra essa atribuição na barra de leitura ("Voz…" e a caixa de baixar a voz).
+- **Servidor comercial.** Se o servidor for usado com fins comerciais (assinatura, serviço
+  pago, uso por empresa etc.), marque em **Administração → Leitura em voz alta → "Servidor de
+  uso comercial"**. Com a opção ligada, a rota `/api/mesa/voz/` responde 403, o app esconde a
+  voz neural e a leitura usa só as **vozes locais do sistema** (as online ficam bloqueadas).
+  A opção vem desligada. Em caso de dúvida sobre o que conta como uso comercial, leia a licença
+  e consulte quem cuida do jurídico do projeto.
+- **Alternativas com licença permissiva** (não integradas; trocar o modelo pede uma decisão e
+  um novo runtime no app). Licenças conferidas nas páginas oficiais em 17/12/2026:
+  - [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M): **Apache 2.0**, e o
+    cartão do modelo diz que ele já é usado em APIs comerciais. Vários idiomas; o cartão não
+    confirma o português do Brasil (ver a lista de vozes do repositório).
+  - [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices): repositório de vozes
+    marcado **MIT**, em ONNX, com vozes pt_BR (cadu, edresson, faber, jeff). Confira o
+    `MODEL_CARD` de cada voz (a faber usa um conjunto de dados CC0). Atenção: o motor atual,
+    [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl), é **GPL-3.0**.
+  - Não permissivas no sentido estrito, para comparação: Supertonic 3
+    ([supertone-oss-archive/supertonic](https://github.com/supertone-oss-archive/supertonic),
+    repositório arquivado) tem modelo sob **OpenRAIL-M** (restrições de uso) e roda no
+    navegador com onnxruntime-web; o KittenTTS tem código Apache 2.0, mas os modelos têm
+    licença própria.
+
 ## Lançar uma versão
 
 `.github/workflows/release.yml`: ao empurrar uma tag `v*`, gera os instaladores para Linux
@@ -355,6 +383,7 @@ src/
     ficha.ts               dados do widget e a ficha montada (blocos, HTML, texto)
   lib/tts/
     text.ts                texto para ouvir: frases, hifenização, idioma, fim da seleção
+    licenca.ts             licença da voz neural (CC BY-NC 4.0) e o modo servidor comercial (puro)
     layout.ts              só o corpo da página: cabeçalho, rodapé, números e notas (puro)
     skips.svelte.ts        o que a voz pula em cada página, com cache por documento
     store.ts               arquivos da voz no IndexedDB do dispositivo

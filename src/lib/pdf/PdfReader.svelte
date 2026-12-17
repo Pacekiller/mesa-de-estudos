@@ -10,7 +10,7 @@
   import { openPdf, pdfjs, type OpenedPdf, type PdfLib } from './pdfjs';
   import PdfPage from './PdfPage.svelte';
   import VoiceBar from '../tts/VoiceBar.svelte';
-  import { checkModel, model, narr, release, resetPages, start as startVoice, voiceCfg, type Position } from '../tts/voice.svelte';
+  import { checkModel, engineNow, model, narr, release, resetPages, start as startVoice, voiceCfg, type Position } from '../tts/voice.svelte';
   import ContextMenu, { type Item } from './ContextMenu.svelte';
   import { sendExcerpt, type Target } from '../desk/sendTo.svelte';
   import { copyText } from '../core/clipboard';
@@ -440,7 +440,7 @@
   async function readFrom(at: Position) {
     voiceOpen = true;
     if (!opened) return;
-    if (voiceCfg.engine === 'neural') {
+    if (engineNow() === 'neural') {
       await checkModel();
       if (['missing', 'downloading', 'error', 'unknown'].includes(model.state)) {
         toast('Para ouvir, baixe ou importe a voz na barra de leitura (ou escolha a voz do sistema).');

@@ -4,8 +4,12 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PB="${POCKETBASE_BIN:-$ROOT/server/pocketbase}"
+# Windows (Git Bash): o binário é pocketbase.exe, e o Python e o PocketBase nativos não
+# entendem caminhos /tmp/...; cygpath -m os converte para C:/...
+[ -z "${POCKETBASE_BIN:-}" ] && [ ! -e "$PB" ] && [ -e "$PB.exe" ] && PB="$PB.exe"
 PORT=8099
 TMP="$(mktemp -d)"
+command -v cygpath >/dev/null 2>&1 && TMP="$(cygpath -m "$TMP")"
 DIRS=(--dir "$TMP/data" --migrationsDir "$ROOT/server/pb_migrations" --hooksDir "$ROOT/server/pb_hooks")
 # Superusuário do banco de teste (o painel /_/ e a API de configurações).
 "$PB" superuser upsert root@ex.org senhaRoot12345 --dir "$TMP/data" >/dev/null 2>&1
@@ -481,6 +485,17 @@ expect "voz neural: conta baixa o índice" "$(code "$B/mesa/voz/phonon/vozes.jso
 expect "voz neural: arquivo que falta" "$(code "$B/mesa/voz/phonon/voices/naoexiste0000.safetensors" -H "Authorization: $TB")" 404
 expect "voz neural: caminho fora da pasta" "$(code "$B/mesa/voz/phonon/..%2F..%2Fpb_data%2Fdata.db" -H "Authorization: $TB")" 404
 expect "voz neural: arquivo desconhecido" "$(code "$B/mesa/voz/phonon/pt/outro.txt" -H "Authorization: $TB")" 404
+# licença da voz (P3, item 19): servidor comercial não entrega a voz Phonon (CC BY-NC 4.0)
+code "$B/mesa/config" >/dev/null
+expect "servidor novo não é comercial" "$(field 'd["commercial"]')" False
+expect "usuária não marca o servidor como comercial" "$(code -X PATCH "$S" -H "Authorization: $TB" -d '{"commercial":true}')" 404
+expect "admin marca o servidor como comercial" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"commercial":true}')" 200
+code "$B/mesa/config" >/dev/null
+expect "configuração pública informa o uso comercial" "$(field 'd["commercial"]')" True
+expect "servidor comercial: voz neural recusada" "$(code "$B/mesa/voz/phonon/vozes.json" -H "Authorization: $TB")" 403
+expect "servidor comercial: sem conta continua 401" "$(code "$B/mesa/voz/phonon/vozes.json")" 401
+expect "admin desmarca o uso comercial" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"commercial":false}')" 200
+expect "voz neural volta para as contas" "$(code "$B/mesa/voz/phonon/vozes.json" -H "Authorization: $TB")" 200
 [ -n "$VOZ_FAKE" ] && rm -rf server/voz
 expect "admin tira o espelho" "$(code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}')" 200
 

@@ -28,6 +28,8 @@ export interface ServerConfig {
   firstRun: boolean;
   /** Espelho da voz neural (pasta com phonon/); vazio = a rota /api/mesa/voz do servidor. */
   ttsModelUrl?: string;
+  /** Servidor de uso comercial: a voz neural Phonon (CC BY-NC 4.0) fica desligada. */
+  commercial?: boolean;
   /** Versão da Política de Privacidade e dos Termos de Uso em vigor no servidor. */
   legalVersion?: string;
 }
@@ -336,6 +338,8 @@ export interface ServerSettings {
   googleAppId: string;
   /** Espelho da voz neural (pasta com phonon/; vazio = a rota /api/mesa/voz do servidor). */
   ttsModelUrl: string;
+  /** Uso comercial: desliga a voz neural Phonon (CC BY-NC 4.0) e deixa só as vozes locais. */
+  commercial: boolean;
 }
 export interface Invite {
   id: string;
@@ -352,12 +356,13 @@ export async function loadSettings(): Promise<ServerSettings> {
     signup: r.signup, requireVerified: !!r.requireVerified, maxWidgets: r.maxWidgets, maxDataMB: r.maxDataMB, maxPdfMB: r.maxPdfMB || 30,
     googleWebClientId: r.googleWebClientId || '', googleDesktopClientId: r.googleDesktopClientId || '',
     googleDesktopSecret: r.googleDesktopSecret || '', googleApiKey: r.googleApiKey || '', googleAppId: r.googleAppId || '',
-    ttsModelUrl: r.ttsModelUrl || ''
+    ttsModelUrl: r.ttsModelUrl || '',
+    commercial: !!r.commercial
   };
 }
 export async function saveSettings(s: ServerSettings) {
   await pb!.collection('mesa_settings').update(SETTINGS_ID, s);
-  session.config = { ...session.config, signup: s.signup, requireVerified: s.requireVerified, ttsModelUrl: s.ttsModelUrl };
+  session.config = { ...session.config, signup: s.signup, requireVerified: s.requireVerified, ttsModelUrl: s.ttsModelUrl, commercial: s.commercial };
 }
 export async function listInvites(): Promise<Invite[]> {
   return (await pb!.collection('invites').getFullList({ sort: '-created' })) as unknown as Invite[];

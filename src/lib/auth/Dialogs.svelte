@@ -228,6 +228,9 @@
           <div class="grid form" style="padding:0">
             <label for="ad-tts">Espelho do modelo de voz (opcional)<input class="inp" id="ad-tts" type="url" autocomplete="off" spellcheck="false" placeholder="https://…/pasta-com-phonon/" bind:value={settings.ttsModelUrl} /></label>
           </div>
+          <label class="chk form" for="ad-com" style="padding:8px 0;display:flex;flex-direction:row;gap:6px;align-items:center;font-size:13px;color:var(--ink)">
+            <input id="ad-com" type="checkbox" bind:checked={settings.commercial} /> Servidor de uso comercial (desliga a voz neural Phonon, de licença não comercial, e a leitura usa só as vozes locais do sistema)
+          </label>
           <button class="btn pri" type="submit">Salvar opções</button>
         </form>
 
