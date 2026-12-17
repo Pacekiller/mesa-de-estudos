@@ -118,7 +118,7 @@
 </dialog>
 
 <style>
-  .ac-row { display: flex; gap: 8px; align-items: center; }
+  .form.ac-row { flex-direction: row; gap: 8px; align-items: center; padding: 0; }
   .ac-row .inp { flex: 1; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .ac-del { border: 1px solid var(--warn); border-radius: 8px; padding: 10px; }
