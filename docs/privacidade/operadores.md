@@ -13,7 +13,7 @@ procure na área de contrato da sua conta.
 
 | Operador | O que recebe | Papel | DPA / termos de tratamento | Região |
 |---|---|---|---|---|
-| **Hospedagem** Contabo GmbH (VPS) | tudo o que o servidor guarda: contas, conteúdo, arquivos, logs, cópias de segurança | operador | [LINK A CONFIRMAR]: a política da Contabo (https://contabo.com/en/legal/privacy/) não diz como o cliente obtém o DPA; peça ao suporte ou procure na área do cliente | União Europeia (Alemanha) [CONFIRMAR A REGIÃO ESCOLHIDA NA VPS] |
+| **Hospedagem** Contabo GmbH (VPS) | tudo o que o servidor guarda: contas, conteúdo, arquivos, logs, cópias de segurança | operador | [LINK A CONFIRMAR]: a política da Contabo (https://contabo.com/en/legal/privacy/) não diz como o cliente obtém o DPA; peça ao suporte ou procure na área do cliente | União Europeia: Lauterbourg (Grand Est, França), pela geolocalização do IP do servidor [CONFIRMAR NO PAINEL DA CONTABO; GEOIP PODE ERRAR] |
 | **E-mail (SMTP)** [NOME DO PROVEDOR] | nome e e-mail de quem recebe, conteúdo dos e-mails da conta (links de confirmação, troca de e-mail e senha) | operador | ver a tabela de provedores abaixo | [REGIÃO] |
 | **Cofre das cópias externas** [S3/B2/OUTRO SERVIDOR] (se usar `scripts/backup-cifrado.sh` ou backup para S3) | cópias cifradas (com o script) ou o `.zip` com SSE do bucket | operador | o DPA do provedor do cofre | [REGIÃO] |
 
