@@ -90,7 +90,7 @@ Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD,
 
 O acesso ao servidor é feito só por HTTPS. As senhas são guardadas como hash. Cada pessoa só lê e altera os próprios dados (regras de acesso conferidas pelo servidor), os arquivos só são entregues com um token de curta duração, há limite de tentativas de login e de cadastro, e o servidor envia cabeçalhos de segurança (como a Content Security Policy). As extensões de terceiros rodam isoladas, sem acesso à rede nem aos seus outros dados. [DESCREVA SE HÁ CRIPTOGRAFIA DO DISCO E DAS CÓPIAS DE SEGURANÇA NA HOSPEDAGEM.]
 
-Se acontecer um incidente de segurança que possa trazer risco ou dano relevante, avisaremos as pessoas afetadas e a ANPD em prazo razoável (e, quando a GDPR se aplicar, a autoridade competente em até 72 horas), com o que aconteceu, os dados envolvidos e as medidas tomadas.
+Se acontecer um incidente de segurança que possa trazer risco ou dano relevante, avisaremos as pessoas afetadas e a ANPD em até 3 dias úteis (Resolução CD/ANPD nº 15/2024) e, quando a GDPR se aplicar, a autoridade competente em até 72 horas, com o que aconteceu, os dados envolvidos e as medidas tomadas.
 
 ## 9. Idade mínima
 

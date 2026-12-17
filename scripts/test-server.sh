@@ -576,5 +576,16 @@ expect "a outra pessoa continua vendo o histórico" "$(code "$C/share_audit/reco
 expect "conta excluída não entra mais" "$(code -X POST "$B/collections/users/auth-with-password" -d '{"identity":"bia@ex.org","password":"senha12345"}')" 400
 expect "os arquivos da conta saíram do disco" "$(for f in $FIDS; do find "$TMP/data/storage" -type d -name "$f"; done | wc -l | tr -d ' ')" 0
 
+# ------------------------- revogar sessões (P2, incidente) -------------------------
+kill $PID; wait $PID 2>/dev/null
+"$PB" mesa-revogar-sessoes superusuarios "${DIRS[@]}" >"$TMP/rev" 2>&1
+expect "comando de revogar sessões roda" "$(grep -c 'revogados' "$TMP/rev")" 2
+"$PB" serve --http "127.0.0.1:$PORT" "${DIRS[@]}" >>"$TMP/log" 2>&1 &
+PID=$!
+for _ in $(seq 1 40); do curl -fs "$B/health" >/dev/null 2>&1 && break; sleep 0.25; done
+expect "depois de revogar, o token antigo não vale" "$(code "$B/mesa/friends" -H "Authorization: $TC")" 401
+expect "depois de revogar, o token antigo de superusuário não vale" "$(code "$B/settings" -H "Authorization: $TS")" 401
+expect "depois de revogar, entra de novo com a senha" "$(code -X POST "$B/collections/users/auth-with-password" -d '{"identity":"caio@ex.org","password":"senha12345"}')" 200
+
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL
