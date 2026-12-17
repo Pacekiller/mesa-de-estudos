@@ -1,5 +1,6 @@
 // Testes do texto da leitura em voz alta: npm run test:tts
 import { guessLang, joinItems, pageSentences, pastUntil, sentenceAt, splitLong, splitSentences } from '../src/lib/tts/text.ts';
+import { allowedVoices, isOnlineVoice, pickVoice, voiceOptionLabel } from '../src/lib/tts/vozes.ts';
 import { buildModel, samplePages, skipItems, type GeoItem, type PageGeo } from '../src/lib/tts/layout.ts';
 
 let fails = 0;
@@ -11,6 +12,22 @@ const eq = (name: string, got: unknown, want: unknown) => {
   }
 };
 const parts = (t: string) => splitSentences(t).map(([a, b]) => t.slice(a, b));
+
+// vozes do sistema: só locais por padrão (as online enviam o texto ao fornecedor)
+const VZ = [
+  { voiceURI: 'g', name: 'Google português do Brasil', localService: false },
+  { voiceURI: 'l1', name: 'Luciana', localService: true },
+  { voiceURI: 'l2', name: 'Felipe', localService: true }
+];
+eq('voz online é reconhecida', VZ.map(isOnlineVoice), [true, false, false]);
+eq('só locais tira as online da lista', allowedVoices(VZ, true).map((v) => v.voiceURI), ['l1', 'l2']);
+eq('com online liberada, todas aparecem', allowedVoices(VZ, false).length, 3);
+eq('escolha online é ignorada com só locais', pickVoice(VZ, 'g', true)?.voiceURI, 'l1');
+eq('escolha online vale quando liberada', pickVoice(VZ, 'g', false)?.voiceURI, 'g');
+eq('padrão prefere voz local mesmo liberada', pickVoice(VZ, '', false)?.voiceURI, 'l1');
+eq('sem voz local e só locais: nenhuma voz', pickVoice([VZ[0]], '', true), undefined);
+eq('rótulo avisa a voz online', voiceOptionLabel(VZ[0]), 'Google português do Brasil · online (envia o texto)');
+eq('rótulo da voz local fica limpo', voiceOptionLabel(VZ[1]), 'Luciana');
 
 // junção dos itens
 eq('hifenização de fim de linha', joinItems([{ str: 'A recupe-', hasEOL: true }, { str: 'ração do solo.' }]).text, 'A recuperação do solo.');
