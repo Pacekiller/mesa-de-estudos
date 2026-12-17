@@ -1,0 +1,105 @@
+# Política de Privacidade da Mesa de Estudos
+
+Versão {{VERSAO}}, em vigor desde {{DATA}}.
+
+Esta política explica quais dados pessoais a Mesa de Estudos trata quando você usa este servidor, para quê, com quem eles são compartilhados e como você exerce os seus direitos. Ela segue a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) e, para quem está na União Europeia, o Regulamento Geral sobre a Proteção de Dados (GDPR, Regulamento (UE) 2016/679).
+
+Os trechos entre colchetes, como [NOME DO CONTROLADOR], são preenchidos por quem opera este servidor.
+
+## 1. Quem é o controlador
+
+O controlador dos dados tratados neste servidor é [NOME DO CONTROLADOR], [CPF OU CNPJ], com endereço em [ENDEREÇO DO CONTROLADOR] e contato pelo e-mail [E-MAIL DE CONTATO].
+
+Encarregado pelo tratamento de dados pessoais (DPO): [NOME DO ENCARREGADO], e-mail [E-MAIL DO ENCARREGADO].
+
+[SE HOUVER PESSOAS NA UNIÃO EUROPEIA: REPRESENTANTE NA UE (ART. 27 GDPR), NOME E CONTATO]
+
+## 2. Quais dados tratamos
+
+**Dados da conta:** nome, e-mail, senha (guardada só como hash, nunca em texto), papel da conta (Leitor, Usuário, Avaliador ou Administrador), se o e-mail foi confirmado, preferências (aparência, temas, atalhos, onde guardar PDFs), a versão desta política e dos Termos que você aceitou e a data do aceite.
+
+**Conteúdo que você cria:** mesas e widgets (notas, cadernos, tarefas, kanban, calendário, cards, repetição espaçada, notas Cornell, fichamentos, mapas mentais, cronômetro), a Gaveta de ideias, tags, o mapa global, a Bibliografia (referências, comentários e progresso de leitura), anotações em PDFs (destaques, desenhos e notas), imagens e PDFs que você envia e as extensões que você publica.
+
+**Dados sociais:** pedidos de amizade, amizades, mesas que você compartilha e o histórico desses compartilhamentos (com os nomes das duas pessoas).
+
+**Dados técnicos:** endereço IP, data e hora, navegador (user agent), endereço pedido e identificador da conta, nos registros (logs) de acesso do servidor, usados para segurança e para limitar abusos.
+
+**No seu dispositivo:** uma cópia da sua mesa (para abrir sem rede), as imagens e PDFs já baixados, o token de sessão e preferências de tela ficam no armazenamento do navegador ou do app instalado. No app instalado, a autorização do Google fica no cofre de senhas do sistema.
+
+**O que não tratamos:** a Mesa não grava áudio nem usa o microfone. A leitura em voz alta só sintetiza voz a partir do texto. Não há publicidade, rastreadores nem ferramentas de análise de uso.
+
+**Dados sensíveis:** a Mesa não pede dados sensíveis (saúde, religião, opinião política, origem racial, vida sexual, biometria etc.). Se você escrever dados assim no seu conteúdo, eles ficam guardados como o resto do conteúdo, só para você e para quem você escolher compartilhar. Evite incluir dados sensíveis de outras pessoas.
+
+## 3. Para que usamos e com que base legal
+
+| Finalidade | Dados | Base legal (LGPD art. 7º / GDPR art. 6º) |
+|---|---|---|
+| Criar e manter a sua conta, guardar e sincronizar a sua mesa entre dispositivos | conta e conteúdo | execução de contrato (LGPD art. 7º, V / GDPR art. 6(1)(b)) |
+| Confirmar o e-mail e enviar avisos da conta (confirmação, troca de e-mail, troca de senha) | nome e e-mail | execução de contrato |
+| Amizades e mesas compartilhadas em somente leitura | conta, conteúdo da mesa compartilhada e dados sociais | consentimento, dado a cada pedido e a cada compartilhamento, revogável a qualquer momento (LGPD art. 7º, I / GDPR art. 6(1)(a)) |
+| Guardar PDFs no seu Google Drive | os PDFs que você escolher e o token de acesso | consentimento, dado ao conectar a conta Google, revogável em "Google Drive" > "Desconectar" |
+| Segurança, prevenção de fraude e de abuso, limite de requisições | dados técnicos (logs) | legítimo interesse (LGPD art. 7º, IX / GDPR art. 6(1)(f)) |
+| Avaliação e auditoria de extensões | código e dados da extensão, histórico de decisões | legítimo interesse e execução de contrato |
+| Cumprir obrigações legais e atender autoridades | o que a lei exigir | obrigação legal (LGPD art. 7º, II / GDPR art. 6(1)(c)) |
+
+Não usamos os seus dados para decisões automatizadas com efeitos sobre você, nem para criar perfis de comportamento.
+
+## 4. Com quem compartilhamos (operadores e terceiros)
+
+- **Hospedagem:** [NOME DO PROVEDOR DE HOSPEDAGEM], [PAÍS DO DATACENTER], guarda o servidor, o banco de dados, os arquivos e as cópias de segurança.
+- **Envio de e-mails:** [NOME DO PROVEDOR DE E-MAIL (SMTP)], [PAÍS], recebe o seu nome e e-mail para enviar os e-mails da conta.
+- **Google (Google LLC, EUA):** só se você conectar a sua conta Google. A Mesa recebe o e-mail da conta Google e um token de acesso, e envia ao seu Google Drive os PDFs que você escolher guardar lá. O Google trata esses dados segundo a política dele (policies.google.com/privacy). O servidor da Mesa não recebe a sua autorização do Google.
+- **Crossref (EUA):** quando você busca uma referência pelo DOI, o DOI digitado e o seu IP vão para api.crossref.org. Nenhum dado da conta é enviado.
+- **Vozes do sistema:** se você escolher uma voz do navegador ou do sistema que funciona pela internet (por exemplo, algumas vozes "Google" do Chrome ou as vozes online do Edge), o texto lido é enviado ao fornecedor dessa voz (Google ou Microsoft). A voz neural da Mesa e as vozes locais do sistema funcionam no seu dispositivo, sem enviar o texto.
+- **Pessoas que você escolhe:** amigos com quem você compartilha uma mesa veem o conteúdo dela em somente leitura enquanto o compartilhamento valer. Quem administra o servidor vê a lista de contas (nome, e-mail, papel) e o histórico de extensões e compartilhamentos.
+- **Autoridades:** quando a lei ou uma ordem judicial exigir.
+
+Não vendemos nem alugamos dados pessoais.
+
+## 5. Transferência internacional
+
+Alguns desses serviços ficam fora do Brasil e do Espaço Econômico Europeu (Google e Crossref nos Estados Unidos; [OUTROS, SE HOUVER]). Essas transferências se apoiam em [MECANISMO: CLÁUSULAS-PADRÃO CONTRATUAIS, DECISÃO DE ADEQUAÇÃO (EX.: EU-US DATA PRIVACY FRAMEWORK) OU CONSENTIMENTO ESPECÍFICO], conforme a LGPD art. 33 e a GDPR arts. 44 a 49. O uso do Google Drive e da Crossref é opcional.
+
+## 6. Por quanto tempo guardamos
+
+- **Conta e conteúdo:** enquanto a conta existir. Ao excluir a conta (menu da conta > Minha conta > Excluir minha conta), tudo é apagado do servidor na hora.
+- **Cópias de segurança:** o servidor faz uma cópia diária e guarda as 7 últimas. Depois de excluída, a conta some das cópias em até 7 dias, quando a última cópia que a contém é substituída. As cópias só são usadas para recuperar o servidor em caso de falha.
+- **Imagens que nenhum widget usa:** apagadas automaticamente depois de 7 dias.
+- **Compartilhamentos vencidos:** saem automaticamente. O histórico deles fica enquanto as contas existirem e, depois da exclusão de uma conta, aparece como "conta excluída".
+- **Registros de acesso (logs):** [PRAZO, EX.: 7 DIAS] e depois são apagados.
+- **No seu dispositivo:** até você sair da conta escolhendo apagar os dados do dispositivo, excluir a conta ou limpar os dados do navegador/app.
+
+## 7. Seus direitos
+
+Pela LGPD (art. 18) você pode pedir: confirmação de que tratamos seus dados; acesso; correção de dados incompletos, inexatos ou desatualizados; anonimização, bloqueio ou eliminação de dados desnecessários ou tratados em desconformidade; portabilidade; eliminação dos dados tratados com base no consentimento; informação sobre com quem compartilhamos; informação sobre a possibilidade de não consentir e as consequências; e revogação do consentimento. Você também pode se opor a um tratamento feito com base em outra hipótese legal, se ele descumprir a lei.
+
+Pela GDPR (arts. 15 a 22) você tem os direitos de acesso, retificação, apagamento ("direito ao esquecimento"), limitação do tratamento, portabilidade, oposição (inclusive ao tratamento baseado em legítimo interesse) e de não ficar sujeito a decisões exclusivamente automatizadas.
+
+**Como exercer, direto no app:**
+
+- **Acesso e portabilidade:** botão Backup (ícone de disquete) > Baixar backup: um arquivo .zip com todas as suas mesas, widgets, Gaveta, mapa, Bibliografia, anotações e, se quiser, imagens e PDFs. A Bibliografia também sai em .bib.
+- **Correção:** menu da conta > Minha conta, para nome e e-mail; o conteúdo você edita na própria mesa.
+- **Eliminação:** menu da conta > Minha conta > Excluir minha conta.
+- **Revogar consentimentos:** desconectar o Google, desfazer amizades e revogar compartilhamentos a qualquer momento.
+
+Para o resto, ou se tiver dúvidas, escreva para [E-MAIL DO ENCARREGADO]. Respondemos em até [PRAZO, EX.: 15 DIAS]. Podemos pedir uma confirmação de identidade antes de atender.
+
+Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD, www.gov.br/anpd) ou, na União Europeia, à autoridade de proteção de dados do seu país.
+
+## 8. Segurança e incidentes
+
+O acesso ao servidor é feito só por HTTPS. As senhas são guardadas como hash. Cada pessoa só lê e altera os próprios dados (regras de acesso conferidas pelo servidor), os arquivos só são entregues com um token de curta duração, há limite de tentativas de login e de cadastro, e o servidor envia cabeçalhos de segurança (como a Content Security Policy). As extensões de terceiros rodam isoladas, sem acesso à rede nem aos seus outros dados. [DESCREVA SE HÁ CRIPTOGRAFIA DO DISCO E DAS CÓPIAS DE SEGURANÇA NA HOSPEDAGEM.]
+
+Se acontecer um incidente de segurança que possa trazer risco ou dano relevante, avisaremos as pessoas afetadas e a ANPD em prazo razoável (e, quando a GDPR se aplicar, a autoridade competente em até 72 horas), com o que aconteceu, os dados envolvidos e as medidas tomadas.
+
+## 9. Idade mínima
+
+A Mesa é destinada a pessoas com [IDADE MÍNIMA, EX.: 18] anos ou mais. Quem tem menos de 18 anos só pode usá-la com o consentimento de um dos pais ou responsável legal, que pode exercer os direitos desta política em nome dela (LGPD art. 14). [SE O SERVIÇO FOR PARA ESCOLAS OU MENORES, DESCREVA COMO O CONSENTIMENTO DOS RESPONSÁVEIS É OBTIDO.]
+
+## 10. Cookies e armazenamento local
+
+A Mesa não usa cookies próprios de rastreamento nem de publicidade. Ela guarda no seu navegador (localStorage e IndexedDB) o necessário para funcionar: a sessão, a cópia da mesa para abrir sem rede e preferências de tela. Ao conectar o Google, os serviços do Google podem gravar cookies próprios, conforme a política deles.
+
+## 11. Mudanças nesta política
+
+Quando esta política mudar de forma relevante, a versão muda e o app pede o seu aceite de novo no próximo login. As versões anteriores ficam disponíveis mediante pedido em [E-MAIL DE CONTATO].

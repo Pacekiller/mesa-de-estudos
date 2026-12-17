@@ -151,6 +151,18 @@ Sem SMTP, as contas novas não conseguem confirmar o e-mail (a mesa delas fica s
 dispositivo). A conta ainda não confirmada vê um aviso com **Reenviar e-mail** e **Já
 confirmei**. O superusuário pode marcar uma conta como confirmada no painel.
 
+## Privacidade e termos (LGPD/GDPR)
+
+A Política de Privacidade e os Termos de Uso ficam em `src/lib/legal/privacidade.md` e
+`src/lib/legal/termos.md` (Markdown simples: títulos, parágrafos, listas, tabelas, negrito).
+Abrem com ou sem login (rodapé da tela de entrada, menu da conta > Privacidade e termos) e
+pelos endereços públicos `https://seu-dominio/#privacidade` e `#termos` (use o primeiro como
+link da política no Google Cloud Console). Antes de publicar, **preencha os trechos entre
+colchetes** (`[NOME DO CONTROLADOR]`, `[E-MAIL DO ENCARREGADO]` etc.), que aparecem
+destacados. Ao mudar um texto de forma relevante, troque `LEGAL_VERSION` em
+`src/lib/legal/versao.ts` **e** em `server/pb_hooks/mesa.js`: cada conta aceita de novo no
+próximo login.
+
 ## App instalável
 
 ```bash

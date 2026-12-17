@@ -8,6 +8,7 @@
   import { focusSide, setSide, sideUi } from './sidebar.svelte';
   import { closeShared, shared, social, socialUi } from '../core/social.svelte';
   import { goToLogin, logout, session } from '../core/session.svelte';
+  import { legalUi } from '../legal/legal.svelte';
   import { ROLE_LABEL } from '../core/types';
   import { isTauri } from '../core/util';
   import LookPanel from './LookPanel.svelte';
@@ -178,6 +179,7 @@
     {#if isTauri() || !session.serverOk}
       <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; onserver(); }}>Servidor…</button></div>
     {/if}
+    <div class="mi"><button class="mi-b" type="button" role="menuitem" onclick={() => { acctOpen = false; legalUi.doc = 'privacidade'; }}>Privacidade e termos</button></div>
   </div>
 {/if}
 
