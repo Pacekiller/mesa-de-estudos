@@ -564,6 +564,8 @@ FIDS="$(sq "SELECT COALESCE(group_concat(id,' '),'') FROM files WHERE owner='$BI
 expect "antes: a conta tem arquivos no disco" "$(for f in $FIDS; do find "$TMP/data/storage" -type d -name "$f"; done | wc -l | tr -d ' ' | sed 's/^0$/nenhum/;s/^[1-9][0-9]*$/sim/')" sim
 expect "a pessoa exclui a própria conta com a senha" "$(code -X POST "$DEL" -H "Authorization: $TB" -d '{"password":"senha12345"}')" 200
 expect "a conta sumiu" "$(sq "SELECT COUNT(*) FROM users WHERE id='$BI'")" 0
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(python3 -c 'import sqlite3,sys;print(sqlite3.connect(sys.argv[1]).execute("SELECT COUNT(*) FROM _logs WHERE message=? AND json_extract(data,\"$.accountId\")=?",("Conta excluída",sys.argv[2])).fetchone()[0])' "$TMP/data/auxiliary.db" "$BI")" = 1 ] && break; sleep 1; done
+expect "a exclusão fica nos logs só com o id (para refazer após restaurar)" "$(python3 -c 'import sqlite3,sys;print(sqlite3.connect(sys.argv[1]).execute("SELECT COUNT(*) FROM _logs WHERE message=? AND data=?",("Conta excluída","{\"accountId\":\""+sys.argv[2]+"\"}")).fetchone()[0])' "$TMP/data/auxiliary.db" "$BI")" 1
 expect "widgets, mesas, arquivos e listas sumiram" "$(sq "SELECT (SELECT COUNT(*) FROM widgets WHERE owner='$BI')+(SELECT COUNT(*) FROM desks WHERE owner='$BI')+(SELECT COUNT(*) FROM files WHERE owner='$BI')+(SELECT COUNT(*) FROM ideas WHERE owner='$BI')+(SELECT COUNT(*) FROM refs WHERE owner='$BI')+(SELECT COUNT(*) FROM annots WHERE owner='$BI')")" 0
 expect "extensões da conta sumiram" "$(sq "SELECT COUNT(*) FROM extensions WHERE owner='$BI'")" 0
 expect "amizades e compartilhamentos sumiram" "$(sq "SELECT (SELECT COUNT(*) FROM friendships WHERE \"from\"='$BI' OR \"to\"='$BI')+(SELECT COUNT(*) FROM desk_shares WHERE owner='$BI' OR friend='$BI')")" 0
