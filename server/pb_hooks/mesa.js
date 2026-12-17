@@ -4,6 +4,12 @@
  * Funções compartilhadas pelos hooks (carregadas com require dentro de cada handler,
  * porque no PocketBase cada handler roda isolado e não enxerga o escopo do arquivo).
  */
+/**
+ * Versão da Política de Privacidade e dos Termos de Uso em vigor. Tem de ser igual à de
+ * src/lib/legal/versao.ts (npm run test:server confere). Trocar pede novo aceite a todos.
+ */
+const LEGAL_VERSION = "2026-12-17";
+
 const LIMITS = {
   code: 180000,        // bytes do arquivo da extensão
   license: 30000,      // bytes do arquivo de licença
@@ -286,4 +292,26 @@ function cleanupFiles(app, days) {
   return n;
 }
 
-module.exports = { checkAccountRecord, extFull, cleanMentions, cleanupFiles, LIMITS, isStaff, canWrite, parseHeader, lint, audit, inCatalog, checkWidget, settings, requireActive, checkQuota, checkFile, usage };
+/**
+ * Antes de apagar uma conta (qualquer caminho: rota de exclusão ou painel /_/): o que a
+ * exclusão em cascata não cobre. Extensões da conta são apagadas (as cópias instaladas por
+ * outras pessoas são registros delas e ficam); nos históricos (extensões, compartilhamentos)
+ * e nos convites, a conta vira "conta excluída", sem id, nome nem e-mail.
+ * O resto (widgets, mesas, arquivos com os bytes, Gaveta, mapa, Bibliografia, anotações,
+ * amizades, compartilhamentos, instalações) sai pela exclusão em cascata das relações.
+ */
+const DELETED_NAME = "conta excluída";
+function purgeAccount(app, id) {
+  const exts = app.findRecordsByFilter("extensions", "owner = {:u}", "", 100000, 0, { u: id });
+  for (const x of exts) app.delete(x);
+  const q = (sql) => app.db().newQuery(sql).bind({ u: id, n: DELETED_NAME }).execute();
+  q("UPDATE ext_audit SET actorName = {:n}, actor = '' WHERE actor = {:u}");
+  q("UPDATE ext_audit SET owner = '' WHERE owner = {:u}");
+  q("UPDATE share_audit SET ownerName = {:n}, owner = '' WHERE owner = {:u}");
+  q("UPDATE share_audit SET friendName = {:n}, friend = '' WHERE friend = {:u}");
+  q("UPDATE share_audit SET actor = '' WHERE actor = {:u}");
+  q("UPDATE invites SET usedBy = '', note = '' WHERE usedBy = {:u}");
+  q("UPDATE invites SET createdBy = '' WHERE createdBy = {:u}");
+}
+
+module.exports = { DELETED_NAME, purgeAccount, LEGAL_VERSION, checkAccountRecord, extFull, cleanMentions, cleanupFiles, LIMITS, isStaff, canWrite, parseHeader, lint, audit, inCatalog, checkWidget, settings, requireActive, checkQuota, checkFile, usage };

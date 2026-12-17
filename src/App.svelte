@@ -13,6 +13,9 @@
   import ThemeManager from './lib/desk/ThemeManager.svelte';
   import { sideUi } from './lib/desk/sidebar.svelte';
   import AskHost from './lib/ui/AskHost.svelte';
+  import LegalDialog from './lib/legal/LegalDialog.svelte';
+  import TermsGate from './lib/legal/TermsGate.svelte';
+  import AccountDialog from './lib/auth/AccountDialog.svelte';
   import { toast } from './lib/ui/dialogs.svelte';
   import { applyImport, localBackup, localSignature, planHasWork, planImport, type Plan } from './lib/core/importer';
   import ExtManager from './lib/ext/ExtManager.svelte';
@@ -285,6 +288,8 @@
   {/if}
 {/if}
 <AskHost />
+<TermsGate />
+<LegalDialog />
 <MentionPicker />
 <DestinationPicker />
 {#if !floatKey}
@@ -292,6 +297,7 @@
   <ExtManager bind:open={extsOpen} />
   <SocialDialogs bind:which={socialUi.which} />
   <GoogleDialog />
+  <AccountDialog />
   <ThemeManager />
   {#if calcUi.open}<Calculator />{/if}
   {#if globalUi.bib}<BibPanel />{/if}

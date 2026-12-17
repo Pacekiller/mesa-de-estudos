@@ -32,7 +32,7 @@ $app.rootCmd.addCommand(new Command({
       u.setEmail(email);
       u.setPassword(senha);
       u.set("name", email.split("@")[0]);
-      u.set("emailVisibility", true);
+      u.set("emailVisibility", false);
     }
     u.set("role", "admin");
     u.setVerified(true);

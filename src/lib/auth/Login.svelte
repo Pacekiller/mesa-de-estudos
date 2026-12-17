@@ -1,5 +1,6 @@
 <script lang="ts">
   import { login, session, signup, useLocal } from '../core/session.svelte';
+  import { legalUi } from '../legal/legal.svelte';
 
   let { onserver }: { onserver: () => void } = $props();
   let creating = $state(false);
@@ -7,6 +8,7 @@
   let email = $state('');
   let password = $state('');
   let invite = $state('');
+  let accepted = $state(false);
   const mode = $derived(session.config.signup);
   let error = $state('');
   let busy = $state(false);
@@ -35,8 +37,11 @@
       {/if}
       <label for="lg-email">E-mail<input class="inp" id="lg-email" type="email" autocomplete="email" bind:value={email} required /></label>
       <label for="lg-pass">Senha{creating ? ' (mínimo de 8 caracteres)' : ''}<input class="inp" id="lg-pass" type="password" autocomplete={creating ? 'new-password' : 'current-password'} bind:value={password} required minlength="8" /></label>
+      {#if creating}
+        <label class="lg-terms"><input type="checkbox" bind:checked={accepted} required /> <span>Li e aceito a <button class="linkbtn" type="button" onclick={() => (legalUi.doc = 'privacidade')}>Política de Privacidade</button> e os <button class="linkbtn" type="button" onclick={() => (legalUi.doc = 'termos')}>Termos de Uso</button>.</span></label>
+      {/if}
       <div class="err" role="alert">{error}</div>
-      <button class="btn pri" type="submit" disabled={busy}>{busy ? 'Aguarde…' : creating ? 'Criar conta' : 'Entrar'}</button>
+      <button class="btn pri" type="submit" disabled={busy || (creating && !accepted)}>{busy ? 'Aguarde…' : creating ? 'Criar conta' : 'Entrar'}</button>
     </form>
     <div class="row" style="justify-content:space-between">
       {#if mode !== 'closed' || creating}
@@ -47,5 +52,11 @@
       <button class="linkbtn" type="button" onclick={useLocal}>Usar sem conta, só neste dispositivo</button>
     </div>
     <p>Servidor: {session.serverUrl} · <button class="linkbtn" type="button" onclick={onserver}>trocar</button></p>
+    <p class="sub" style="font-size:12px;color:var(--muted)"><button class="linkbtn" type="button" onclick={() => (legalUi.doc = 'privacidade')}>Política de Privacidade</button> · <button class="linkbtn" type="button" onclick={() => (legalUi.doc = 'termos')}>Termos de Uso</button></p>
   </div>
 </div>
+
+<style>
+  .lg-terms { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+  .lg-terms input { margin-top: 3px; }
+</style>

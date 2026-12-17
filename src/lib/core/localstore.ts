@@ -33,7 +33,19 @@ export interface LocalStore {
   delFile(scope: string, key: string): Promise<void>;
   /** Arquivos do escopo, sem os bytes (para contas e listas). */
   fileInfos(scope: string): Promise<FileInfo[]>;
+  /**
+   * Apaga deste dispositivo tudo o que é da conta: cópia da mesa e das listas (cache:<conta>…),
+   * alterações por enviar (outbox:<conta>…), marcadores e as imagens e PDFs (u:<conta>).
+   */
+  purgeAccount(userId: string): Promise<void>;
+  /** Quantas alterações e arquivos da conta ainda não subiram ao servidor. */
+  pendingFor(userId: string): Promise<number>;
 }
+
+/** A chave (ou escopo) pertence à conta: os ids do PocketBase são longos e aleatórios. */
+const ofAccount = (k: string, id: string) => !!id && k.includes(id);
+/** Itens de uma caixa de saída ({ items, deleted }), para contar o que falta enviar. */
+const outboxSize = (v: any) => (v && typeof v === 'object' ? Object.keys(v.items ?? {}).length + (Array.isArray(v.deleted) ? v.deleted.length : 0) : 0);
 
 /**
  * Situação de uma imagem guardada no dispositivo:
@@ -132,6 +144,20 @@ class DexieStore implements LocalStore {
     });
     return out;
   }
+  async purgeAccount(userId: string) {
+    if (!userId) return;
+    await this.db.transaction('rw', this.db.kv, this.db.widgets, this.db.files, async () => {
+      await this.db.kv.filter((r) => ofAccount(r.key, userId)).delete();
+      await this.db.widgets.filter((r) => ofAccount(r.scope, userId)).delete();
+      await this.db.files.filter((r) => ofAccount(r.scope, userId)).delete();
+    });
+  }
+  async pendingFor(userId: string) {
+    let n = 0;
+    await this.db.kv.filter((r) => r.key.startsWith('outbox:' + userId)).each((r) => (n += outboxSize(r.value)));
+    n += await this.db.files.where('scope').equals('u:' + userId).filter((r) => r.state === 'pending').count();
+    return n;
+  }
 }
 
 /** Reserva para ambientes sem IndexedDB: guarda só enquanto a página estiver aberta. */
@@ -175,6 +201,17 @@ class MemoryStore implements LocalStore {
   }
   async fileInfos(scope: string) {
     return [...this.fs.values()].filter((r) => r.scope === scope).map(info);
+  }
+  async purgeAccount(userId: string) {
+    for (const k of [...this.kv.keys()]) if (ofAccount(k, userId)) this.kv.delete(k);
+    for (const k of [...this.rows.keys()]) if (ofAccount(k, userId)) this.rows.delete(k);
+    for (const [k, r] of [...this.fs]) if (ofAccount(r.scope, userId)) this.fs.delete(k);
+  }
+  async pendingFor(userId: string) {
+    let n = 0;
+    for (const [k, v] of this.kv) if (k.startsWith('outbox:' + userId)) n += outboxSize(v);
+    for (const r of this.fs.values()) if (r.scope === 'u:' + userId && r.state === 'pending') n++;
+    return n;
   }
 }
 

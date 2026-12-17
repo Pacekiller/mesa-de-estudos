@@ -22,7 +22,8 @@ field() { python3 -c "import json,sys;d=json.load(open('$TMP/out'));print(eval(s
 expect() { # descrição, obtido, esperado
   if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FALHA $1 (obtido $2, esperado $3)"; FAIL=1; fi
 }
-signup() { code -X POST "$B/collections/users/records" -d "{\"email\":\"$1\",\"password\":\"senha12345\",\"passwordConfirm\":\"senha12345\",\"name\":\"$2\",\"role\":\"${3:-user}\"}"; }
+LV="$(sed -n 's/^const LEGAL_VERSION = "\(.*\)";/\1/p' "$ROOT/server/pb_hooks/mesa.js")"
+signup() { code -X POST "$B/collections/users/records" -d "{\"email\":\"$1\",\"password\":\"senha12345\",\"passwordConfirm\":\"senha12345\",\"name\":\"$2\",\"role\":\"${3:-user}\",\"termsVersion\":\"$LV\"}"; }
 login() { code -X POST "$B/collections/users/auth-with-password" -d "{\"identity\":\"$1\",\"password\":\"senha12345\"}" >/dev/null; }
 widget() { echo "{\"id\":\"$1\",\"key\":\"${3:-$1}\",\"owner\":\"$2\",\"type\":\"sticky\",\"title\":\"n\",\"x\":1,\"y\":2,\"w\":3,\"h\":4,\"z\":1,\"closed\":false,\"data\":{\"text\":\"oi\"},\"clientUpdated\":5}"; }
 
@@ -59,6 +60,19 @@ expect "conta criada pelo comando é admin e confirmada" "$(field 'd["items"][0]
 code -X DELETE "$B/collections/users/records/$(field 'd["items"][0]["id"]')" -H "Authorization: $TS" >/dev/null
 expect "segunda conta é criada" "$(signup bia@ex.org Bia)" 200
 expect "segunda conta é user" "$(field 'd["role"]')" user
+expect "versão dos termos igual no app e no servidor" "$LV" "$(sed -n "s/^export const LEGAL_VERSION = '\(.*\)';/\1/p" "$ROOT/src/lib/legal/versao.ts")"
+expect "cadastro sem aceite dos termos é recusado" "$(code -X POST "$B/collections/users/records" -d '{"email":"semaceite@ex.org","password":"senha12345","passwordConfirm":"senha12345","name":"S"}')" 400
+expect "cadastro com versão antiga dos termos é recusado" "$(code -X POST "$B/collections/users/records" -d '{"email":"semaceite@ex.org","password":"senha12345","passwordConfirm":"senha12345","name":"S","termsVersion":"2000-01-01"}')" 400
+expect "cadastro grava a versão aceita" "$(signup gil@ex.org Gil >/dev/null; field 'd["termsVersion"]')" "$LV"
+expect "cadastro grava a data do aceite" "$(field 'len(d["termsAcceptedAt"]) > 0')" True
+login gil@ex.org; TG="$(field 'd["token"]')"; GI="$(field 'd["record"]["id"]')"
+expect "a pessoa não altera a versão aceita direto" "$(code -X PATCH "$B/collections/users/records/$GI" -H "Authorization: $TG" -d '{"termsVersion":"x"}')" 404
+expect "aceite de versão errada é recusado" "$(code -X POST "$B/mesa/terms/accept" -H "Authorization: $TG" -d '{"version":"x"}')" 400
+expect "aceite da versão atual é gravado" "$(code -X POST "$B/mesa/terms/accept" -H "Authorization: $TG" -d "{\"version\":\"$LV\"}")" 200
+expect "sem login não aceita termos" "$(code -X POST "$B/mesa/terms/accept" -d "{\"version\":\"$LV\"}")" 401
+code "$B/mesa/config" >/dev/null
+expect "configuração informa a versão dos termos" "$(field 'd["legalVersion"]')" "$LV"
+code -X DELETE "$B/collections/users/records/$GI" -H "Authorization: $TS" >/dev/null
 expect "cadastro pedindo admin é recusado" "$(signup mal@ex.org Mal admin)" 400
 login ana@ex.org; TA="$(field 'd["token"]')"; A="$(field 'd["record"]["id"]')"
 login bia@ex.org; TB="$(field 'd["token"]')"; BI="$(field 'd["record"]["id"]')"
@@ -165,7 +179,7 @@ expect "admin muda para cadastro por convite" "$(code -X PATCH "$S" -H "Authoriz
 expect "sem convite o cadastro é recusado" "$(signup dani@ex.org Dani)" 400
 expect "admin gera convite" "$(code -X POST "$B/mesa/invites" -H "Authorization: $TA" -d '{"note":"Dani","days":3}')" 200
 INV="$(field 'd["code"]')"
-inv() { code -X POST "$U" -d "{\"email\":\"$1\",\"password\":\"senha12345\",\"passwordConfirm\":\"senha12345\",\"name\":\"x\",\"role\":\"user\",\"invite\":\"$2\"}"; }
+inv() { code -X POST "$U" -d "{\"email\":\"$1\",\"password\":\"senha12345\",\"passwordConfirm\":\"senha12345\",\"name\":\"x\",\"role\":\"user\",\"invite\":\"$2\",\"termsVersion\":\"$LV\"}"; }
 expect "convite inválido é recusado" "$(inv dani@ex.org errado)" 400
 expect "convite válido cria a conta" "$(inv dani@ex.org "$INV")" 200
 expect "convite usado não vale de novo" "$(inv eva@ex.org "$INV")" 400
@@ -317,10 +331,18 @@ expect "admin devolve o papel" "$(code -X PATCH "$U/$BI" -H "Authorization: $TA"
 # ------------------- amigos e mesas compartilhadas (fase 5) -------------------
 FR="$B/mesa/friends"; SH="$B/mesa/shares"
 expect "pedido de amizade pelo e-mail" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"Caio@ex.org"}')" 200
-FBC="$(field 'd["id"]')"
-expect "o pedido fica pendente" "$(field 'd["status"]')" pending
-expect "pedido repetido é recusado" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"caio@ex.org"}')" 400
-expect "e-mail sem conta é recusado" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"ninguem@ex.org"}')" 404
+RESP_COM="$(cat "$TMP/out")"
+expect "resposta genérica: não revela o id do pedido" "$(field '"id" in d')" False
+expect "pedido repetido tem a mesma resposta" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"caio@ex.org"}')" 200
+expect "e-mail sem conta tem a mesma resposta (código)" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"ninguem@ex.org"}')" 200
+expect "e-mail sem conta tem a mesma resposta (corpo)" "$(cat "$TMP/out")" "$RESP_COM"
+code "$FR" -H "Authorization: $TB" >/dev/null
+expect "quem pediu não vê o pedido pendente na lista" "$(field 'len(d)')" 0
+code "$C/friendships/records" -H "Authorization: $TB" >/dev/null
+expect "nem pela API de registros" "$(field 'd["totalItems"]')" 0
+code "$FR" -H "Authorization: $TC" >/dev/null
+FBC="$(field 'd[0]["id"]')"
+expect "o pedido fica pendente para quem recebe" "$(field 'd[0]["status"]')" pending
 expect "pedir amizade a si mesma é recusado" "$(code -X POST "$FR" -H "Authorization: $TB" -d '{"email":"bia@ex.org"}')" 400
 expect "ninguém cria amizade direto pela API" "$(code -X POST "$C/friendships/records" -H "Authorization: $TB" -d "{\"from\":\"$BI\",\"to\":\"$CI\",\"status\":\"accepted\"}")" 403
 expect "ninguém aceita pela API de registros" "$(code -X PATCH "$C/friendships/records/$FBC" -H "Authorization: $TC" -d '{"status":"accepted"}')" 403
@@ -341,6 +363,8 @@ expect "extensão em avaliação aberta na mesa" "$(code -X POST "$R" -H "Author
 expect "removido ainda citado na mesa" "$(code -X POST "$R" -H "Authorization: $TB" -d "$(SW sh000006)" >/dev/null; code -X PATCH "$R/$(field 'd["id"]')" -H "Authorization: $TB" -d '{"gone":true,"closed":true,"data":{}}')" 200
 expect "não compartilha antes de aceitar a amizade" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"compart1\",\"friend\":\"$CI\",\"days\":7}")" 400
 expect "quem recebeu aceita" "$(code -X POST "$FR/$FBC/accept" -H "Authorization: $TC")" 200
+code "$FR" -H "Authorization: $TB" >/dev/null
+expect "depois de aceito, quem pediu vê a amizade" "$(field 'len(d) == 1 and d[0]["status"] == "accepted"')" True
 expect "aceitar de novo é recusado" "$(code -X POST "$FR/$FBC/accept" -H "Authorization: $TC")" 400
 expect "não compartilha mesa que não existe" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"naoexiste\",\"friend\":\"$CI\",\"days\":7}")" 404
 expect "não compartilha com quem não é amigo" "$(code -X POST "$SH" -H "Authorization: $TB" -d "{\"desk\":\"compart1\",\"friend\":\"$A\",\"days\":7}")" 400
@@ -490,6 +514,57 @@ code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":"https://espelho.e
 H="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$PORT/api/health")"
 expect "CSP libera a origem do espelho da voz" "$(hdr Content-Security-Policy | grep -c 'https://espelho.example.org')" 1
 code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}' >/dev/null
+
+# ------------------------- e-mails e lista de contas (P1) -------------------------
+code "$U/$CI" -H "Authorization: $TA" >/dev/null
+expect "admin não vê o e-mail pela API de coleções" "$(field 'd.get("email","")')" ""
+code "$B/mesa/accounts" -H "Authorization: $TA" >/dev/null
+expect "admin vê os e-mails pela rota da Mesa" "$(field 'any(a["email"]=="caio@ex.org" for a in d)')" True
+expect "usuária não lista as contas" "$(code "$B/mesa/accounts" -H "Authorization: $TC")" 403
+code "$U/$CI" -H "Authorization: $TC" >/dev/null
+expect "cada um vê o próprio e-mail" "$(field 'd["email"]')" caio@ex.org
+code "$FR" -H "Authorization: $TC" >/dev/null
+code -X POST "$FR" -H "Authorization: $TC" -d '{"email":"ana@ex.org"}' >/dev/null
+code "$FR" -H "Authorization: $TA" >/dev/null
+expect "quem recebe o pedido vê o e-mail de quem pediu" "$(field '[f["email"] for f in d if not f["outgoing"]][0]')" caio@ex.org
+
+# ------------------------- nome e e-mail (P1) -------------------------
+expect "cada um troca o próprio nome" "$(code -X PATCH "$U/$CI" -H "Authorization: $TC" -d '{"name":"Caio C"}')" 200
+expect "ninguém troca o e-mail direto, sem confirmação" "$(code -X PATCH "$U/$CI" -H "Authorization: $TC" -d '{"email":"outro@ex.org"}')" 404
+expect "ninguém se marca como confirmado" "$(code -X PATCH "$U/$CI" -H "Authorization: $TC" -d '{"verified":true}')" 404
+# Sem SMTP no teste, o envio do link falha (400 "Failed to request email change."); com SMTP, 204.
+expect "pedido de troca de e-mail passa pelas regras" "$(code -X POST "$B/collections/users/request-email-change" -H "Authorization: $TC" -d '{"newEmail":"caio2@ex.org"}' | sed 's/^204$/ok/;s/^400$/ok/')" ok
+expect "e-mail de outra conta não é aceito como novo" "$(code -X POST "$B/collections/users/request-email-change" -H "Authorization: $TC" -d '{"newEmail":"ana@ex.org"}' >/dev/null; field '"newEmail" in d["data"]')" True
+code "$U/$CI" -H "Authorization: $TC" >/dev/null
+expect "o e-mail só muda depois de confirmado" "$(field 'd["email"]')" caio@ex.org
+
+# ------------------------- exclusão de conta (P1) -------------------------
+DEL="$B/mesa/account/delete"
+expect "sem login não exclui conta" "$(code -X POST "$DEL" -d '{"password":"senha12345"}')" 401
+expect "senha errada não exclui a conta" "$(code -X POST "$DEL" -H "Authorization: $TB" -d '{"password":"errada000"}')" 400
+expect "a pessoa não exclui a conta direto pela API" "$(code -X DELETE "$U/$BI" -H "Authorization: $TB")" 403
+expect "admin não exclui outra conta direto pela API" "$(code -X DELETE "$U/$BI" -H "Authorization: $TA")" 403
+expect "o único admin não se exclui" "$(code -X POST "$DEL" -H "Authorization: $TA" -d '{"password":"senha12345"}')" 400
+sq() { python3 - "$TMP/data/data.db" "$1" <<'PYQ'
+import sqlite3,sys
+print(sqlite3.connect(sys.argv[1]).execute(sys.argv[2]).fetchone()[0])
+PYQ
+}
+expect "antes: a conta tem widgets" "$(sq "SELECT COUNT(*) > 0 FROM widgets WHERE owner='$BI'")" 1
+expect "antes: a conta aparece nos históricos" "$(sq "SELECT COUNT(*) > 0 FROM share_audit WHERE owner='$BI' OR friend='$BI'")" 1
+FIDS="$(sq "SELECT COALESCE(group_concat(id,' '),'') FROM files WHERE owner='$BI' AND storage='server'")"
+expect "antes: a conta tem arquivos no disco" "$(for f in $FIDS; do find "$TMP/data/storage" -type d -name "$f"; done | wc -l | tr -d ' ' | sed 's/^0$/nenhum/;s/^[1-9][0-9]*$/sim/')" sim
+expect "a pessoa exclui a própria conta com a senha" "$(code -X POST "$DEL" -H "Authorization: $TB" -d '{"password":"senha12345"}')" 200
+expect "a conta sumiu" "$(sq "SELECT COUNT(*) FROM users WHERE id='$BI'")" 0
+expect "widgets, mesas, arquivos e listas sumiram" "$(sq "SELECT (SELECT COUNT(*) FROM widgets WHERE owner='$BI')+(SELECT COUNT(*) FROM desks WHERE owner='$BI')+(SELECT COUNT(*) FROM files WHERE owner='$BI')+(SELECT COUNT(*) FROM ideas WHERE owner='$BI')+(SELECT COUNT(*) FROM refs WHERE owner='$BI')+(SELECT COUNT(*) FROM annots WHERE owner='$BI')")" 0
+expect "extensões da conta sumiram" "$(sq "SELECT COUNT(*) FROM extensions WHERE owner='$BI'")" 0
+expect "amizades e compartilhamentos sumiram" "$(sq "SELECT (SELECT COUNT(*) FROM friendships WHERE \"from\"='$BI' OR \"to\"='$BI')+(SELECT COUNT(*) FROM desk_shares WHERE owner='$BI' OR friend='$BI')")" 0
+expect "históricos sem o id da conta" "$(sq "SELECT (SELECT COUNT(*) FROM ext_audit WHERE owner='$BI' OR actor='$BI')+(SELECT COUNT(*) FROM share_audit WHERE owner='$BI' OR friend='$BI' OR actor='$BI')+(SELECT COUNT(*) FROM invites WHERE usedBy='$BI' OR createdBy='$BI')")" 0
+expect "históricos sem o nome da conta" "$(sq "SELECT COUNT(*) FROM share_audit WHERE ownerName LIKE 'Bia%' OR friendName LIKE 'Bia%'")" 0
+expect "históricos mostram conta excluída" "$(sq "SELECT COUNT(*) > 0 FROM share_audit WHERE ownerName='conta excluída' OR friendName='conta excluída'")" 1
+expect "a outra pessoa continua vendo o histórico" "$(code "$C/share_audit/records" -H "Authorization: $TC" >/dev/null; field 'd["totalItems"] > 0')" True
+expect "conta excluída não entra mais" "$(code -X POST "$B/collections/users/auth-with-password" -d '{"identity":"bia@ex.org","password":"senha12345"}')" 400
+expect "os arquivos da conta saíram do disco" "$(for f in $FIDS; do find "$TMP/data/storage" -type d -name "$f"; done | wc -l | tr -d ' ')" 0
 
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

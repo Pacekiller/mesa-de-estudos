@@ -3,9 +3,11 @@
 /**
  * Amigos e mesas compartilhadas em somente leitura (etapa 4, fase 5).
  *
- *   GET    /api/mesa/friends                    amizades e pedidos da conta, com nome e e-mail
- *   POST   /api/mesa/friends                    pede amizade pelo e-mail ({email}); se a outra
- *                                               pessoa já tinha pedido, a amizade é aceita
+ *   GET    /api/mesa/friends                    amizades e pedidos recebidos, com nome e e-mail
+ *                                               (os pedidos enviados só aparecem quando aceitos)
+ *   POST   /api/mesa/friends                    pede amizade pelo e-mail ({email}); resposta
+ *                                               genérica; se a outra pessoa já tinha pedido,
+ *                                               a amizade é aceita
  *   POST   /api/mesa/friends/{id}/accept        aceita um pedido recebido
  *   DELETE /api/collections/friendships/...     qualquer um dos dois desfaz; os
  *                                               compartilhamentos entre os dois são revogados
@@ -23,7 +25,9 @@
  */
 routerAdd("GET", "/api/mesa/friends", (e) => {
   const c = require(`${__hooks}/compartilhar.js`);
-  const rows = e.app.findRecordsByFilter("friendships", "from = {:a} || to = {:a}", "-created", 500, 0, { a: e.auth.id });
+  // Pedidos enviados e ainda não aceitos não aparecem para quem pediu: assim a lista não
+  // revela se havia uma conta com o e-mail informado (ver POST abaixo).
+  const rows = e.app.findRecordsByFilter("friendships", "to = {:a} || (from = {:a} && status = 'accepted')", "-created", 500, 0, { a: e.auth.id });
   const out = rows.map((r) => {
     const outgoing = r.getString("from") === e.auth.id;
     const other = outgoing ? r.getString("to") : r.getString("from");
@@ -34,18 +38,25 @@ routerAdd("GET", "/api/mesa/friends", (e) => {
   return e.json(200, out);
 }, $apis.requireAuth());
 
+/*
+ * Pedido de amizade pelo e-mail. A resposta é a mesma ("sent") exista ou não uma conta com
+ * o e-mail, e para um pedido repetido: ninguém descobre por aqui quem tem conta no servidor.
+ * Só muda quando a outra pessoa já tinha pedido (a amizade é aceita na hora) ou quando os
+ * dois já são amigos: nesses casos ela mesma já se revelou.
+ */
 routerAdd("POST", "/api/mesa/friends", (e) => {
   const c = require(`${__hooks}/compartilhar.js`);
   const email = String((e.requestInfo().body || {}).email || "").trim().toLowerCase();
   if (!email || email.indexOf("@") < 1) throw new BadRequestError("Informe o e-mail da conta da outra pessoa.");
+  if (email === String(e.auth.getString("email")).toLowerCase()) throw new BadRequestError("Este é o e-mail da sua própria conta.");
+  const sent = { status: "sent" };
   let u = null;
   try { u = e.app.findAuthRecordByEmail("users", email); } catch (_) {}
-  if (!u) throw new NotFoundError("Não há conta com este e-mail neste servidor.");
-  if (u.id === e.auth.id) throw new BadRequestError("Este é o e-mail da sua própria conta.");
+  if (!u) return e.json(200, sent);
   const f = c.friendship(e.app, e.auth.id, u.id);
   if (f) {
     if (f.getString("status") === "accepted") throw new BadRequestError("Vocês já são amigos.");
-    if (f.getString("from") === e.auth.id) throw new BadRequestError("O pedido já foi enviado; falta a outra pessoa aceitar.");
+    if (f.getString("from") === e.auth.id) return e.json(200, sent);
     f.set("status", "accepted");
     e.app.save(f);
     return e.json(200, { id: f.id, status: "accepted" });
@@ -55,7 +66,7 @@ routerAdd("POST", "/api/mesa/friends", (e) => {
   r.set("to", u.id);
   r.set("status", "pending");
   e.app.save(r);
-  return e.json(200, { id: r.id, status: "pending" });
+  return e.json(200, sent);
 }, $apis.requireAuth());
 
 routerAdd("POST", "/api/mesa/friends/{id}/accept", (e) => {

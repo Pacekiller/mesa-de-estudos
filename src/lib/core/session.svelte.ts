@@ -1,6 +1,7 @@
 import PocketBase from 'pocketbase';
 import type { Role } from './types';
 import { isTauri } from './util';
+import { LEGAL_VERSION } from '../legal/versao';
 
 /**
  * Sessão: descobre se há servidor, cuida do login e informa o papel da conta.
@@ -16,6 +17,8 @@ export interface Account {
   verified: boolean;
   /** Preferências da conta (aparência da mesa e, nas próximas fases, atalhos). */
   prefs: Record<string, any>;
+  /** Versão da Política de Privacidade e dos Termos de Uso aceita ('' = nenhuma). */
+  termsVersion: string;
 }
 
 /** O que o servidor informa antes do login. */
@@ -25,6 +28,8 @@ export interface ServerConfig {
   firstRun: boolean;
   /** Espelho da voz neural (pasta com phonon/); vazio = a rota /api/mesa/voz do servidor. */
   ttsModelUrl?: string;
+  /** Versão da Política de Privacidade e dos Termos de Uso em vigor no servidor. */
+  legalVersion?: string;
 }
 
 export const session = $state({
@@ -80,7 +85,7 @@ function resolveUrl(): string {
 function toAccount(r: any): Account {
   const role = (['reader', 'user', 'reviewer', 'admin'] as Role[]).includes(r.role) ? r.role : 'user';
   const prefs = r.prefs && typeof r.prefs === 'object' && !Array.isArray(r.prefs) ? r.prefs : {};
-  return { id: r.id, email: r.email ?? '', name: r.name ?? '', role, verified: !!r.verified, prefs };
+  return { id: r.id, email: r.email ?? '', name: r.name ?? '', role, verified: !!r.verified, prefs, termsVersion: r.termsVersion ?? '' };
 }
 
 export async function boot() {
@@ -163,8 +168,9 @@ export async function login(email: string, password: string): Promise<string> {
 export async function signup(name: string, email: string, password: string, invite = ''): Promise<string> {
   if (!pb) return 'Nenhum servidor configurado.';
   try {
-    // emailVisibility: quem pode ver o registro (a própria pessoa e o Administrador) vê também o e-mail.
-    await pb.collection('users').create({ name, email, password, passwordConfirm: password, role: 'user', emailVisibility: true, invite });
+    // emailVisibility desligado: o e-mail só aparece para a própria pessoa (e, por rotas da
+    // Mesa, para o Administrador e os amigos).
+    await pb.collection('users').create({ name, email, password, passwordConfirm: password, role: 'user', emailVisibility: false, invite, termsVersion: LEGAL_VERSION });
   } catch (e: any) {
     const msg = e?.response?.message;
     if (e?.status === 403 || (msg && !e?.response?.data?.email && !e?.response?.data?.password && msg !== 'Failed to create record.')) return msg;
@@ -178,6 +184,66 @@ export function logout() {
   pb?.authStore.clear();
   session.user = null;
   session.mode = session.serverOk ? 'login' : 'local';
+}
+
+/**
+ * Sai da conta e apaga deste dispositivo os dados dela (cópia da mesa, alterações por enviar,
+ * imagens e PDFs baixados). Recarrega a página para nenhuma sincronização em andamento gravar
+ * de novo depois da limpeza.
+ */
+export async function logoutAndPurge(userId: string) {
+  logout();
+  try {
+    const { localStore } = await import('./localstore');
+    await (await localStore()).purgeAccount(userId);
+  } catch {}
+  location.reload();
+}
+
+/** Troca o nome da conta. Devolve '' ou a mensagem do problema. */
+export async function updateName(name: string): Promise<string> {
+  if (!pb || !session.user) return 'Sem conexão com o servidor.';
+  const clean = name.trim().slice(0, 80);
+  if (!clean) return 'Informe um nome.';
+  try {
+    const r = await pb.collection('users').update(session.user.id, { name: clean });
+    session.user.name = (r as any).name ?? clean;
+    return '';
+  } catch (e: any) {
+    return e?.response?.message || 'Não foi possível salvar o nome.';
+  }
+}
+
+/**
+ * Pede a troca de e-mail: o PocketBase manda um link de confirmação para o endereço novo
+ * (que pede a senha). O e-mail só muda depois de confirmado, e aí é preciso entrar de novo.
+ */
+export async function requestEmailChange(newEmail: string): Promise<string> {
+  if (!pb || !session.user) return 'Sem conexão com o servidor.';
+  const clean = newEmail.trim().toLowerCase();
+  if (!clean || clean.indexOf('@') < 1) return 'Informe um e-mail válido.';
+  if (clean === session.user.email.toLowerCase()) return 'Este já é o e-mail da conta.';
+  try {
+    await pb.collection('users').requestEmailChange(clean);
+    return '';
+  } catch (e: any) {
+    if (e?.status === 429) return 'Muitos pedidos seguidos. Aguarde alguns minutos.';
+    const data = e?.response?.data;
+    if (data?.newEmail) return 'Este e-mail não pode ser usado (é inválido ou já tem conta).';
+    return 'Não foi possível pedir a troca agora. O servidor pode estar sem envio de e-mails configurado.';
+  }
+}
+
+/** Exclui a conta no servidor (confirma a senha). Devolve '' ou a mensagem do problema. */
+export async function deleteAccount(password: string): Promise<string> {
+  if (!pb || !session.user) return 'Sem conexão com o servidor.';
+  try {
+    await pb.send('/api/mesa/account/delete', { method: 'POST', body: { password } });
+    return '';
+  } catch (e: any) {
+    if (e?.status === 429) return 'Muitas tentativas seguidas. Aguarde alguns minutos.';
+    return e?.response?.message || 'Não foi possível excluir a conta agora. Tente de novo.';
+  }
 }
 
 /** Usar sem conta: tudo fica neste dispositivo. */
@@ -213,6 +279,25 @@ export async function savePrefs(patch: Record<string, unknown>) {
   const prefs = { ...session.user.prefs, ...patch };
   await pb.collection('users').update(session.user.id, { prefs });
   session.user.prefs = prefs;
+}
+
+/**
+ * A conta precisa aceitar a versão atual da Política de Privacidade e dos Termos de Uso
+ * (conta antiga, versão nova ou conta criada pelo comando mesa-admin).
+ */
+export const needsTerms = () =>
+  session.mode === 'server' && !!session.user && !session.offline && !!session.config.legalVersion && session.user.termsVersion !== session.config.legalVersion;
+
+/** Aceita a versão dos termos que este app mostra. Devolve '' ou a mensagem do problema. */
+export async function acceptTerms(): Promise<string> {
+  if (!pb || !session.user) return 'Sem conexão com o servidor.';
+  try {
+    const r = await pb.send<{ termsVersion: string }>('/api/mesa/terms/accept', { method: 'POST', body: { version: LEGAL_VERSION } });
+    session.user.termsVersion = r.termsVersion;
+    return '';
+  } catch (e: any) {
+    return e?.response?.message || 'Não foi possível registrar o aceite. Tente de novo.';
+  }
 }
 
 /** Reenvia o e-mail de confirmação da conta atual. */
@@ -287,7 +372,8 @@ export async function deleteInvite(id: string) {
 /* ---- administração de papéis (somente Administrador; o servidor confere) ---- */
 export async function listAccounts(): Promise<Account[]> {
   if (!pb) return [];
-  const rows = await pb.collection('users').getFullList({ sort: 'email' });
+  // Pela rota da Mesa: a API de coleções não mostra o e-mail das outras contas.
+  const rows = await pb.send<any[]>('/api/mesa/accounts', { method: 'GET' });
   return rows.map(toAccount);
 }
 
