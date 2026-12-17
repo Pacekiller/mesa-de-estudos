@@ -46,7 +46,7 @@ Não usamos os seus dados para decisões automatizadas com efeitos sobre você, 
 
 ## 4. Com quem compartilhamos (operadores e terceiros)
 
-- **Hospedagem:** Contabo GmbH (Munique, Alemanha), num servidor em datacenter na União Europeia (região de Lauterbourg, França), guarda o servidor, o banco de dados, os arquivos e as cópias de segurança.
+- **Hospedagem:** Contabo GmbH (Munique, Alemanha), num servidor em datacenter na União Europeia, guarda o servidor, o banco de dados, os arquivos e as cópias de segurança.
 - **Envio de e-mails:** [NOME DO PROVEDOR DE E-MAIL (SMTP)], [PAÍS], recebe o seu nome e e-mail para enviar os e-mails da conta.
 - **Google (Google LLC, EUA):** só se você conectar a sua conta Google. A Mesa recebe o e-mail da conta Google e um token de acesso, e envia ao seu Google Drive os PDFs que você escolher guardar lá. O Google trata esses dados segundo a política dele (policies.google.com/privacy). O servidor da Mesa não recebe a sua autorização do Google.
 - **Crossref (EUA):** quando você busca uma referência pelo DOI, o DOI digitado e o seu IP vão para api.crossref.org. Nenhum dado da conta é enviado.
@@ -58,7 +58,7 @@ Não vendemos nem alugamos dados pessoais.
 
 ## 5. Transferência internacional
 
-O servidor da Mesa fica na União Europeia (França). Para quem está no Brasil, guardar os dados ali é uma transferência internacional, feita para executar o contrato com você (LGPD art. 33, IX) com a proteção do GDPR, ao qual o provedor de hospedagem, uma empresa alemã, está sujeito. Nenhum dado da conta é enviado aos Estados Unidos pelo servidor. Só vão para lá, a partir do seu dispositivo e por escolha sua: os dados do Google, se você conectar o Google Drive; o DOI e o IP, se você buscar uma referência na Crossref; e o texto lido, se você liberar uma voz online do navegador ou do sistema (Google ou Microsoft). Essas transferências acontecem a seu pedido e se apoiam no seu consentimento e na execução do serviço que você pediu (LGPD art. 33, VIII e IX; GDPR art. 49(1)(a) e (b)), além dos mecanismos que esses fornecedores adotam, como o EU-US Data Privacy Framework. O uso desses três recursos é opcional.
+O servidor da Mesa fica na União Europeia. Para quem está no Brasil, guardar os dados ali é uma transferência internacional, feita para executar o contrato com você (LGPD art. 33, IX) com a proteção do GDPR, ao qual o provedor de hospedagem, uma empresa alemã, está sujeito. Nenhum dado da conta é enviado aos Estados Unidos pelo servidor. Só vão para lá, a partir do seu dispositivo e por escolha sua: os dados do Google, se você conectar o Google Drive; o DOI e o IP, se você buscar uma referência na Crossref; e o texto lido, se você liberar uma voz online do navegador ou do sistema (Google ou Microsoft). Essas transferências acontecem a seu pedido e se apoiam no seu consentimento e na execução do serviço que você pediu (LGPD art. 33, VIII e IX; GDPR art. 49(1)(a) e (b)), além dos mecanismos que esses fornecedores adotam, como o EU-US Data Privacy Framework. O uso desses três recursos é opcional.
 
 ## 6. Por quanto tempo guardamos
 
