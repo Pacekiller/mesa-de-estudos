@@ -27,4 +27,7 @@ onRecordDelete((e) => {
   const m = require(`${__hooks}/mesa.js`);
   m.purgeAccount(e.app, e.record.id);
   e.next();
+  // Só o id (aleatório, sem nome nem e-mail), nos logs por 14 dias: se for preciso restaurar
+  // uma cópia de segurança, a conta é excluída de novo (scripts/backup-cifrado.sh excluidas).
+  e.app.logger().info("Conta excluída", "accountId", e.record.id);
 }, "users");

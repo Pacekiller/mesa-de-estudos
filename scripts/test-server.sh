@@ -40,6 +40,8 @@ expect "servidor novo: exige e-mail confirmado" "$(field 'd["requireVerified"]')
 code "$B/settings" -H "Authorization: $TS" >/dev/null
 expect "limite de requisições ligado" "$(field 'd["rateLimits"]["enabled"]')" True
 expect "limite de tentativas de senha configurado" "$(field '[r["maxRequests"] for r in d["rateLimits"]["rules"] if r["label"]=="*:authWithPassword"][0]')" 10
+expect "logs guardados por 14 dias" "$(field 'd["logs"]["maxDays"]')" 14
+expect "logs sem o IP" "$(field 'd["logs"]["logIP"]')" False
 for _ in $(seq 1 10); do login zed@ex.org; done
 expect "11ª tentativa de senha em 1 minuto é barrada" "$(code -X POST "$B/collections/users/auth-with-password" -d '{"identity":"zed@ex.org","password":"errada123"}')" 429
 # A bateria faz centenas de pedidos seguidos do mesmo IP: desliga o limite daqui em diante.
@@ -515,6 +517,12 @@ H="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$PORT/api/health")"
 expect "CSP libera a origem do espelho da voz" "$(hdr Content-Security-Policy | grep -c 'https://espelho.example.org')" 1
 code -X PATCH "$S" -H "Authorization: $TA" -d '{"ttsModelUrl":""}' >/dev/null
 
+# ------------------------- logs sem IP (P2) -------------------------
+# o PocketBase grava os logs em lote; espera o lote atual
+for _ in 1 2 3 4 5 6 7 8 9 10; do code "$B/logs?perPage=500&filter=$(python3 -c 'import urllib.parse;print(urllib.parse.quote("data.type=\"request\""))')" -H "Authorization: $TS" >/dev/null; [ "$(field 'd["totalItems"] > 0')" = True ] && break; sleep 1; done
+expect "há registros de requisições" "$(field 'd["totalItems"] > 0')" True
+expect "nenhum registro guarda IP" "$(field 'sum(1 for i in d["items"] if i["data"].get("remoteIP") or i["data"].get("userIP"))')" 0
+
 # ------------------------- e-mails e lista de contas (P1) -------------------------
 code "$U/$CI" -H "Authorization: $TA" >/dev/null
 expect "admin não vê o e-mail pela API de coleções" "$(field 'd.get("email","")')" ""
@@ -556,6 +564,8 @@ FIDS="$(sq "SELECT COALESCE(group_concat(id,' '),'') FROM files WHERE owner='$BI
 expect "antes: a conta tem arquivos no disco" "$(for f in $FIDS; do find "$TMP/data/storage" -type d -name "$f"; done | wc -l | tr -d ' ' | sed 's/^0$/nenhum/;s/^[1-9][0-9]*$/sim/')" sim
 expect "a pessoa exclui a própria conta com a senha" "$(code -X POST "$DEL" -H "Authorization: $TB" -d '{"password":"senha12345"}')" 200
 expect "a conta sumiu" "$(sq "SELECT COUNT(*) FROM users WHERE id='$BI'")" 0
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(python3 -c 'import sqlite3,sys;print(sqlite3.connect(sys.argv[1]).execute("SELECT COUNT(*) FROM _logs WHERE message=? AND json_extract(data,\"$.accountId\")=?",("Conta excluída",sys.argv[2])).fetchone()[0])' "$TMP/data/auxiliary.db" "$BI")" = 1 ] && break; sleep 1; done
+expect "a exclusão fica nos logs só com o id (para refazer após restaurar)" "$(python3 -c 'import sqlite3,sys;print(sqlite3.connect(sys.argv[1]).execute("SELECT COUNT(*) FROM _logs WHERE message=? AND data=?",("Conta excluída","{\"accountId\":\""+sys.argv[2]+"\"}")).fetchone()[0])' "$TMP/data/auxiliary.db" "$BI")" 1
 expect "widgets, mesas, arquivos e listas sumiram" "$(sq "SELECT (SELECT COUNT(*) FROM widgets WHERE owner='$BI')+(SELECT COUNT(*) FROM desks WHERE owner='$BI')+(SELECT COUNT(*) FROM files WHERE owner='$BI')+(SELECT COUNT(*) FROM ideas WHERE owner='$BI')+(SELECT COUNT(*) FROM refs WHERE owner='$BI')+(SELECT COUNT(*) FROM annots WHERE owner='$BI')")" 0
 expect "extensões da conta sumiram" "$(sq "SELECT COUNT(*) FROM extensions WHERE owner='$BI'")" 0
 expect "amizades e compartilhamentos sumiram" "$(sq "SELECT (SELECT COUNT(*) FROM friendships WHERE \"from\"='$BI' OR \"to\"='$BI')+(SELECT COUNT(*) FROM desk_shares WHERE owner='$BI' OR friend='$BI')")" 0
@@ -565,6 +575,17 @@ expect "históricos mostram conta excluída" "$(sq "SELECT COUNT(*) > 0 FROM sha
 expect "a outra pessoa continua vendo o histórico" "$(code "$C/share_audit/records" -H "Authorization: $TC" >/dev/null; field 'd["totalItems"] > 0')" True
 expect "conta excluída não entra mais" "$(code -X POST "$B/collections/users/auth-with-password" -d '{"identity":"bia@ex.org","password":"senha12345"}')" 400
 expect "os arquivos da conta saíram do disco" "$(for f in $FIDS; do find "$TMP/data/storage" -type d -name "$f"; done | wc -l | tr -d ' ')" 0
+
+# ------------------------- revogar sessões (P2, incidente) -------------------------
+kill $PID; wait $PID 2>/dev/null
+"$PB" mesa-revogar-sessoes superusuarios "${DIRS[@]}" >"$TMP/rev" 2>&1
+expect "comando de revogar sessões roda" "$(grep -c 'revogados' "$TMP/rev")" 2
+"$PB" serve --http "127.0.0.1:$PORT" "${DIRS[@]}" >>"$TMP/log" 2>&1 &
+PID=$!
+for _ in $(seq 1 40); do curl -fs "$B/health" >/dev/null 2>&1 && break; sleep 0.25; done
+expect "depois de revogar, o token antigo não vale" "$(code "$B/mesa/friends" -H "Authorization: $TC")" 401
+expect "depois de revogar, o token antigo de superusuário não vale" "$(code "$B/settings" -H "Authorization: $TS")" 401
+expect "depois de revogar, entra de novo com a senha" "$(code -X POST "$B/collections/users/auth-with-password" -d '{"identity":"caio@ex.org","password":"senha12345"}')" 200
 
 [ $FAIL = 0 ] && echo "Todas as regras conferem." || echo "Há regras que não conferem."
 exit $FAIL

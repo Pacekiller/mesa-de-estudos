@@ -92,7 +92,7 @@ npm run test:tts       # texto da leitura em voz alta (frases, hifenização, id
 npm run test:calc      # calculadora
 npm run test:ficha     # regras da ABNT do Fichamento
 npm run test:temas     # temas: prontos, contraste, derivar, validar
-npm run test:server    # 349 conferências das regras de acesso, num banco temporário
+npm run test:server    # 358 conferências das regras de acesso, num banco temporário
 ```
 
 O CI (`.github/workflows/ci.yml`) roda as mesmas a cada push. Os comandos de build e de
@@ -124,6 +124,14 @@ confirmação, troca de e-mail ou de senha a cada 10 min, 20 pedidos de amizade 
 Atrás de um proxy reverso, informe o cabeçalho do IP real em Settings > Application > User
 IP proxy headers (ex.: `X-Forwarded-For`), senão todo mundo conta como um só IP.
 
+**Logs** (migração `1765400000`): o PocketBase guarda os registros de acesso por 14 dias e
+não grava o IP (Settings > Logs: "Max days retention" 14, "Enable IP logging" desligado). O
+limite de requisições continua por IP, porque conta em memória e não lê os logs. Os logs
+guardam data, método, endereço, status e user agent, sem IP nem id da conta ("Enable auth
+id logging" desligado, o padrão). Para investigar abuso, ligue temporariamente o que
+precisar e registre o motivo. A exclusão de conta grava uma linha só com o id excluído.
+Se mudar o prazo, mude também a seção 6 da política e a versão (`LEGAL_VERSION`).
+
 **Cabeçalhos de segurança** (`server/pb_hooks/seguranca.pb.js`): CSP só com as origens que o
 app usa (Google para login e Drive, Crossref, o espelho da voz se houver), HSTS (com HTTPS,
 direto ou atrás de proxy com `X-Forwarded-Proto: https`), `frame-ancestors 'none'`,
@@ -131,7 +139,37 @@ direto ou atrás de proxy com `X-Forwarded-Proto: https`), `frame-ancestors 'non
 microfone e localização. Um serviço externo novo no app precisa entrar na CSP desse arquivo.
 
 Com um domínio como argumento, o PocketBase emite o certificado HTTPS sozinho.
-Faça cópia de segurança de `server/pb_data`: é ali que ficam contas e mesas.
+
+### Cópias de segurança
+
+Contas e mesas ficam em `server/pb_data`. O PocketBase faz um `.zip` por dia às 3h e guarda os
+7 últimos em `server/pb_data/backups` (migração `1763200000`; ajuste em `/_/` > Settings >
+Backups). Esses `.zip` **não são cifrados** e ficam no mesmo disco: protegem contra erro, não
+contra perda do servidor nem contra quem o invadir. Para produção:
+
+1. **Disco cifrado no host** (LUKS/dm-crypt, ou o volume cifrado do provedor): protege dados,
+   cópias e logs se o disco for descartado ou copiado fora do servidor ligado.
+2. **Cópia cifrada fora do servidor** com `scripts/backup-cifrado.sh` (age ou gpg, com a chave
+   PÚBLICA de quem guarda; a privada fica fora do servidor e fora do repositório):
+
+   ```bash
+   # crontab do usuário do servidor, depois do backup das 3h
+   30 3 * * * cd /srv/mesa && MESA_BACKUP_RECIPIENT=age1... MESA_BACKUP_DEST=rclone:cofre:mesa scripts/backup-cifrado.sh enviar
+   ```
+
+   O destino pode ser uma pasta montada, `rclone:REMOTO:caminho` (S3, B2...) ou
+   `scp:usuario@host:caminho`. Cópias com mais de 7 dias saem do destino
+   (`MESA_BACKUP_KEEP_DAYS`), como promete a política. **Teste a restauração** todo mês num
+   computador com a chave privada: `scripts/backup-cifrado.sh testar mesa-....zip.age` decifra,
+   confere a integridade do banco e sobe um servidor temporário com a cópia.
+   `scripts/backup-cifrado.sh restaurar` mostra os passos; antes de restaurar, guarde a saída de
+   `scripts/backup-cifrado.sh excluidas` (contas excluídas nos últimos 14 dias) para excluí-las
+   de novo, porque elas voltam com a cópia.
+3. **Alternativa: backup direto para S3** (`/_/` > Settings > Backups > "Store backups in S3"):
+   use um bucket privado, com criptografia padrão do bucket (SSE) ligada, versionamento e
+   regra de ciclo de vida que apague depois de 7 dias, numa região do Brasil ou da UE. A SSE
+   protege o disco do provedor, não do provedor: para isso, use o script (cifra antes de
+   enviar). As chaves de acesso ficam só nas Settings do servidor.
 
 ### E-mail (SMTP) e confirmação de conta
 
@@ -175,6 +213,11 @@ Direitos de quem usa (LGPD art. 18 / GDPR arts. 15-22), direto no app:
 - **Sair da conta** pergunta se apaga deste dispositivo a cópia da mesa e dos arquivos.
 - **Amigos:** o pedido de amizade não revela se o e-mail tem conta; os e-mails das contas
   não aparecem na API (o Administrador os vê em Administração).
+
+Documentos internos de quem opera o servidor, em `docs/privacidade/`: `ropa.md` (registro
+das operações de tratamento), `incidentes.md` (plano de resposta a incidentes, com o comando
+`mesa-revogar-sessoes`) e `operadores.md` (operadores, DPAs e regiões). Preencha os trechos
+entre colchetes antes de abrir ao público.
 
 ## App instalável
 

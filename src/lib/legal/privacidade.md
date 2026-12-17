@@ -22,7 +22,7 @@ Encarregado pelo tratamento de dados pessoais (DPO): [NOME DO ENCARREGADO], e-ma
 
 **Dados sociais:** pedidos de amizade, amizades, mesas que você compartilha e o histórico desses compartilhamentos (com os nomes das duas pessoas).
 
-**Dados técnicos:** endereço IP, data e hora, navegador (user agent), endereço pedido e identificador da conta, nos registros (logs) de acesso do servidor, usados para segurança e para limitar abusos.
+**Dados técnicos:** data e hora, navegador (user agent), endereço pedido e resultado, nos registros (logs) de acesso do servidor, usados para segurança e para investigar abusos. Quando uma conta é excluída, o identificador interno dela (sem nome nem e-mail) fica nos logs pelo mesmo prazo, para refazer a exclusão caso seja preciso restaurar uma cópia de segurança. O seu endereço IP é usado só no momento da requisição, em memória, para limitar tentativas repetidas (por exemplo, de senha); ele não é gravado nos logs.
 
 **No seu dispositivo:** uma cópia da sua mesa (para abrir sem rede), as imagens e PDFs já baixados, o token de sessão e preferências de tela ficam no armazenamento do navegador ou do app instalado. No app instalado, a autorização do Google fica no cofre de senhas do sistema.
 
@@ -50,7 +50,7 @@ Não usamos os seus dados para decisões automatizadas com efeitos sobre você, 
 - **Envio de e-mails:** [NOME DO PROVEDOR DE E-MAIL (SMTP)], [PAÍS], recebe o seu nome e e-mail para enviar os e-mails da conta.
 - **Google (Google LLC, EUA):** só se você conectar a sua conta Google. A Mesa recebe o e-mail da conta Google e um token de acesso, e envia ao seu Google Drive os PDFs que você escolher guardar lá. O Google trata esses dados segundo a política dele (policies.google.com/privacy). O servidor da Mesa não recebe a sua autorização do Google.
 - **Crossref (EUA):** quando você busca uma referência pelo DOI, o DOI digitado e o seu IP vão para api.crossref.org. Nenhum dado da conta é enviado.
-- **Vozes do sistema:** se você escolher uma voz do navegador ou do sistema que funciona pela internet (por exemplo, algumas vozes "Google" do Chrome ou as vozes online do Edge), o texto lido é enviado ao fornecedor dessa voz (Google ou Microsoft). A voz neural da Mesa e as vozes locais do sistema funcionam no seu dispositivo, sem enviar o texto.
+- **Vozes do sistema:** se você escolher uma voz do navegador ou do sistema que funciona pela internet (por exemplo, algumas vozes "Google" do Chrome ou as vozes online do Edge), o texto lido é enviado ao fornecedor dessa voz (Google ou Microsoft). Por padrão, a Mesa só oferece as vozes locais ("Só vozes locais" ligado); as vozes online aparecem marcadas como "online" depois que você desliga essa opção e confirma o aviso. A voz neural da Mesa e as vozes locais do sistema funcionam no seu dispositivo, sem enviar o texto.
 - **Pessoas que você escolhe:** amigos com quem você compartilha uma mesa veem o conteúdo dela em somente leitura enquanto o compartilhamento valer. Quem administra o servidor vê a lista de contas (nome, e-mail, papel) e o histórico de extensões e compartilhamentos.
 - **Autoridades:** quando a lei ou uma ordem judicial exigir.
 
@@ -66,7 +66,7 @@ Alguns desses serviços ficam fora do Brasil e do Espaço Econômico Europeu (Go
 - **Cópias de segurança:** o servidor faz uma cópia diária e guarda as 7 últimas. Depois de excluída, a conta some das cópias em até 7 dias, quando a última cópia que a contém é substituída. As cópias só são usadas para recuperar o servidor em caso de falha.
 - **Imagens que nenhum widget usa:** apagadas automaticamente depois de 7 dias.
 - **Compartilhamentos vencidos:** saem automaticamente. O histórico deles fica enquanto as contas existirem e, depois da exclusão de uma conta, aparece como "conta excluída".
-- **Registros de acesso (logs):** [PRAZO, EX.: 7 DIAS] e depois são apagados.
+- **Registros de acesso (logs):** 14 dias; depois o servidor os apaga automaticamente.
 - **No seu dispositivo:** até você sair da conta escolhendo apagar os dados do dispositivo, excluir a conta ou limpar os dados do navegador/app.
 
 ## 7. Seus direitos
@@ -90,7 +90,7 @@ Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD,
 
 O acesso ao servidor é feito só por HTTPS. As senhas são guardadas como hash. Cada pessoa só lê e altera os próprios dados (regras de acesso conferidas pelo servidor), os arquivos só são entregues com um token de curta duração, há limite de tentativas de login e de cadastro, e o servidor envia cabeçalhos de segurança (como a Content Security Policy). As extensões de terceiros rodam isoladas, sem acesso à rede nem aos seus outros dados. [DESCREVA SE HÁ CRIPTOGRAFIA DO DISCO E DAS CÓPIAS DE SEGURANÇA NA HOSPEDAGEM.]
 
-Se acontecer um incidente de segurança que possa trazer risco ou dano relevante, avisaremos as pessoas afetadas e a ANPD em prazo razoável (e, quando a GDPR se aplicar, a autoridade competente em até 72 horas), com o que aconteceu, os dados envolvidos e as medidas tomadas.
+Se acontecer um incidente de segurança que possa trazer risco ou dano relevante, avisaremos as pessoas afetadas e a ANPD em até 3 dias úteis (Resolução CD/ANPD nº 15/2024) e, quando a GDPR se aplicar, a autoridade competente em até 72 horas, com o que aconteceu, os dados envolvidos e as medidas tomadas.
 
 ## 9. Idade mínima
 

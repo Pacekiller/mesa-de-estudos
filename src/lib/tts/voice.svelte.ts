@@ -1,3 +1,4 @@
+import { allowedVoices, pickVoice } from './vozes';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PhononTTS } from 'phonon-tts';
 import { client, session } from '../core/session.svelte';
@@ -62,9 +63,11 @@ export interface VoiceSettings {
   skipHead: boolean;
   /** 0.7.0: pular notas de rodapé e chamadas de nota. */
   skipNotes: boolean;
+  /** Só vozes do sistema que funcionam no dispositivo (as online enviam o texto). */
+  onlyLocal: boolean;
 }
 const KEY = 'mesa:voz';
-const DEFAULTS: VoiceSettings = { engine: 'neural', voicePt: '', voiceEn: '', speed: 1, lang: 'auto', sysPt: '', sysEn: '', follow: true, skipHead: true, skipNotes: true };
+const DEFAULTS: VoiceSettings = { engine: 'neural', voicePt: '', voiceEn: '', speed: 1, lang: 'auto', sysPt: '', sysEn: '', follow: true, skipHead: true, skipNotes: true, onlyLocal: true };
 
 function loadSettings(): VoiceSettings {
   try {
@@ -76,6 +79,7 @@ function loadSettings(): VoiceSettings {
     v.speed = Math.min(1.6, Math.max(0.7, Number(v.speed) || 1));
     v.skipHead = v.skipHead !== false;
     v.skipNotes = v.skipNotes !== false;
+    v.onlyLocal = v.onlyLocal !== false;
     delete (v as Record<string, unknown>).voice; // da voz anterior (Supertonic)
     delete (v as Record<string, unknown>).steps;
     return v;
@@ -94,9 +98,10 @@ export function saveVoiceCfg() {
 
 export const hasSystemVoice = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
 
+/** Vozes do sistema para o idioma, já sem as online quando "Só vozes locais" está ligado. */
 export function systemVoices(lang: Lang): SpeechSynthesisVoice[] {
   if (!hasSystemVoice()) return [];
-  return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(lang));
+  return allowedVoices(speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(lang)), voiceCfg.onlyLocal);
 }
 
 /* ------------------------------------------------------------------ modelo */
@@ -570,6 +575,8 @@ async function runSystem(at: Position, myGen: number) {
   if (!hasSystemVoice()) throw new Error('Este navegador não tem voz do sistema. Use a voz neural.');
   for await (const s of from(at, myGen)) {
     if (myGen !== gen) return;
+    if (voiceCfg.onlyLocal && !systemVoices(s.lang).length)
+      throw new Error(`Não há voz local do sistema para ${s.lang === 'pt' ? 'português' : 'inglês'} neste dispositivo. Use a voz neural ou desligue "Só vozes locais".`);
     narr.cur = s;
     await speakSystem(s, myGen);
     while (narr.paused && myGen === gen) {
@@ -586,7 +593,7 @@ function speakSystem(s: Sentence, myGen: number): Promise<void> {
     u.lang = s.lang === 'pt' ? 'pt-BR' : 'en-US';
     const want = s.lang === 'pt' ? voiceCfg.sysPt : voiceCfg.sysEn;
     const list = systemVoices(s.lang);
-    const v = list.find((x) => x.voiceURI === want) ?? list.find((x) => x.localService) ?? list[0];
+    const v = pickVoice(list, want, voiceCfg.onlyLocal);
     if (v) u.voice = v;
     u.rate = voiceCfg.speed;
     let done = false;

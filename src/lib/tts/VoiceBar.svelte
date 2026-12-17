@@ -6,6 +6,8 @@
     resume, settingsChanged, skip, start, stop, systemVoices, voiceCfg, type Position
   } from './voice.svelte';
   import type { Adjust } from './skips.svelte';
+  import { ONLINE_VOICE_WARNING, voiceOptionLabel } from './vozes';
+  import { ask } from '../ui/dialogs.svelte';
 
   /** Barra de leitura em voz alta do leitor de PDF (etapa 5, fase 7). */
   let { owner, doc, at, hint, onclose, adjust }: { owner: string; doc: PDFDocumentProxy | null; at: () => Position; hint: string; onclose: () => void; adjust?: Adjust } = $props();
@@ -45,6 +47,19 @@
   function change(restart = false) {
     settingsChanged();
     if (restart && playing && narr.cur && doc) void start({ owner, doc, at: { page: narr.cur.page, index: narr.cur.index }, adjust });
+  }
+  /** Desligar "Só vozes locais" pede confirmação: as vozes online enviam o texto. */
+  async function toggleLocal(ev: Event) {
+    const box = ev.currentTarget as HTMLInputElement;
+    if (box.checked) {
+      voiceCfg.onlyLocal = true;
+      return change(true);
+    }
+    box.checked = true;
+    const r = await ask('Vozes online', ONLINE_VOICE_WARNING, [['ok', 'Liberar vozes online', 'pri'], ['', 'Manter só as locais']]);
+    if (r !== 'ok') return;
+    voiceCfg.onlyLocal = false;
+    change(true);
   }
   function useSystem() {
     voiceCfg.engine = 'system';
@@ -120,15 +135,16 @@
         <label>Voz em português
           <select class="btn" bind:value={voiceCfg.sysPt} onchange={() => change(true)}>
             <option value="">Padrão do sistema</option>
-            {#each sysList.pt as v (v.voiceURI)}<option value={v.voiceURI}>{v.name}</option>{/each}
+            {#each sysList.pt as v (v.voiceURI)}<option value={v.voiceURI}>{voiceOptionLabel(v)}</option>{/each}
           </select>
         </label>
         <label>Voz em inglês
           <select class="btn" bind:value={voiceCfg.sysEn} onchange={() => change(true)}>
             <option value="">Padrão do sistema</option>
-            {#each sysList.en as v (v.voiceURI)}<option value={v.voiceURI}>{v.name}</option>{/each}
+            {#each sysList.en as v (v.voiceURI)}<option value={v.voiceURI}>{voiceOptionLabel(v)}</option>{/each}
           </select>
         </label>
+        <label class="chk" title="As vozes online enviam o texto lido ao fornecedor da voz (Google ou Microsoft)"><input type="checkbox" checked={voiceCfg.onlyLocal} onchange={toggleLocal} /> Só vozes locais (o texto não sai do dispositivo)</label>
       {/if}
       <label>Velocidade <input type="range" min="0.7" max="1.6" step="0.05" bind:value={voiceCfg.speed} onchange={() => change()} /> <span class="muted">{voiceCfg.speed.toFixed(2).replace('.', ',')}×</span></label>
       <label>Idioma

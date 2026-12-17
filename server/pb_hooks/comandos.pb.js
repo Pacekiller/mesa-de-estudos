@@ -40,3 +40,31 @@ $app.rootCmd.addCommand(new Command({
     console.log((nova ? "Conta criada e promovida" : "Conta promovida") + " a Administrador: " + email);
   },
 }));
+
+/**
+ * Resposta a incidente: derruba todas as sessões.
+ *
+ *   ./server/pocketbase mesa-revogar-sessoes [superusuarios] --dir server/pb_data --hooksDir server/pb_hooks
+ *
+ * Troca o segredo dos tokens de login da coleção users (e, com o argumento superusuarios, também o dos
+ * superusuários) e os segredos dos links de confirmação, troca de e-mail e redefinição de
+ * senha: todo token já emitido deixa de valer e todos entram de novo. Rode com o servidor
+ * PARADO (ele guarda as coleções em memória) e suba-o em seguida. Ver docs/privacidade/incidentes.md.
+ */
+$app.rootCmd.addCommand(new Command({
+  use: "mesa-revogar-sessoes [superusuarios]",
+  short: "Invalida todos os tokens de login e links de e-mail já emitidos (incidente)",
+  run: (cmd, args) => {
+    const nomes = ["users"];
+    if ((args || []).indexOf("superusuarios") >= 0) nomes.push("_superusers");
+    for (const nome of nomes) {
+      const c = $app.findCollectionByNameOrId(nome);
+      for (const t of ["authToken", "passwordResetToken", "emailChangeToken", "verificationToken", "fileToken"]) {
+        if (c[t]) c[t].secret = $security.randomString(50);
+      }
+      $app.save(c);
+      console.log("Sessões e links revogados: " + nome);
+    }
+    console.log("Suba o servidor de novo. Todos precisam entrar outra vez.");
+  },
+}));
