@@ -22,7 +22,8 @@ field() { python3 -c "import json,sys;d=json.load(open('$TMP/out'));print(eval(s
 expect() { # descrição, obtido, esperado
   if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FALHA $1 (obtido $2, esperado $3)"; FAIL=1; fi
 }
-signup() { code -X POST "$B/collections/users/records" -d "{\"email\":\"$1\",\"password\":\"senha12345\",\"passwordConfirm\":\"senha12345\",\"name\":\"$2\",\"role\":\"${3:-user}\"}"; }
+LV="$(sed -n 's/^const LEGAL_VERSION = "\(.*\)";/\1/p' "$ROOT/server/pb_hooks/mesa.js")"
+signup() { code -X POST "$B/collections/users/records" -d "{\"email\":\"$1\",\"password\":\"senha12345\",\"passwordConfirm\":\"senha12345\",\"name\":\"$2\",\"role\":\"${3:-user}\",\"termsVersion\":\"$LV\"}"; }
 login() { code -X POST "$B/collections/users/auth-with-password" -d "{\"identity\":\"$1\",\"password\":\"senha12345\"}" >/dev/null; }
 widget() { echo "{\"id\":\"$1\",\"key\":\"${3:-$1}\",\"owner\":\"$2\",\"type\":\"sticky\",\"title\":\"n\",\"x\":1,\"y\":2,\"w\":3,\"h\":4,\"z\":1,\"closed\":false,\"data\":{\"text\":\"oi\"},\"clientUpdated\":5}"; }
 
@@ -59,6 +60,19 @@ expect "conta criada pelo comando é admin e confirmada" "$(field 'd["items"][0]
 code -X DELETE "$B/collections/users/records/$(field 'd["items"][0]["id"]')" -H "Authorization: $TS" >/dev/null
 expect "segunda conta é criada" "$(signup bia@ex.org Bia)" 200
 expect "segunda conta é user" "$(field 'd["role"]')" user
+expect "versão dos termos igual no app e no servidor" "$LV" "$(sed -n "s/^export const LEGAL_VERSION = '\(.*\)';/\1/p" "$ROOT/src/lib/legal/versao.ts")"
+expect "cadastro sem aceite dos termos é recusado" "$(code -X POST "$B/collections/users/records" -d '{"email":"semaceite@ex.org","password":"senha12345","passwordConfirm":"senha12345","name":"S"}')" 400
+expect "cadastro com versão antiga dos termos é recusado" "$(code -X POST "$B/collections/users/records" -d '{"email":"semaceite@ex.org","password":"senha12345","passwordConfirm":"senha12345","name":"S","termsVersion":"2000-01-01"}')" 400
+expect "cadastro grava a versão aceita" "$(signup gil@ex.org Gil >/dev/null; field 'd["termsVersion"]')" "$LV"
+expect "cadastro grava a data do aceite" "$(field 'len(d["termsAcceptedAt"]) > 0')" True
+login gil@ex.org; TG="$(field 'd["token"]')"; GI="$(field 'd["record"]["id"]')"
+expect "a pessoa não altera a versão aceita direto" "$(code -X PATCH "$B/collections/users/records/$GI" -H "Authorization: $TG" -d '{"termsVersion":"x"}')" 404
+expect "aceite de versão errada é recusado" "$(code -X POST "$B/mesa/terms/accept" -H "Authorization: $TG" -d '{"version":"x"}')" 400
+expect "aceite da versão atual é gravado" "$(code -X POST "$B/mesa/terms/accept" -H "Authorization: $TG" -d "{\"version\":\"$LV\"}")" 200
+expect "sem login não aceita termos" "$(code -X POST "$B/mesa/terms/accept" -d "{\"version\":\"$LV\"}")" 401
+code "$B/mesa/config" >/dev/null
+expect "configuração informa a versão dos termos" "$(field 'd["legalVersion"]')" "$LV"
+code -X DELETE "$B/collections/users/records/$GI" -H "Authorization: $TS" >/dev/null
 expect "cadastro pedindo admin é recusado" "$(signup mal@ex.org Mal admin)" 400
 login ana@ex.org; TA="$(field 'd["token"]')"; A="$(field 'd["record"]["id"]')"
 login bia@ex.org; TB="$(field 'd["token"]')"; BI="$(field 'd["record"]["id"]')"
@@ -165,7 +179,7 @@ expect "admin muda para cadastro por convite" "$(code -X PATCH "$S" -H "Authoriz
 expect "sem convite o cadastro é recusado" "$(signup dani@ex.org Dani)" 400
 expect "admin gera convite" "$(code -X POST "$B/mesa/invites" -H "Authorization: $TA" -d '{"note":"Dani","days":3}')" 200
 INV="$(field 'd["code"]')"
-inv() { code -X POST "$U" -d "{\"email\":\"$1\",\"password\":\"senha12345\",\"passwordConfirm\":\"senha12345\",\"name\":\"x\",\"role\":\"user\",\"invite\":\"$2\"}"; }
+inv() { code -X POST "$U" -d "{\"email\":\"$1\",\"password\":\"senha12345\",\"passwordConfirm\":\"senha12345\",\"name\":\"x\",\"role\":\"user\",\"invite\":\"$2\",\"termsVersion\":\"$LV\"}"; }
 expect "convite inválido é recusado" "$(inv dani@ex.org errado)" 400
 expect "convite válido cria a conta" "$(inv dani@ex.org "$INV")" 200
 expect "convite usado não vale de novo" "$(inv eva@ex.org "$INV")" 400

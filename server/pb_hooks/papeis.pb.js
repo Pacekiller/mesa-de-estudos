@@ -17,6 +17,12 @@ onRecordCreateRequest((e) => {
     return e.next();
   }
 
+  // Aceite da Política de Privacidade e dos Termos de Uso da versão em vigor (LGPD/GDPR).
+  if (e.record.getString("termsVersion") !== m.LEGAL_VERSION) {
+    throw new BadRequestError("Para criar a conta, aceite a Política de Privacidade e os Termos de Uso.");
+  }
+  e.record.set("termsAcceptedAt", new DateTime());
+
   const mode = m.settings(e.app).signup;
   if (mode === "closed") throw new ForbiddenError("O cadastro neste servidor está fechado.");
   let invite = null;

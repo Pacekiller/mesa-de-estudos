@@ -2,6 +2,7 @@
 
 /**
  *   GET  /api/mesa/config    público: o que a tela de entrada precisa saber
+ *   POST /api/mesa/terms/accept  conta autenticada: aceita a versão atual dos termos
  *   GET  /api/mesa/google    conta autenticada: credenciais do projeto Google (não do usuário)
  *   POST /api/mesa/invites   Administrador: gera um convite de cadastro
  */
@@ -11,8 +12,23 @@ routerAdd("GET", "/api/mesa/config", (e) => {
   let admins = 0;
   try { admins = e.app.countRecords("users", $dbx.hashExp({ role: "admin" })); } catch (_) {}
   // firstRun: o servidor ainda não tem Administrador (ele é criado com `pocketbase mesa-admin`).
-  return e.json(200, { signup: cfg.signup, requireVerified: cfg.requireVerified, firstRun: admins === 0, ttsModelUrl: cfg.ttsModelUrl });
+  return e.json(200, { signup: cfg.signup, requireVerified: cfg.requireVerified, firstRun: admins === 0, ttsModelUrl: cfg.ttsModelUrl, legalVersion: m.LEGAL_VERSION });
 });
+
+/**
+ * Novo aceite da Política de Privacidade e dos Termos de Uso (versão nova, ou conta criada
+ * antes do aceite existir, ou pelo comando mesa-admin). Grava a versão e a data na conta.
+ */
+routerAdd("POST", "/api/mesa/terms/accept", (e) => {
+  const m = require(`${__hooks}/mesa.js`);
+  const body = e.requestInfo().body || {};
+  if (String(body.version || "") !== m.LEGAL_VERSION) throw new BadRequestError("Versão dos termos desatualizada. Recarregue a página.");
+  const u = e.app.findRecordById("users", e.auth.id);
+  u.set("termsVersion", m.LEGAL_VERSION);
+  u.set("termsAcceptedAt", new DateTime());
+  e.app.save(u);
+  return e.json(200, { termsVersion: u.getString("termsVersion"), termsAcceptedAt: u.getString("termsAcceptedAt") });
+}, $apis.requireAuth());
 
 /**
  * Credenciais do projeto Google (Drive) para o app, só para contas autenticadas.

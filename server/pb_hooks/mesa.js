@@ -4,6 +4,12 @@
  * Funções compartilhadas pelos hooks (carregadas com require dentro de cada handler,
  * porque no PocketBase cada handler roda isolado e não enxerga o escopo do arquivo).
  */
+/**
+ * Versão da Política de Privacidade e dos Termos de Uso em vigor. Tem de ser igual à de
+ * src/lib/legal/versao.ts (npm run test:server confere). Trocar pede novo aceite a todos.
+ */
+const LEGAL_VERSION = "2026-12-17";
+
 const LIMITS = {
   code: 180000,        // bytes do arquivo da extensão
   license: 30000,      // bytes do arquivo de licença
@@ -286,4 +292,4 @@ function cleanupFiles(app, days) {
   return n;
 }
 
-module.exports = { checkAccountRecord, extFull, cleanMentions, cleanupFiles, LIMITS, isStaff, canWrite, parseHeader, lint, audit, inCatalog, checkWidget, settings, requireActive, checkQuota, checkFile, usage };
+module.exports = { LEGAL_VERSION, checkAccountRecord, extFull, cleanMentions, cleanupFiles, LIMITS, isStaff, canWrite, parseHeader, lint, audit, inCatalog, checkWidget, settings, requireActive, checkQuota, checkFile, usage };

@@ -1,6 +1,7 @@
 import PocketBase from 'pocketbase';
 import type { Role } from './types';
 import { isTauri } from './util';
+import { LEGAL_VERSION } from '../legal/versao';
 
 /**
  * Sessão: descobre se há servidor, cuida do login e informa o papel da conta.
@@ -16,6 +17,8 @@ export interface Account {
   verified: boolean;
   /** Preferências da conta (aparência da mesa e, nas próximas fases, atalhos). */
   prefs: Record<string, any>;
+  /** Versão da Política de Privacidade e dos Termos de Uso aceita ('' = nenhuma). */
+  termsVersion: string;
 }
 
 /** O que o servidor informa antes do login. */
@@ -25,6 +28,8 @@ export interface ServerConfig {
   firstRun: boolean;
   /** Espelho da voz neural (pasta com phonon/); vazio = a rota /api/mesa/voz do servidor. */
   ttsModelUrl?: string;
+  /** Versão da Política de Privacidade e dos Termos de Uso em vigor no servidor. */
+  legalVersion?: string;
 }
 
 export const session = $state({
@@ -80,7 +85,7 @@ function resolveUrl(): string {
 function toAccount(r: any): Account {
   const role = (['reader', 'user', 'reviewer', 'admin'] as Role[]).includes(r.role) ? r.role : 'user';
   const prefs = r.prefs && typeof r.prefs === 'object' && !Array.isArray(r.prefs) ? r.prefs : {};
-  return { id: r.id, email: r.email ?? '', name: r.name ?? '', role, verified: !!r.verified, prefs };
+  return { id: r.id, email: r.email ?? '', name: r.name ?? '', role, verified: !!r.verified, prefs, termsVersion: r.termsVersion ?? '' };
 }
 
 export async function boot() {
@@ -164,7 +169,7 @@ export async function signup(name: string, email: string, password: string, invi
   if (!pb) return 'Nenhum servidor configurado.';
   try {
     // emailVisibility: quem pode ver o registro (a própria pessoa e o Administrador) vê também o e-mail.
-    await pb.collection('users').create({ name, email, password, passwordConfirm: password, role: 'user', emailVisibility: true, invite });
+    await pb.collection('users').create({ name, email, password, passwordConfirm: password, role: 'user', emailVisibility: true, invite, termsVersion: LEGAL_VERSION });
   } catch (e: any) {
     const msg = e?.response?.message;
     if (e?.status === 403 || (msg && !e?.response?.data?.email && !e?.response?.data?.password && msg !== 'Failed to create record.')) return msg;
@@ -213,6 +218,25 @@ export async function savePrefs(patch: Record<string, unknown>) {
   const prefs = { ...session.user.prefs, ...patch };
   await pb.collection('users').update(session.user.id, { prefs });
   session.user.prefs = prefs;
+}
+
+/**
+ * A conta precisa aceitar a versão atual da Política de Privacidade e dos Termos de Uso
+ * (conta antiga, versão nova ou conta criada pelo comando mesa-admin).
+ */
+export const needsTerms = () =>
+  session.mode === 'server' && !!session.user && !session.offline && !!session.config.legalVersion && session.user.termsVersion !== session.config.legalVersion;
+
+/** Aceita a versão dos termos que este app mostra. Devolve '' ou a mensagem do problema. */
+export async function acceptTerms(): Promise<string> {
+  if (!pb || !session.user) return 'Sem conexão com o servidor.';
+  try {
+    const r = await pb.send<{ termsVersion: string }>('/api/mesa/terms/accept', { method: 'POST', body: { version: LEGAL_VERSION } });
+    session.user.termsVersion = r.termsVersion;
+    return '';
+  } catch (e: any) {
+    return e?.response?.message || 'Não foi possível registrar o aceite. Tente de novo.';
+  }
 }
 
 /** Reenvia o e-mail de confirmação da conta atual. */
