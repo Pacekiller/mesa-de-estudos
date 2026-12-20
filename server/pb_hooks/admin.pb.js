@@ -12,7 +12,7 @@ routerAdd("GET", "/api/mesa/config", (e) => {
   let admins = 0;
   try { admins = e.app.countRecords("users", $dbx.hashExp({ role: "admin" })); } catch (_) {}
   // firstRun: o servidor ainda não tem Administrador (ele é criado com `pocketbase mesa-admin`).
-  return e.json(200, { signup: cfg.signup, requireVerified: cfg.requireVerified, firstRun: admins === 0, ttsModelUrl: cfg.ttsModelUrl, legalVersion: m.LEGAL_VERSION });
+  return e.json(200, { signup: cfg.signup, requireVerified: cfg.requireVerified, firstRun: admins === 0, ttsModelUrl: cfg.ttsModelUrl, commercial: cfg.commercial, legalVersion: m.LEGAL_VERSION });
 });
 
 /**

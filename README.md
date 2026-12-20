@@ -47,7 +47,14 @@ Para compilar e testar localmente, veja [Como compilar](Como%20compilar.md).
 ## Requisitos
 
 - Node.js 22 ou mais recente (os testes usam `--experimental-strip-types`).
-- Para o servidor: `npm run server:get` baixa o PocketBase (usa `unzip` no Linux/macOS e PowerShell no Windows).
+- Para o servidor: `npm run server:get` baixa o PocketBase da plataforma (Linux, macOS ou
+  Windows; amd64 ou arm64) para `server/`, confere o SHA-256 com o do release oficial e
+  descompacta (usa `unzip` no Linux/macOS e PowerShell no Windows). O binário não fica no Git.
+  Sem Node: `scripts/get-pocketbase.sh` (Linux/macOS, também confere o SHA-256) ou, à mão,
+  baixe `pocketbase_<versão>_<sistema>_<arquitetura>.zip` em
+  https://github.com/pocketbase/pocketbase/releases, confira com o `checksums.txt` do mesmo
+  release (`sha256sum`, ou `Get-FileHash` no PowerShell) e extraia o `pocketbase` para
+  `server/`. Outra versão: `POCKETBASE_VERSION=0.40.7 npm run server:get`.
 - Para o app instalável: Rust e as dependências de sistema do Tauri 2
   (no Linux, entre outras, `webkit2gtk-4.1`). Veja https://tauri.app/start/prerequisites/
 
@@ -194,8 +201,10 @@ confirmei**. O superusuário pode marcar uma conta como confirmada no painel.
 A Política de Privacidade e os Termos de Uso ficam em `src/lib/legal/privacidade.md` e
 `src/lib/legal/termos.md` (Markdown simples: títulos, parágrafos, listas, tabelas, negrito).
 Abrem com ou sem login (rodapé da tela de entrada, menu da conta > Privacidade e termos) e
-pelos endereços públicos `https://seu-dominio/#privacidade` e `#termos` (use o primeiro como
-link da política no Google Cloud Console). Antes de publicar, **preencha os trechos entre
+pelos endereços `https://seu-dominio/#privacidade` e `#termos`. O build também gera páginas
+estáticas, sem JavaScript: `/sobre/` (página inicial pública: o que a Mesa faz e como usa a
+conta Google), `/privacidade/` e `/termos/`. Use essas três no Google Cloud Console (veja
+`docs/privacidade/google-verificacao.md`, o checklist para sair do modo Teste). Antes de publicar, **preencha os trechos entre
 colchetes** (`[NOME DO CONTROLADOR]`, `[E-MAIL DO ENCARREGADO]` etc.), que aparecem
 destacados. Ao mudar um texto de forma relevante, troque `LEGAL_VERSION` em
 `src/lib/legal/versao.ts` **e** em `server/pb_hooks/mesa.js`: cada conta aceita de novo no
@@ -216,7 +225,8 @@ Direitos de quem usa (LGPD art. 18 / GDPR arts. 15-22), direto no app:
 
 Documentos internos de quem opera o servidor, em `docs/privacidade/`: `ropa.md` (registro
 das operações de tratamento), `incidentes.md` (plano de resposta a incidentes, com o comando
-`mesa-revogar-sessoes`) e `operadores.md` (operadores, DPAs e regiões). Preencha os trechos
+`mesa-revogar-sessoes`), `operadores.md` (operadores, DPAs e regiões) e
+`google-verificacao.md` (publicar o app no Google). Preencha os trechos
 entre colchetes antes de abrir ao público.
 
 ## App instalável
@@ -242,6 +252,9 @@ No [Google Cloud Console](https://console.cloud.google.com/):
    - em **Acesso a dados**, adicione os escopos `openid`, `email` e `.../auth/drive.file`.
      Nenhum deles é "sensível" para o Google, o que simplifica a verificação do app. (Até a
      0.7.0 a Mesa pedia também `.../auth/calendar.readonly`; ele pode ser removido.)
+   - para sair do modo Teste (sem limite de 100 pessoas e sem a autorização vencer em 7 dias),
+     siga `docs/privacidade/google-verificacao.md`: domínio verificado, página inicial
+     `/sobre/`, política `/privacidade/`, termos `/termos/` e verificação da marca.
 4. **Google Auth Platform → Clientes → Criar cliente**:
    - tipo **App para computador**: copie o **ID do cliente** e a **chave secreta** (o app
      instalado usa os dois; o Google trata essa chave como pública). O servidor só entrega a
@@ -278,6 +291,34 @@ app não os baixa de lá: o servidor da Mesa os entrega às contas.
 Sem servidor (ou para não usar o dele), baixe a pasta com o mesmo script no computador e use
 "Importar do disco…" escolhendo a pasta `phonon`. Um espelho próprio também serve: em
 Administração → "Leitura em voz alta", informe o endereço da pasta que contém `phonon/`.
+
+### Licença da voz e servidor comercial
+
+- **Atribuição.** Voz neural: modelos [Phonon 40M](https://huggingface.co/gradium/phonon-40m-pt)
+  da Gradium, licença [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br)
+  (uso **não comercial**); vozes do catálogo
+  [gradium/phonon-voices](https://huggingface.co/gradium/phonon-voices) (Apache 2.0). O app
+  mostra essa atribuição na barra de leitura ("Voz…" e a caixa de baixar a voz).
+- **Servidor comercial.** Se o servidor for usado com fins comerciais (assinatura, serviço
+  pago, uso por empresa etc.), marque em **Administração → Leitura em voz alta → "Servidor de
+  uso comercial"**. Com a opção ligada, a rota `/api/mesa/voz/` responde 403, o app esconde a
+  voz neural e a leitura usa só as **vozes locais do sistema** (as online ficam bloqueadas).
+  A opção vem desligada. Em caso de dúvida sobre o que conta como uso comercial, leia a licença
+  e consulte quem cuida do jurídico do projeto.
+- **Alternativas com licença permissiva** (não integradas; trocar o modelo pede uma decisão e
+  um novo runtime no app). Licenças conferidas nas páginas oficiais em 17/12/2026:
+  - [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M): **Apache 2.0**, e o
+    cartão do modelo diz que ele já é usado em APIs comerciais. Vários idiomas; o cartão não
+    confirma o português do Brasil (ver a lista de vozes do repositório).
+  - [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices): repositório de vozes
+    marcado **MIT**, em ONNX, com vozes pt_BR (cadu, edresson, faber, jeff). Confira o
+    `MODEL_CARD` de cada voz (a faber usa um conjunto de dados CC0). Atenção: o motor atual,
+    [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl), é **GPL-3.0**.
+  - Não permissivas no sentido estrito, para comparação: Supertonic 3
+    ([supertone-oss-archive/supertonic](https://github.com/supertone-oss-archive/supertonic),
+    repositório arquivado) tem modelo sob **OpenRAIL-M** (restrições de uso) e roda no
+    navegador com onnxruntime-web; o KittenTTS tem código Apache 2.0, mas os modelos têm
+    licença própria.
 
 ## Lançar uma versão
 
@@ -355,6 +396,7 @@ src/
     ficha.ts               dados do widget e a ficha montada (blocos, HTML, texto)
   lib/tts/
     text.ts                texto para ouvir: frases, hifenização, idioma, fim da seleção
+    licenca.ts             licença da voz neural (CC BY-NC 4.0) e o modo servidor comercial (puro)
     layout.ts              só o corpo da página: cabeçalho, rodapé, números e notas (puro)
     skips.svelte.ts        o que a voz pula em cada página, com cache por documento
     store.ts               arquivos da voz no IndexedDB do dispositivo

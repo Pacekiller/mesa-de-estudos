@@ -1,4 +1,5 @@
 import { allowedVoices, pickVoice } from './vozes';
+import { effectiveEngine, neuralAllowed, type Engine } from './licenca';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PhononTTS } from 'phonon-tts';
 import { client, session } from '../core/session.svelte';
@@ -18,6 +19,9 @@ import { dropOldModels, getFile, putFile, storedNames } from './store';
  * - **voz do sistema** (Web Speech): sem download, com as vozes que o sistema oferecer.
  *
  * O texto do PDF nunca sai do dispositivo.
+ *
+ * Num servidor marcado como comercial (licenca.ts), a voz neural fica desligada e só as
+ * vozes locais do sistema são usadas.
  */
 
 /** Arquivos de cada idioma, como `scripts/baixar-voz.sh` os deixa (pasta phonon/). */
@@ -96,12 +100,19 @@ export function saveVoiceCfg() {
   } catch {}
 }
 
+/** A voz neural pode ser usada aqui? (não numa conta de servidor comercial) */
+export const neuralOk = () => neuralAllowed(session.config, session.mode);
+/** Motor que vale de fato (a preferência guardada fica intacta para outro servidor). */
+export const engineNow = (): Engine => effectiveEngine(voiceCfg.engine, neuralOk());
+/** Só vozes locais: escolha da pessoa, e sempre num servidor comercial. */
+export const onlyLocalNow = () => voiceCfg.onlyLocal || !neuralOk();
+
 export const hasSystemVoice = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
 
 /** Vozes do sistema para o idioma, já sem as online quando "Só vozes locais" está ligado. */
 export function systemVoices(lang: Lang): SpeechSynthesisVoice[] {
   if (!hasSystemVoice()) return [];
-  return allowedVoices(speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(lang)), voiceCfg.onlyLocal);
+  return allowedVoices(speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(lang)), onlyLocalNow());
 }
 
 /* ------------------------------------------------------------------ modelo */
@@ -154,7 +165,7 @@ export async function checkModel(): Promise<void> {
 /** Baixa o que falta do servidor ou do espelho (retoma por arquivo se for interrompido). */
 export async function downloadModel(): Promise<void> {
   const src = modelSource();
-  if (!src || model.state === 'downloading') return;
+  if (!src || model.state === 'downloading' || !neuralOk()) return;
   abort = new AbortController();
   model.state = 'downloading';
   model.error = '';
@@ -489,7 +500,7 @@ export async function start(o: StartOpts): Promise<void> {
   narr.playing = true;
   narr.paused = false;
   try {
-    if (voiceCfg.engine === 'system') await runSystem(o.at, myGen);
+    if (engineNow() === 'system') await runSystem(o.at, myGen);
     else await runNeural(o.at, myGen);
   } catch (e) {
     if (myGen === gen) narr.error = String((e as Error)?.message ?? e);
@@ -499,7 +510,7 @@ export async function start(o: StartOpts): Promise<void> {
       narr.paused = false;
       narr.waiting = false;
       narr.cur = null;
-      if (voiceCfg.engine === 'neural') releaseLater();
+      if (engineNow() === 'neural') releaseLater();
     }
   }
 }
@@ -572,11 +583,11 @@ async function play(pcm: Float32Array, rate: number, myGen: number): Promise<voi
 }
 
 async function runSystem(at: Position, myGen: number) {
-  if (!hasSystemVoice()) throw new Error('Este navegador não tem voz do sistema. Use a voz neural.');
+  if (!hasSystemVoice()) throw new Error(neuralOk() ? 'Este navegador não tem voz do sistema. Use a voz neural.' : 'Este navegador não tem voz do sistema, e a voz neural está desligada neste servidor (uso comercial).');
   for await (const s of from(at, myGen)) {
     if (myGen !== gen) return;
-    if (voiceCfg.onlyLocal && !systemVoices(s.lang).length)
-      throw new Error(`Não há voz local do sistema para ${s.lang === 'pt' ? 'português' : 'inglês'} neste dispositivo. Use a voz neural ou desligue "Só vozes locais".`);
+    if (onlyLocalNow() && !systemVoices(s.lang).length)
+      throw new Error(`Não há voz local do sistema para ${s.lang === 'pt' ? 'português' : 'inglês'} neste dispositivo. ${neuralOk() ? 'Use a voz neural ou desligue "Só vozes locais".' : 'Instale uma voz local do sistema para esse idioma.'}`);
     narr.cur = s;
     await speakSystem(s, myGen);
     while (narr.paused && myGen === gen) {
@@ -593,7 +604,7 @@ function speakSystem(s: Sentence, myGen: number): Promise<void> {
     u.lang = s.lang === 'pt' ? 'pt-BR' : 'en-US';
     const want = s.lang === 'pt' ? voiceCfg.sysPt : voiceCfg.sysEn;
     const list = systemVoices(s.lang);
-    const v = pickVoice(list, want, voiceCfg.onlyLocal);
+    const v = pickVoice(list, want, onlyLocalNow());
     if (v) u.voice = v;
     u.rate = voiceCfg.speed;
     let done = false;
@@ -613,14 +624,14 @@ function speakSystem(s: Sentence, myGen: number): Promise<void> {
 export function pause() {
   if (!narr.playing || narr.paused) return;
   narr.paused = true;
-  if (voiceCfg.engine === 'system') speechSynthesis.cancel();
+  if (engineNow() === 'system') speechSynthesis.cancel();
   else audio?.pause();
 }
 
 export function resume() {
   if (!narr.paused) return;
   narr.paused = false;
-  if (voiceCfg.engine === 'system') {
+  if (engineNow() === 'system') {
     resumeSystem?.();
     resumeSystem = null;
   } else {

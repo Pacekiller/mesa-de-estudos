@@ -1,6 +1,7 @@
 // Testes do texto da leitura em voz alta: npm run test:tts
 import { guessLang, joinItems, pageSentences, pastUntil, sentenceAt, splitLong, splitSentences } from '../src/lib/tts/text.ts';
 import { allowedVoices, isOnlineVoice, pickVoice, voiceOptionLabel } from '../src/lib/tts/vozes.ts';
+import { COMMERCIAL_NOTICE, PHONON_ATTRIBUTION, PHONON_NOTICE, effectiveEngine, neuralAllowed } from '../src/lib/tts/licenca.ts';
 import { buildModel, samplePages, skipItems, type GeoItem, type PageGeo } from '../src/lib/tts/layout.ts';
 
 let fails = 0;
@@ -28,6 +29,19 @@ eq('padrão prefere voz local mesmo liberada', pickVoice(VZ, '', false)?.voiceUR
 eq('sem voz local e só locais: nenhuma voz', pickVoice([VZ[0]], '', true), undefined);
 eq('rótulo avisa a voz online', voiceOptionLabel(VZ[0]), 'Google português do Brasil · online (envia o texto)');
 eq('rótulo da voz local fica limpo', voiceOptionLabel(VZ[1]), 'Luciana');
+
+// licença da voz neural (P3, item 19): Phonon é CC BY-NC 4.0
+eq('servidor comum permite a voz neural', neuralAllowed({ commercial: false }, 'server'), true);
+eq('servidor comercial desliga a voz neural', neuralAllowed({ commercial: true }, 'server'), false);
+eq('config antiga (sem o campo) permite', neuralAllowed({}, 'server'), true);
+eq('modo local ignora o servidor comercial', neuralAllowed({ commercial: true }, 'local'), true);
+eq('sem config permite', neuralAllowed(null, 'server'), true);
+eq('motor neural vale quando permitido', effectiveEngine('neural', true), 'neural');
+eq('servidor comercial força a voz do sistema', effectiveEngine('neural', false), 'system');
+eq('voz do sistema continua', effectiveEngine('system', false), 'system');
+eq('atribuição cita a licença', PHONON_ATTRIBUTION.license, 'CC BY-NC 4.0');
+eq('aviso cita modelo, autor e licença', ['Phonon 40M', 'Gradium', 'CC BY-NC 4.0', 'não comercial'].every((t) => PHONON_NOTICE.includes(t)), true);
+eq('aviso comercial explica o desligamento', /comercial/.test(COMMERCIAL_NOTICE) && /vozes locais/.test(COMMERCIAL_NOTICE), true);
 
 // junção dos itens
 eq('hifenização de fim de linha', joinItems([{ str: 'A recupe-', hasEOL: true }, { str: 'ração do solo.' }]).text, 'A recuperação do solo.');

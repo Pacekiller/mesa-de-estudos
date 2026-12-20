@@ -8,7 +8,7 @@
  * Versão da Política de Privacidade e dos Termos de Uso em vigor. Tem de ser igual à de
  * src/lib/legal/versao.ts (npm run test:server confere). Trocar pede novo aceite a todos.
  */
-const LEGAL_VERSION = "2026-12-18";
+const LEGAL_VERSION = "2026-12-19";
 
 const LIMITS = {
   code: 180000,        // bytes do arquivo da extensão
@@ -209,7 +209,7 @@ function checkAccountRecord(app, record, isNew) {
 
 /** Opções do servidor (registro único de mesa_settings), com padrões seguros se faltar. */
 function settings(app) {
-  const d = { signup: "invite", requireVerified: true, maxWidgets: 300, maxDataMB: 50, maxPdfMB: 30, ttsModelUrl: "", google: { webClientId: "", desktopClientId: "", desktopSecret: "", apiKey: "", appId: "" } };
+  const d = { signup: "invite", requireVerified: true, maxWidgets: 300, maxDataMB: 50, maxPdfMB: 30, ttsModelUrl: "", commercial: false, google: { webClientId: "", desktopClientId: "", desktopSecret: "", apiKey: "", appId: "" } };
   try {
     const r = app.findRecordById("mesa_settings", "mesasettings000");
     d.signup = r.getString("signup") || d.signup;
@@ -218,6 +218,7 @@ function settings(app) {
     d.maxDataMB = r.getInt("maxDataMB") || d.maxDataMB;
     d.maxPdfMB = r.getInt("maxPdfMB") || d.maxPdfMB;
     d.ttsModelUrl = r.getString("ttsModelUrl");
+    d.commercial = r.getBool("commercial");
     d.google = {
       webClientId: r.getString("googleWebClientId"),
       desktopClientId: r.getString("googleDesktopClientId"),

@@ -13,7 +13,7 @@ procure na área de contrato da sua conta.
 
 | Operador | O que recebe | Papel | DPA / termos de tratamento | Região |
 |---|---|---|---|---|
-| **Hospedagem** [NOME DO PROVEDOR] | tudo o que o servidor guarda: contas, conteúdo, arquivos, logs, cópias de segurança | operador | ver a tabela de provedores abaixo | [REGIÃO ESCOLHIDA] |
+| **Hospedagem** Contabo GmbH (VPS) | tudo o que o servidor guarda: contas, conteúdo, arquivos, logs, cópias de segurança | operador | [LINK A CONFIRMAR]: a política da Contabo (https://contabo.com/en/legal/privacy/) não diz como o cliente obtém o DPA; peça ao suporte ou procure na área do cliente | União Europeia: Lauterbourg (Grand Est, França), pela geolocalização do IP do servidor [CONFIRMAR NO PAINEL DA CONTABO; GEOIP PODE ERRAR] |
 | **E-mail (SMTP)** [NOME DO PROVEDOR] | nome e e-mail de quem recebe, conteúdo dos e-mails da conta (links de confirmação, troca de e-mail e senha) | operador | ver a tabela de provedores abaixo | [REGIÃO] |
 | **Cofre das cópias externas** [S3/B2/OUTRO SERVIDOR] (se usar `scripts/backup-cifrado.sh` ou backup para S3) | cópias cifradas (com o script) ou o `.zip` com SSE do bucket | operador | o DPA do provedor do cofre | [REGIÃO] |
 
@@ -30,6 +30,7 @@ EU-US Data Privacy Framework (para empresas dos EUA certificadas).
 |---|---|---|
 | Amazon Web Services (EC2, Lightsail, S3, SES) | https://d1.awsstatic.com/legal/aws-dpa/aws-dpa.pdf (incorporado pelos AWS Service Terms, https://aws.amazon.com/service-terms/) | tem região São Paulo (sa-east-1) e várias na UE |
 | DigitalOcean | https://www.digitalocean.com/legal/data-processing-agreement | usa EU-US DPF e SCCs; regiões na UE (Amsterdã, Frankfurt), sem região no Brasil |
+| Contabo (VPS) | [LINK A CONFIRMAR]: peça o DPA ao suporte; política: https://contabo.com/en/legal/privacy/ (Contabo GmbH, Munique, Alemanha) | empresa da UE; regiões na UE, EUA, Reino Unido e Ásia, sem região no Brasil; a política não diz que o disco é cifrado |
 | Hetzner | [LINK A CONFIRMAR]: o DPA fica na área do cliente (Robot/Console); política: https://www.hetzner.com/legal/privacy-policy/ | na UE: datacenters na Alemanha e na Finlândia |
 | Google Cloud (se hospedar lá) | https://cloud.google.com/terms/data-processing-addendum | região southamerica-east1 (São Paulo) |
 | Postmark (SMTP) | https://postmarkapp.com/eu-privacy#dpa | guarda o conteúdo dos e-mails por 45 dias por padrão (dá para reduzir); suboperadores: AWS e Deft |

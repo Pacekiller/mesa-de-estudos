@@ -2,11 +2,12 @@
   import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
   import { isDesktop } from '../core/google.svelte';
   import {
-    cancelDownload, checkModel, defaultVoice, downloadModel, hasSystemVoice, importModel, importModelDesktop, model, MODEL_MB, modelSource, narr, pause, removeModel,
+    cancelDownload, checkModel, defaultVoice, downloadModel, engineNow, hasSystemVoice, importModel, importModelDesktop, model, MODEL_MB, modelSource, narr, neuralOk, onlyLocalNow, pause, removeModel,
     resume, settingsChanged, skip, start, stop, systemVoices, voiceCfg, type Position
   } from './voice.svelte';
   import type { Adjust } from './skips.svelte';
   import { ONLINE_VOICE_WARNING, voiceOptionLabel } from './vozes';
+  import { COMMERCIAL_NOTICE, PHONON_ATTRIBUTION, PHONON_NOTICE } from './licenca';
   import { ask } from '../ui/dialogs.svelte';
 
   /** Barra de leitura em voz alta do leitor de PDF (etapa 5, fase 7). */
@@ -17,7 +18,9 @@
 
   const mine = $derived(narr.owner === owner);
   const playing = $derived(mine && narr.playing);
-  const neural = $derived(voiceCfg.engine === 'neural');
+  /** Num servidor comercial a voz neural (CC BY-NC 4.0) fica desligada: só vozes locais. */
+  const allowed = $derived(neuralOk());
+  const neural = $derived(engineNow() === 'neural');
   const needModel = $derived(neural && (model.state === 'missing' || model.state === 'downloading' || model.state === 'error' || model.state === 'unknown'));
   const pct = $derived(model.total ? Math.round((model.loaded / model.total) * 100) : 0);
   const source = $derived(modelSource());
@@ -104,7 +107,7 @@
           {#if hasSystemVoice()}<button class="btn" type="button" onclick={useSystem}>Usar a voz do sistema</button>{/if}
           <input type="file" hidden webkitdirectory multiple bind:this={picker} aria-label="Pasta da voz" onchange={(e) => { const f = e.currentTarget.files; if (f?.length) void importModel(f); e.currentTarget.value = ''; }} />
         </div>
-        <p class="muted small">Modelos Phonon da Gradium sob a licença CC BY-NC 4.0 (uso não comercial); vozes do catálogo da Gradium (Apache 2.0).</p>
+        <p class="muted small">{PHONON_NOTICE} <a href={PHONON_ATTRIBUTION.licenseUrl} target="_blank" rel="noopener noreferrer">Licença</a> · <a href={PHONON_ATTRIBUTION.modelUrl} target="_blank" rel="noopener noreferrer">modelo</a></p>
       {/if}
     </div>
   {:else if neural && model.state === 'error'}
@@ -115,8 +118,12 @@
     <div class="box cfg">
       <fieldset>
         <legend>Motor</legend>
-        <label><input type="radio" name="vb-eng-{owner}" value="neural" bind:group={voiceCfg.engine} onchange={() => change()} /> Voz neural (neste dispositivo)</label>
-        <label class:off={!hasSystemVoice()}><input type="radio" name="vb-eng-{owner}" value="system" disabled={!hasSystemVoice()} bind:group={voiceCfg.engine} onchange={() => change()} /> Voz do sistema{hasSystemVoice() ? '' : ' (indisponível aqui)'}</label>
+        {#if allowed}
+          <label><input type="radio" name="vb-eng-{owner}" value="neural" bind:group={voiceCfg.engine} onchange={() => change()} /> Voz neural (neste dispositivo)</label>
+          <label class:off={!hasSystemVoice()}><input type="radio" name="vb-eng-{owner}" value="system" disabled={!hasSystemVoice()} bind:group={voiceCfg.engine} onchange={() => change()} /> Voz do sistema{hasSystemVoice() ? '' : ' (indisponível aqui)'}</label>
+        {:else}
+          <p class="muted small" role="note">{COMMERCIAL_NOTICE}</p>
+        {/if}
       </fieldset>
       {#if neural}
         <label>Voz em português
@@ -144,7 +151,7 @@
             {#each sysList.en as v (v.voiceURI)}<option value={v.voiceURI}>{voiceOptionLabel(v)}</option>{/each}
           </select>
         </label>
-        <label class="chk" title="As vozes online enviam o texto lido ao fornecedor da voz (Google ou Microsoft)"><input type="checkbox" checked={voiceCfg.onlyLocal} onchange={toggleLocal} /> Só vozes locais (o texto não sai do dispositivo)</label>
+        <label class="chk" title="As vozes online enviam o texto lido ao fornecedor da voz (Google ou Microsoft)"><input type="checkbox" checked={onlyLocalNow()} disabled={!allowed} onchange={toggleLocal} /> Só vozes locais (o texto não sai do dispositivo)</label>
       {/if}
       <label>Velocidade <input type="range" min="0.7" max="1.6" step="0.05" bind:value={voiceCfg.speed} onchange={() => change()} /> <span class="muted">{voiceCfg.speed.toFixed(2).replace('.', ',')}×</span></label>
       <label>Idioma
@@ -162,6 +169,9 @@
           Voz neural guardada neste dispositivo (~{MODEL_MB} MB){model.provider ? ` · rodando em ${model.provider}` : ''}.
           <button class="linkbtn" type="button" onclick={removeModel}>Remover do dispositivo</button>
         </p>
+      {/if}
+      {#if neural}
+        <p class="muted small">{PHONON_NOTICE} <a href={PHONON_ATTRIBUTION.licenseUrl} target="_blank" rel="noopener noreferrer">Licença</a></p>
       {/if}
     </div>
   {/if}

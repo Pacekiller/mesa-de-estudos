@@ -26,6 +26,10 @@ dist-ssr
 # Servidor: binário baixado e dados locais
 server/pocketbase
 server/pocketbase.exe
+server/pocketbase.zip
+# binários e pacotes do PocketBase baixados à mão (use npm run server:get)
+scripts/pocketbase_*
+pocketbase_*.zip
 server/pb_data
 # voz neural entregue pelo servidor (scripts/baixar-voz.sh server/voz)
 server/voz

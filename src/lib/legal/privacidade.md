@@ -46,7 +46,7 @@ Não usamos os seus dados para decisões automatizadas com efeitos sobre você, 
 
 ## 4. Com quem compartilhamos (operadores e terceiros)
 
-- **Hospedagem:** [NOME DO PROVEDOR DE HOSPEDAGEM], [PAÍS DO DATACENTER], guarda o servidor, o banco de dados, os arquivos e as cópias de segurança.
+- **Hospedagem:** Contabo GmbH (Munique, Alemanha), num servidor em datacenter na União Europeia, guarda o servidor, o banco de dados, os arquivos e as cópias de segurança.
 - **Envio de e-mails:** [NOME DO PROVEDOR DE E-MAIL (SMTP)], [PAÍS], recebe o seu nome e e-mail para enviar os e-mails da conta.
 - **Google (Google LLC, EUA):** só se você conectar a sua conta Google. A Mesa recebe o e-mail da conta Google e um token de acesso, e envia ao seu Google Drive os PDFs que você escolher guardar lá. O Google trata esses dados segundo a política dele (policies.google.com/privacy). O servidor da Mesa não recebe a sua autorização do Google.
 - **Crossref (EUA):** quando você busca uma referência pelo DOI, o DOI digitado e o seu IP vão para api.crossref.org. Nenhum dado da conta é enviado.
@@ -58,7 +58,7 @@ Não vendemos nem alugamos dados pessoais.
 
 ## 5. Transferência internacional
 
-Alguns desses serviços ficam fora do Brasil e do Espaço Econômico Europeu (Google e Crossref nos Estados Unidos; [OUTROS, SE HOUVER]). Essas transferências se apoiam em [MECANISMO: CLÁUSULAS-PADRÃO CONTRATUAIS, DECISÃO DE ADEQUAÇÃO (EX.: EU-US DATA PRIVACY FRAMEWORK) OU CONSENTIMENTO ESPECÍFICO], conforme a LGPD art. 33 e a GDPR arts. 44 a 49. O uso do Google Drive e da Crossref é opcional.
+O servidor da Mesa fica na União Europeia. Para quem está no Brasil, guardar os dados ali é uma transferência internacional, feita para executar o contrato com você (LGPD art. 33, IX) com a proteção do GDPR, ao qual o provedor de hospedagem, uma empresa alemã, está sujeito. Nenhum dado da conta é enviado aos Estados Unidos pelo servidor. Só vão para lá, a partir do seu dispositivo e por escolha sua: os dados do Google, se você conectar o Google Drive; o DOI e o IP, se você buscar uma referência na Crossref; e o texto lido, se você liberar uma voz online do navegador ou do sistema (Google ou Microsoft). Essas transferências acontecem a seu pedido e se apoiam no seu consentimento e na execução do serviço que você pediu (LGPD art. 33, VIII e IX; GDPR art. 49(1)(a) e (b)), além dos mecanismos que esses fornecedores adotam, como o EU-US Data Privacy Framework. O uso desses três recursos é opcional.
 
 ## 6. Por quanto tempo guardamos
 
@@ -88,7 +88,7 @@ Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD,
 
 ## 8. Segurança e incidentes
 
-O acesso ao servidor é feito só por HTTPS. As senhas são guardadas como hash. Cada pessoa só lê e altera os próprios dados (regras de acesso conferidas pelo servidor), os arquivos só são entregues com um token de curta duração, há limite de tentativas de login e de cadastro, e o servidor envia cabeçalhos de segurança (como a Content Security Policy). As extensões de terceiros rodam isoladas, sem acesso à rede nem aos seus outros dados. [DESCREVA SE HÁ CRIPTOGRAFIA DO DISCO E DAS CÓPIAS DE SEGURANÇA NA HOSPEDAGEM.]
+O acesso ao servidor é feito só por HTTPS. As senhas são guardadas como hash. Cada pessoa só lê e altera os próprios dados (regras de acesso conferidas pelo servidor), os arquivos só são entregues com um token de curta duração, há limite de tentativas de login e de cadastro, e o servidor envia cabeçalhos de segurança (como a Content Security Policy). As extensões de terceiros rodam isoladas, sem acesso à rede nem aos seus outros dados. As cópias de segurança guardadas fora do servidor são cifradas com uma chave pública antes de sair dele, e a chave que as abre não fica no servidor.
 
 Se acontecer um incidente de segurança que possa trazer risco ou dano relevante, avisaremos as pessoas afetadas e a ANPD em até 3 dias úteis (Resolução CD/ANPD nº 15/2024) e, quando a GDPR se aplicar, a autoridade competente em até 72 horas, com o que aconteceu, os dados envolvidos e as medidas tomadas.
 
