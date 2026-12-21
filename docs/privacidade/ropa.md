@@ -6,7 +6,7 @@ ano. Os trechos entre colchetes só quem opera o servidor sabe; preencha antes d
 público. Agentes de pequeno porte podem usar o modelo simplificado da ANPD (Resolução CD/ANPD
 nº 2/2022, art. 9º), e esta tabela já cobre o que ele pede.
 
-- **Controlador:** André Luiz Iurko, pessoa física, admin-mesa@pacekiller.com (opcional: [CPF OU CNPJ], [ENDEREÇO])
+- **Controlador:** André Luiz Iurko, pessoa física, admin@pacekiller.com (opcional: [CPF OU CNPJ], [ENDEREÇO])
 - **Encarregado (DPO):** não há encarregado nomeado, por se tratar de agente de tratamento de
   pequeno porte (Resolução CD/ANPD nº 2/2022). Canal dos titulares: privacidade@pacekiller.com
 - **Representante na UE (GDPR art. 27), se houver titulares na UE:** não há

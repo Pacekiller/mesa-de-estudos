@@ -6,7 +6,7 @@ Esta política explica quais dados pessoais a Mesa de Estudos trata quando você
 
 ## 1. Quem é o controlador
 
-O controlador dos dados tratados neste servidor é André Luiz Iurko, pessoa física, com contato pelo e-mail admin-mesa@pacekiller.com.
+O controlador dos dados tratados neste servidor é André Luiz Iurko, pessoa física, com contato pelo e-mail admin@pacekiller.com.
 
 **Encarregado pelo tratamento de dados pessoais (DPO):** Por se enquadrar como agente de tratamento de pequeno porte (Resolução CD/ANPD nº 2/2022), não há encarregado nomeado. Pedidos de titulares, dúvidas e reclamações sobre privacidade devem ser enviados para privacidade@pacekiller.com.
 
@@ -102,4 +102,4 @@ A Mesa não usa cookies próprios de rastreamento nem de publicidade. Ela guarda
 
 ## 11. Mudanças nesta política
 
-Quando esta política mudar de forma relevante, a versão muda e o app pede o seu aceite de novo no próximo login. As versões anteriores ficam disponíveis mediante pedido em admin-mesa@pacekiller.com.
+Quando esta política mudar de forma relevante, a versão muda e o app pede o seu aceite de novo no próximo login. As versões anteriores ficam disponíveis mediante pedido em admin@pacekiller.com.
