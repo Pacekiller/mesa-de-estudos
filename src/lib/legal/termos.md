@@ -14,7 +14,7 @@ O programa é software livre (licença GPL). O serviço é gratuito. No momento,
 
 - Você precisa ter 18 anos ou mais e, ao criar a conta, declara ter essa idade.
 - Informe um nome e um e-mail verdadeiros, que sejam seus. O e-mail precisa ser confirmado para guardar a mesa no servidor.
-- Você é responsável por manter a sua senha em segredo e por tudo o que for feito com a sua conta. Avise admin-mesa@pacekiller.com se suspeitar de uso indevido.
+- Você é responsável por manter a sua senha em segredo e por tudo o que for feito com a sua conta. Avise admin@pacekiller.com se suspeitar de uso indevido.
 - O cadastro pode ser aberto, só por convite ou fechado, a critério de quem administra o servidor.
 
 ## 3. Seu conteúdo
@@ -61,4 +61,4 @@ Quando estes termos mudarem de forma relevante, a versão muda e o app pede o se
 
 Estes termos seguem as leis do Brasil. Fica eleito o foro de Curitiba/PR, ressalvado o direito do consumidor de propor ações no foro do próprio domicílio.
 
-Contato: admin-mesa@pacekiller.com.
+Contato: admin@pacekiller.com.
