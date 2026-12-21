@@ -180,7 +180,8 @@ troque pelo seu.
 4. **Domains** do serviço `mesa`: pode ficar vazio, porque o túnel não usa o proxy do Coolify.
    Na Cloudflare, ligue **Always Use HTTPS**.
 5. **Deploy.** Depois, no **Terminal** do contêiner, crie o superusuário do painel e o primeiro
-   Administrador:
+   Administrador. Rode **uma linha por vez**: depois de cada `read`, digite a senha (ela não
+   aparece) e tecle Enter. Se colar tudo junto, a linha seguinte vira a senha.
 
    ```bash
    cd /app
@@ -190,6 +191,9 @@ troque pelo seu.
    ./server/pocketbase mesa-admin voce@exemplo.org --dir server/pb_data --hooksDir server/pb_hooks
    unset SENHA MESA_ADMIN_SENHA
    ```
+
+   Errou a senha? A do superusuário se corrige repetindo o `superuser upsert`. O `mesa-admin`
+   não troca a senha de uma conta que já existe: mude-a em `/_/` > Collections > users.
 
 6. No painel `https://estudos.pacekiller.com/_/`, em **Settings > Application**: **Application
    URL** = `https://estudos.pacekiller.com` e, em **User IP proxy headers**, `CF-Connecting-IP`.
