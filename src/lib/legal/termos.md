@@ -8,11 +8,11 @@ Estes termos valem entre você e André Luiz Iurko ("nós"), que opera este serv
 
 A Mesa de Estudos é um painel de estudos com widgets (notas, cadernos, tarefas, cards, bibliografia, leitor de PDF e outros). Com uma conta, a sua mesa fica guardada neste servidor e sincronizada entre os seus dispositivos. Sem conta, ela fica só no seu dispositivo, e estes termos valem apenas no que couber.
 
-O programa é software livre (licença GPL). [DESCREVA SE O SERVIÇO É GRATUITO OU PAGO E QUALQUER LIMITE DE USO.]
+O programa é software livre (licença GPL). O serviço é gratuito. No momento, não prevemos limites de uso além dos limites técnicos por conta descritos na seção 7, mas podemos implementar outros no futuro (por exemplo, de armazenamento, de arquivos ou de requisições), com aviso prévio a quem tem conta.
 
 ## 2. Conta
 
-- Você precisa ter a idade mínima indicada na Política de Privacidade, ou o consentimento do responsável.
+- Você precisa ter 18 anos ou mais e, ao criar a conta, declara ter essa idade.
 - Informe um nome e um e-mail verdadeiros, que sejam seus. O e-mail precisa ser confirmado para guardar a mesa no servidor.
 - Você é responsável por manter a sua senha em segredo e por tudo o que for feito com a sua conta. Avise admin-mesa@pacekiller.com se suspeitar de uso indevido.
 - O cadastro pode ser aberto, só por convite ou fechado, a critério de quem administra o servidor.
@@ -59,6 +59,6 @@ Quando estes termos mudarem de forma relevante, a versão muda e o app pede o se
 
 ## 11. Lei e foro
 
-Estes termos seguem as leis do Brasil. Fica eleito o foro de [CIDADE/UF DO FORO], ressalvado o direito do consumidor de propor ações no foro do próprio domicílio.
+Estes termos seguem as leis do Brasil. Fica eleito o foro de Curitiba/PR, ressalvado o direito do consumidor de propor ações no foro do próprio domicílio.
 
 Contato: admin-mesa@pacekiller.com.

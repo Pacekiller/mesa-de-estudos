@@ -80,7 +80,7 @@ Pela GDPR (arts. 15 a 22) você tem os direitos de acesso, retificação, apagam
 - **Eliminação:** menu da conta > Minha conta > Excluir minha conta.
 - **Revogar consentimentos:** desconectar o Google, desfazer amizades e revogar compartilhamentos a qualquer momento.
 
-Para o resto, ou se tiver dúvidas, escreva para privacidade@pacekiller.com. Respondemos em até [PRAZO, EX.: 15 DIAS]. Podemos pedir uma confirmação de identidade antes de atender.
+Para o resto, ou se tiver dúvidas, escreva para privacidade@pacekiller.com. Respondemos em até 15 dias. Podemos pedir uma confirmação de identidade antes de atender.
 
 Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD, www.gov.br/anpd) ou, na União Europeia, à autoridade de proteção de dados do seu país.
 
@@ -92,7 +92,7 @@ Se acontecer um incidente de segurança que possa trazer risco ou dano relevante
 
 ## 9. Idade mínima
 
-A Mesa é destinada a pessoas com [IDADE MÍNIMA, EX.: 18] anos ou mais. Quem tem menos de 18 anos só pode usá-la com o consentimento de um dos pais ou responsável legal, que pode exercer os direitos desta política em nome dela (LGPD art. 14). [SE O SERVIÇO FOR PARA ESCOLAS OU MENORES, DESCREVA COMO O CONSENTIMENTO DOS RESPONSÁVEIS É OBTIDO.]
+A Mesa é destinada só a pessoas com 18 anos ou mais. Ao criar uma conta, você declara ter essa idade. Não coletamos de propósito dados de crianças e adolescentes. Se souber de uma conta de alguém com menos de 18 anos, avise pelo e-mail privacidade@pacekiller.com.
 
 ## 10. Cookies e armazenamento local
 

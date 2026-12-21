@@ -21,9 +21,9 @@ Fontes:
 |---|---|
 | Escopos | `openid`, `email` (userinfo.email) e `https://www.googleapis.com/auth/drive.file` |
 | Classificação | todos **não sensíveis**: o `drive.file` está na lista de não sensíveis da API do Drive, que o recomenda para a maioria dos casos |
-| Página inicial pública | `https://SEU-DOMINIO/sobre/` (estática, sem login, gerada no build) |
-| Política de Privacidade | `https://SEU-DOMINIO/privacidade/` |
-| Termos de Uso | `https://SEU-DOMINIO/termos/` |
+| Página inicial pública | `https://pacekiller.com/sobre/` (estática, sem login, gerada no build) |
+| Política de Privacidade | `https://pacekiller.com/privacidade/` |
+| Termos de Uso | `https://pacekiller.com/termos/` |
 | Tipo de usuário | Externo |
 
 ## O que muda ao publicar
@@ -84,10 +84,10 @@ de entrada tem um link "Sobre a Mesa" para `/sobre/` (só na web).
 - [ ] **Nome do app:** "Mesa de Estudos". Não usar nomes de produtos do Google (ex.: "Drive").
 - [ ] **E-mail de suporte ao usuário** e **e-mail de contato do desenvolvedor**.
 - [ ] **Logo** (opcional; se enviado, entra na verificação da marca).
-- [ ] **Página inicial do aplicativo:** `https://SEU-DOMINIO/sobre/`.
-- [ ] **Link da Política de Privacidade:** `https://SEU-DOMINIO/privacidade/` (o mesmo link
+- [ ] **Página inicial do aplicativo:** `https://pacekiller.com/sobre/`.
+- [ ] **Link da Política de Privacidade:** `https://pacekiller.com/privacidade/` (o mesmo link
       que está na página inicial).
-- [ ] **Link dos Termos de Serviço:** `https://SEU-DOMINIO/termos/`.
+- [ ] **Link dos Termos de Serviço:** `https://pacekiller.com/termos/`.
 
 ### 4. Acesso a dados (Google Auth Platform → Acesso a dados)
 
@@ -97,7 +97,7 @@ de entrada tem um link "Sobre a Mesa" para `/sobre/` (só na web).
 
 ### 5. Clientes OAuth
 
-- [ ] Cliente "Aplicativo da Web": origem JavaScript `https://SEU-DOMINIO` (veja "Configurar o
+- [ ] Cliente "Aplicativo da Web": origem JavaScript `https://pacekiller.com` (veja "Configurar o
       Google" no README).
 - [ ] Cliente "App para computador" para o app instalado (Tauri).
 
