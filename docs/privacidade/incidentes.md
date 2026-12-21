@@ -13,13 +13,13 @@ inclusive por erro (um backup público, uma regra de acesso errada, um disco des
 
 | Papel | Nome | Contato |
 |---|---|---|
-| Responsável pela resposta | [NOME] | [TELEFONE / E-MAIL] |
-| Encarregado (DPO) | [NOME DO ENCARREGADO] | [E-MAIL DO ENCARREGADO] |
+| Responsável pela resposta | André Luiz Iurko (controlador) | admin-mesa@pacekiller.com |
+| Contato de privacidade (sem encarregado nomeado, Resolução CD/ANPD nº 2/2022) | André Luiz Iurko | privacidade@pacekiller.com |
 | Hospedagem (suporte/abuso) | [PROVEDOR] | [CANAL DE SUPORTE] |
 | Provedor de e-mail (SMTP) | [PROVEDOR] | [CANAL DE SUPORTE] |
 | Assessoria jurídica | [NOME, SE HOUVER] | [CONTATO] |
 | ANPD | Comunicação de Incidente de Segurança (CIS) | https://www.gov.br/anpd/pt-br/assuntos/incidente-de-seguranca (dúvidas: incidentes@anpd.gov.br) |
-| Autoridade da UE (se houver titulares na UE) | [AUTORIDADE LÍDER OU A DO PAÍS DO REPRESENTANTE] | [SITE] |
+| Autoridade da UE (se houver titulares na UE) | [AUTORIDADE DE CADA PAÍS COM TITULARES AFETADOS] | [SITE] |
 
 ## 1. Detecção
 
@@ -27,7 +27,7 @@ Sinais a observar:
 
 - logs do PocketBase (`/_/` > Logs): picos de 401/403/429, muitas requisições a um mesmo
   endereço, erros 5xx em série, acessos ao `/_/` fora do comum;
-- aviso de alguém (usuário, pesquisador, provedor) por [E-MAIL DO ENCARREGADO];
+- aviso de alguém (usuário, pesquisador, provedor) por privacidade@pacekiller.com;
 - alterações que ninguém fez: contas promovidas a Administrador, Settings mudadas, extensões
   publicadas sem avaliação, regras de coleções diferentes das migrações;
 - alertas do provedor de hospedagem (uso de CPU/rede anormal, login SSH desconhecido);
@@ -104,14 +104,16 @@ risco for elevado (arts. 33 e 34). Na dúvida, comunique.
 - **Conteúdo:** natureza e categorias de dados e de titulares, número de titulares, medidas
   técnicas de segurança que protegiam os dados, riscos e impactos possíveis, motivos de
   eventual demora, medidas tomadas e previstas para reverter ou mitigar, data em que soube do
-  incidente e data do incidente, contato do encarregado.
+  incidente e data do incidente, contato de privacidade
+  (privacidade@pacekiller.com).
 
 ## 5. Comunicação à autoridade da UE (quando a GDPR se aplicar)
 
 - **Prazo:** sem demora injustificada e, se possível, em até **72 horas** depois de tomar
   conhecimento (GDPR art. 33). Depois disso, explique o motivo do atraso. Pode ser feita em
   etapas.
-- **A quem:** a autoridade do Estado-membro do representante na UE ou a autoridade líder.
+- **A quem:** sem estabelecimento nem representante na UE, a autoridade de cada Estado-membro
+  com titulares afetados.
 - **Conteúdo:** o mesmo da seção 4 (art. 33(3)).
 
 ## 6. Comunicação aos titulares
@@ -146,9 +148,9 @@ risco for elevado (arts. 33 e 34). Na dúvida, comunique.
 >
 > [SE HOUVE DEMORA: MOTIVO DA DEMORA NA COMUNICAÇÃO.]
 >
-> Dúvidas: [NOME DO ENCARREGADO], [E-MAIL DO ENCARREGADO].
+> Dúvidas: privacidade@pacekiller.com.
 >
-> [NOME DO CONTROLADOR]
+> André Luiz Iurko
 
 ## 7. Registro de incidentes
 
@@ -168,7 +170,7 @@ Registre **todo** incidente, comunicado ou não, e guarde o registro por pelo me
 | Comunicado à autoridade da UE? | não se aplica / sim, em ... |
 | Comunicado aos titulares? Quando, como | e-mail em ... |
 | Lições aprendidas e ações | teste novo na bateria `test:server` |
-| Responsável | [NOME] |
+| Responsável | André Luiz Iurko |
 
 ## 8. Depois do incidente
 

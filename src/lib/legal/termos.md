@@ -2,7 +2,7 @@
 
 Versão {{VERSAO}}, em vigor desde {{DATA}}.
 
-Estes termos valem entre você e [NOME DO CONTROLADOR] ("nós"), que opera este servidor da Mesa de Estudos. Ao criar uma conta, você declara que leu e aceita estes Termos e a Política de Privacidade.
+Estes termos valem entre você e André Luiz Iurko ("nós"), que opera este servidor da Mesa de Estudos. Ao criar uma conta, você declara que leu e aceita estes Termos e a Política de Privacidade.
 
 ## 1. O serviço
 
@@ -14,7 +14,7 @@ O programa é software livre (licença GPL). [DESCREVA SE O SERVIÇO É GRATUITO
 
 - Você precisa ter a idade mínima indicada na Política de Privacidade, ou o consentimento do responsável.
 - Informe um nome e um e-mail verdadeiros, que sejam seus. O e-mail precisa ser confirmado para guardar a mesa no servidor.
-- Você é responsável por manter a sua senha em segredo e por tudo o que for feito com a sua conta. Avise [E-MAIL DE CONTATO] se suspeitar de uso indevido.
+- Você é responsável por manter a sua senha em segredo e por tudo o que for feito com a sua conta. Avise admin-mesa@pacekiller.com se suspeitar de uso indevido.
 - O cadastro pode ser aberto, só por convite ou fechado, a critério de quem administra o servidor.
 
 ## 3. Seu conteúdo
@@ -61,4 +61,4 @@ Quando estes termos mudarem de forma relevante, a versão muda e o app pede o se
 
 Estes termos seguem as leis do Brasil. Fica eleito o foro de [CIDADE/UF DO FORO], ressalvado o direito do consumidor de propor ações no foro do próprio domicílio.
 
-Contato: [E-MAIL DE CONTATO].
+Contato: admin-mesa@pacekiller.com.

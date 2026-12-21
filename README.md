@@ -205,7 +205,7 @@ pelos endereços `https://seu-dominio/#privacidade` e `#termos`. O build também
 estáticas, sem JavaScript: `/sobre/` (página inicial pública: o que a Mesa faz e como usa a
 conta Google), `/privacidade/` e `/termos/`. Use essas três no Google Cloud Console (veja
 `docs/privacidade/google-verificacao.md`, o checklist para sair do modo Teste). Antes de publicar, **preencha os trechos entre
-colchetes** (`[NOME DO CONTROLADOR]`, `[E-MAIL DO ENCARREGADO]` etc.), que aparecem
+colchetes** (`[CIDADE/UF DO FORO]`, `[NOME DO PROVEDOR DE E-MAIL (SMTP)]` etc.), que aparecem
 destacados. Ao mudar um texto de forma relevante, troque `LEGAL_VERSION` em
 `src/lib/legal/versao.ts` **e** em `server/pb_hooks/mesa.js`: cada conta aceita de novo no
 próximo login.

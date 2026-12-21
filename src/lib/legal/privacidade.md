@@ -4,15 +4,13 @@ Versão {{VERSAO}}, em vigor desde {{DATA}}.
 
 Esta política explica quais dados pessoais a Mesa de Estudos trata quando você usa este servidor, para quê, com quem eles são compartilhados e como você exerce os seus direitos. Ela segue a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) e, para quem está na União Europeia, o Regulamento Geral sobre a Proteção de Dados (GDPR, Regulamento (UE) 2016/679).
 
-Os trechos entre colchetes, como [NOME DO CONTROLADOR], são preenchidos por quem opera este servidor.
+Os trechos entre colchetes são preenchidos por quem opera este servidor.
 
 ## 1. Quem é o controlador
 
-O controlador dos dados tratados neste servidor é [NOME DO CONTROLADOR], [CPF OU CNPJ], com endereço em [ENDEREÇO DO CONTROLADOR] e contato pelo e-mail [E-MAIL DE CONTATO].
+O controlador dos dados tratados neste servidor é André Luiz Iurko, pessoa física, com contato pelo e-mail admin-mesa@pacekiller.com.
 
-Encarregado pelo tratamento de dados pessoais (DPO): [NOME DO ENCARREGADO], e-mail [E-MAIL DO ENCARREGADO].
-
-[SE HOUVER PESSOAS NA UNIÃO EUROPEIA: REPRESENTANTE NA UE (ART. 27 GDPR), NOME E CONTATO]
+**Encarregado pelo tratamento de dados pessoais (DPO):** Por se enquadrar como agente de tratamento de pequeno porte (Resolução CD/ANPD nº 2/2022), não há encarregado nomeado. Pedidos de titulares, dúvidas e reclamações sobre privacidade devem ser enviados para privacidade@pacekiller.com.
 
 ## 2. Quais dados tratamos
 
@@ -82,7 +80,7 @@ Pela GDPR (arts. 15 a 22) você tem os direitos de acesso, retificação, apagam
 - **Eliminação:** menu da conta > Minha conta > Excluir minha conta.
 - **Revogar consentimentos:** desconectar o Google, desfazer amizades e revogar compartilhamentos a qualquer momento.
 
-Para o resto, ou se tiver dúvidas, escreva para [E-MAIL DO ENCARREGADO]. Respondemos em até [PRAZO, EX.: 15 DIAS]. Podemos pedir uma confirmação de identidade antes de atender.
+Para o resto, ou se tiver dúvidas, escreva para privacidade@pacekiller.com. Respondemos em até [PRAZO, EX.: 15 DIAS]. Podemos pedir uma confirmação de identidade antes de atender.
 
 Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD, www.gov.br/anpd) ou, na União Europeia, à autoridade de proteção de dados do seu país.
 
@@ -102,4 +100,4 @@ A Mesa não usa cookies próprios de rastreamento nem de publicidade. Ela guarda
 
 ## 11. Mudanças nesta política
 
-Quando esta política mudar de forma relevante, a versão muda e o app pede o seu aceite de novo no próximo login. As versões anteriores ficam disponíveis mediante pedido em [E-MAIL DE CONTATO].
+Quando esta política mudar de forma relevante, a versão muda e o app pede o seu aceite de novo no próximo login. As versões anteriores ficam disponíveis mediante pedido em admin-mesa@pacekiller.com.

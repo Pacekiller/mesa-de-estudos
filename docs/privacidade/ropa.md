@@ -6,9 +6,12 @@ ano. Os trechos entre colchetes só quem opera o servidor sabe; preencha antes d
 público. Agentes de pequeno porte podem usar o modelo simplificado da ANPD (Resolução CD/ANPD
 nº 2/2022, art. 9º), e esta tabela já cobre o que ele pede.
 
-- **Controlador:** [NOME DO CONTROLADOR], [CPF OU CNPJ], [ENDEREÇO], [E-MAIL DE CONTATO]
-- **Encarregado (DPO):** [NOME], [E-MAIL]
-- **Representante na UE (GDPR art. 27), se houver titulares na UE:** [NOME E CONTATO OU "NÃO SE APLICA"]
+- **Controlador:** André Luiz Iurko, pessoa física, admin-mesa@pacekiller.com (opcional: [CPF OU CNPJ], [ENDEREÇO])
+- **Encarregado (DPO):** não há encarregado nomeado, por se tratar de agente de tratamento de
+  pequeno porte (Resolução CD/ANPD nº 2/2022). Canal dos titulares: privacidade@pacekiller.com
+- **Representante na UE (GDPR art. 27), se houver titulares na UE:** não há
+  representante nomeado. Se houver titulares na UE, confirme se cabe a exceção do art. 27(2)
+  (tratamento ocasional e de baixo risco)
 - **Última revisão:** [DATA] por [NOME]
 
 Titulares, em todas as linhas salvo indicação: pessoas com conta no servidor (estudantes,
@@ -35,8 +38,8 @@ LGPD art. 7º, I / GDPR art. 6(1)(a); **legítimo interesse** = LGPD art. 7º, I
 | 10 | **Google Drive** (opcional) | e-mail da conta Google, token de acesso (no navegador ou, no app instalado, o refresh token no chaveiro do sistema); PDFs escolhidos | guardar PDFs no Drive da própria pessoa | consentimento (ao conectar; revogável em Desconectar) | token: até desconectar, sair ou excluir a conta; PDFs no Drive: controle da própria pessoa | Google LLC (controlador independente dos dados no Drive) | EUA: [EU-US DATA PRIVACY FRAMEWORK / CLÁUSULAS-PADRÃO]; LGPD art. 33 | o servidor não recebe o token; escopos `openid`, `email` e `drive.file` (só os arquivos que o app cria ou que a pessoa abre nele); chave de API restrita por referenciador |
 | 11 | **Crossref** (opcional) | DOI digitado e IP do dispositivo | preencher referências pelo DOI | legítimo interesse (pedido da própria pessoa) | não guardado pela Mesa; na Crossref: [CONFORME A POLÍTICA DELA] | Crossref (pedido direto do navegador) | EUA; LGPD art. 33, II/VIII, conforme o caso | nenhum dado da conta é enviado |
 | 12 | **Leitura em voz alta (TTS)** | texto lido | ler textos em voz alta | contrato; vozes online: consentimento (confirmado na primeira vez) | voz neural da Mesa e vozes locais: nada sai do dispositivo; vozes online: conforme o fornecedor | vozes online do sistema/navegador: Google ou Microsoft | EUA, conforme o fornecedor | voz neural roda no dispositivo (WASM); vozes online marcadas e com confirmação; o modelo de voz é baixado do servidor ou do espelho configurado (só o IP chega ao espelho) |
-| 13 | **Atendimento aos titulares** | pedido, identidade, resposta | cumprir LGPD art. 18 e GDPR arts. 15-22 | obrigação legal | [PRAZO, EX.: 5 ANOS] | encarregado | — | registro em local restrito |
-| 14 | **Incidentes** | descrição, dados e titulares afetados, comunicações | cumprir LGPD art. 48 e GDPR arts. 33-34 | obrigação legal | registro por pelo menos 5 anos (Resolução CD/ANPD nº 15/2024) | encarregado; ANPD/autoridade da UE quando exigido | — | ver `incidentes.md` |
+| 13 | **Atendimento aos titulares** | pedido, identidade, resposta | cumprir LGPD art. 18 e GDPR arts. 15-22 | obrigação legal | [PRAZO, EX.: 5 ANOS] | controlador (canal privacidade@pacekiller.com) | — | registro em local restrito |
+| 14 | **Incidentes** | descrição, dados e titulares afetados, comunicações | cumprir LGPD art. 48 e GDPR arts. 33-34 | obrigação legal | registro por pelo menos 5 anos (Resolução CD/ANPD nº 15/2024) | controlador; ANPD/autoridade da UE quando exigido | — | ver `incidentes.md` |
 
 ## Notas
 
