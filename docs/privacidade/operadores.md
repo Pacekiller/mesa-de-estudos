@@ -14,8 +14,27 @@ procure na área de contrato da sua conta.
 | Operador | O que recebe | Papel | DPA / termos de tratamento | Região |
 |---|---|---|---|---|
 | **Hospedagem** Contabo GmbH (VPS) | tudo o que o servidor guarda: contas, conteúdo, arquivos, logs, cópias de segurança | operador | [LINK A CONFIRMAR]: a política da Contabo (https://contabo.com/en/legal/privacy/) não diz como o cliente obtém o DPA; peça ao suporte ou procure na área do cliente | União Europeia: Lauterbourg (Grand Est, França), pela geolocalização do IP do servidor [CONFIRMAR NO PAINEL DA CONTABO; GEOIP PODE ERRAR] |
-| **E-mail (SMTP)** [NOME DO PROVEDOR] | nome e e-mail de quem recebe, conteúdo dos e-mails da conta (links de confirmação, troca de e-mail e senha) | operador | ver a tabela de provedores abaixo | [REGIÃO] |
+| **Rede e proteção** Cloudflare, Inc. (proxy e Tunnel de `estudos.pacekiller.com`) | IP, cabeçalhos e todo o conteúdo em trânsito, inclusive senhas no login (o TLS termina na Cloudflare) | operador | https://www.cloudflare.com/cloudflare-customer-dpa/; segundo a Cloudflare (https://www.cloudflare.com/trust-hub/gdpr/), já faz parte do contrato self-serve, sem assinatura; guarde uma cópia com a data | EUA e rede global; a Cloudflare declara adesão ao EU-US Data Privacy Framework (https://www.cloudflare.com/privacypolicy/), com cláusulas-padrão no DPA |
+| **E-mail (SMTP)** servidor próprio do controlador | nome e e-mail de quem recebe, conteúdo dos e-mails da conta (links de confirmação, troca de e-mail e senha) | o próprio controlador, sem serviço de envio de terceiros; se a máquina for alugada, a empresa que a hospeda é operadora | da empresa que hospeda a máquina, se houver [CONFIRMAR] | [CONFIRMAR A LOCALIZAÇÃO] |
 | **Cofre das cópias externas** [S3/B2/OUTRO SERVIDOR] (se usar `scripts/backup-cifrado.sh` ou backup para S3) | cópias cifradas (com o script) ou o `.zip` com SSE do bucket | operador | o DPA do provedor do cofre | [REGIÃO] |
+
+**Cloudflare: três cenários** para `estudos.pacekiller.com` (em 2026-12-21, o Tunnel):
+
+| Cenário | A Cloudflare vê os dados? | Política e `ropa.md` |
+|---|---|---|
+| Cloudflare Tunnel (**atual**) | sim: IP, cabeçalhos e conteúdo em trânsito; o Tunnel só muda a ligação entre ela e o servidor | mantêm a Cloudflare |
+| Proxy sem Tunnel, nuvem laranja | sim, o mesmo do Tunnel | mantêm a Cloudflare |
+| Só DNS, nuvem cinza | não: o tráfego vai direto ao servidor | tire a Cloudflare da política (seções 2, 4 e 5) e a linha 15 do `ropa.md` |
+
+**Cloudflare Access** (tela de login antes da Mesa, **ligada** em 2026-12-21): enquanto existir, a
+Cloudflare trata também o e-mail e a identidade de quem entra, o IP e os logs de acesso, e grava um
+cookie. Ao desligá-lo, tire o item "Tela de acesso da Cloudflare" da seção 4 da política e a linha
+16 do `ropa.md`. Com ele ligado, `/sobre/`, `/privacidade/` e `/termos/` não abrem sem login, e o
+Google exige que abram: libere essas páginas ou desligue-o antes da verificação.
+
+Com o proxy ou o Tunnel, deixe desligados o Web Analytics, que contraria a política ("sem
+ferramentas de análise"), e o Email Address Obfuscation, que esconde os e-mails de contato das
+páginas estáticas de quem não usa JavaScript.
 
 ### Provedores comuns
 

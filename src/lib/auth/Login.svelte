@@ -39,7 +39,7 @@
       <label for="lg-email">E-mail<input class="inp" id="lg-email" type="email" autocomplete="email" bind:value={email} required /></label>
       <label for="lg-pass">Senha{creating ? ' (mínimo de 8 caracteres)' : ''}<input class="inp" id="lg-pass" type="password" autocomplete={creating ? 'new-password' : 'current-password'} bind:value={password} required minlength="8" /></label>
       {#if creating}
-        <label class="lg-terms"><input type="checkbox" bind:checked={accepted} required /> <span>Li e aceito a <button class="linkbtn" type="button" onclick={() => (legalUi.doc = 'privacidade')}>Política de Privacidade</button> e os <button class="linkbtn" type="button" onclick={() => (legalUi.doc = 'termos')}>Termos de Uso</button>.</span></label>
+        <label class="lg-terms"><input type="checkbox" bind:checked={accepted} required /> <span>Declaro ter 18 anos ou mais, li e aceito a <button class="linkbtn" type="button" onclick={() => (legalUi.doc = 'privacidade')}>Política de Privacidade</button> e os <button class="linkbtn" type="button" onclick={() => (legalUi.doc = 'termos')}>Termos de Uso</button>.</span></label>
       {/if}
       <div class="err" role="alert">{error}</div>
       <button class="btn pri" type="submit" disabled={busy || (creating && !accepted)}>{busy ? 'Aguarde…' : creating ? 'Criar conta' : 'Entrar'}</button>

@@ -2,7 +2,7 @@
 
 A Mesa de Estudos é um painel de estudos em widgets: notas, cadernos, tarefas, kanban, calendário, cards com repetição espaçada, notas Cornell, fichamentos, mapas mentais, bibliografia, leitor de PDF com anotações e leitura em voz alta. Com uma conta neste servidor, a sua mesa fica guardada aqui e sincronizada entre os seus dispositivos; sem conta, ela fica só no seu dispositivo.
 
-Este servidor é operado por [NOME DO CONTROLADOR] (contato: [E-MAIL DE CONTATO]). O programa é software livre (licença GPL).
+Este servidor é operado por André Luiz Iurko (contato: admin-mesa@pacekiller.com). O programa é software livre (licença GPL).
 
 ## Como a Mesa usa a sua conta Google
 
