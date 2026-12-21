@@ -155,6 +155,12 @@ troque pelo seu.
 
 1. **DNS:** crie um registro `A` de `estudos.pacekiller.com` para o IP da VPS. Libere na VPS as
    portas 80 e 443; a 8090 fica fechada.
+   Na Cloudflare, deixe o registro como **DNS only** (nuvem cinza) e sem uma aplicação do
+   **Access** nesse endereço. Com o proxy (nuvem laranja), o certificado do Coolify pode falhar,
+   envios acima de 100 MB são recusados no plano gratuito (a Mesa aceita arquivos de até 200 MB),
+   o limite de requisições passa a ver o IP da Cloudflare e ela vira mais um operador de dados
+   (`docs/privacidade/operadores.md`). O Access põe um login na frente de tudo: o app instalado,
+   os links de confirmação de e-mail e as páginas `/privacidade/` e `/termos/` param de abrir.
 2. **Coolify:** crie um recurso a partir deste repositório, com o build pack **Docker Compose**
    e o arquivo `/docker-compose.yml`.
 3. **Environment Variables:** `MESA_URL` = `https://estudos.pacekiller.com`.
