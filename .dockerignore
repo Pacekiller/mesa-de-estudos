@@ -1,0 +1,23 @@
+# Nada disto entra na imagem. Os dados de contas (server/pb_data) nunca podem entrar.
+.git
+.github
+node_modules
+dist
+server/pb_data
+server/voz
+server/pocketbase
+server/pocketbase.exe
+server/pocketbase.zip
+.tts-model
+pdfs-teste
+src-tauri
+kit-extensao
+docs
+Claude outputs
+*.log
+*.local
+.env
+.env.*
+Dockerfile
+docker-compose.yml
+.dockerignore
