@@ -1,0 +1,58 @@
+# Mesa de Estudos no Coolify (Docker Compose). Passo a passo: README, "Publicar com o Coolify".
+#
+# ╔══════════════════════════ URLs E PORTAS: O QUE CONFERIR ══════════════════════════╗
+# ║                                                                                   ║
+# ║  URL PÚBLICA    https://mesa.SEU-DOMINIO.org          <<< TROQUE pelo seu domínio ║
+# ║    no Coolify, em dois lugares:                                                   ║
+# ║    1. Environment Variables: MESA_URL = https://mesa.SEU-DOMINIO.org              ║
+# ║       (com https://, sem porta e sem barra no fim)                                ║
+# ║    2. Domains do serviço "mesa":       https://mesa.SEU-DOMINIO.org:8090          ║
+# ║       (o :8090 só diz ao proxy a porta do contêiner; o endereço público não o tem)║
+# ║                                                                                   ║
+# ║  PORTAS                                                                           ║
+# ║    80 e 443     públicas, do proxy do Coolify (HTTPS automático); libere na VPS   ║
+# ║    8090         interna, do PocketBase (aplicação + API); NÃO abra na VPS         ║
+# ║                                                                                   ║
+# ║  CAMINHOS       /  aplicação    /api/  API    /_/  painel do PocketBase           ║
+# ║                 /api/health  verificação de saúde                                 ║
+# ╚═══════════════════════════════════════════════════════════════════════════════════╝
+
+services:
+  mesa:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+
+    environment:
+      # >>> URL PÚBLICA: obrigatória; sem ela o deploy para. O valor é preenchido no Coolify.
+      - MESA_URL=${MESA_URL:?}
+      # >>> PORTA INTERNA: o número no fim do nome diz ao proxy do Coolify aonde mandar o domínio.
+      - SERVICE_URL_MESA_8090
+      # >>> PORTA INTERNA em que o PocketBase escuta. Se mudar, mude todos os 8090 deste arquivo.
+      - MESA_PORTA=8090
+      # >>> URLs que podem chamar a API (CORS): o site e o app instalado (Tauri).
+      - MESA_ORIGINS=${MESA_URL:?},tauri://localhost,http://tauri.localhost,https://tauri.localhost
+
+    # >>> PORTA INTERNA. "expose" não publica nada na internet. Não troque por "ports": isso
+    #     abriria a 8090 na VPS, sem HTTPS e por fora do proxy.
+    expose:
+      - "8090"
+
+    volumes:
+      # contas, mesas, arquivos e as cópias diárias: é este volume que não pode ser perdido
+      - mesa_dados:/app/server/pb_data
+      # voz neural (opcional; uso não comercial), ver scripts/baixar-voz.sh
+      - mesa_voz:/app/server/voz
+
+    healthcheck:
+      # >>> PORTA INTERNA
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  mesa_dados:
+  mesa_voz:

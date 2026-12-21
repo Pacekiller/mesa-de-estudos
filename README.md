@@ -147,6 +147,40 @@ microfone e localização. Um serviço externo novo no app precisa entrar na CSP
 
 Com um domínio como argumento, o PocketBase emite o certificado HTTPS sozinho.
 
+### Publicar com o Coolify (Docker Compose)
+
+O `docker-compose.yml` da raiz sobe tudo num contêiner só; as URLs e as portas estão
+destacadas no começo do arquivo. Nos exemplos, troque `mesa.SEU-DOMINIO.org` pelo seu domínio.
+
+1. **DNS:** crie um registro `A` de `mesa.SEU-DOMINIO.org` para o IP da VPS. Libere na VPS as
+   portas 80 e 443; a 8090 fica fechada.
+2. **Coolify:** crie um recurso a partir deste repositório, com o build pack **Docker Compose**
+   e o arquivo `/docker-compose.yml`.
+3. **Environment Variables:** `MESA_URL` = `https://mesa.SEU-DOMINIO.org`.
+4. **Domains** do serviço `mesa`: `https://mesa.SEU-DOMINIO.org:8090`. O `:8090` só indica a
+   porta do contêiner; o endereço público continua sem porta.
+5. **Deploy.** Depois, no **Terminal** do contêiner, crie o superusuário do painel e o primeiro
+   Administrador:
+
+   ```bash
+   cd /app
+   read -rs SENHA
+   ./server/pocketbase superuser upsert voce@exemplo.org "$SENHA" --dir server/pb_data
+   read -rs MESA_ADMIN_SENHA && export MESA_ADMIN_SENHA
+   ./server/pocketbase mesa-admin voce@exemplo.org --dir server/pb_data --hooksDir server/pb_hooks
+   unset SENHA MESA_ADMIN_SENHA
+   ```
+
+6. No painel `https://mesa.SEU-DOMINIO.org/_/`, em **Settings > Application**: **Application
+   URL** = `https://mesa.SEU-DOMINIO.org` e, em **User IP proxy headers**, `X-Forwarded-For`,
+   sem marcar a opção do IP mais à esquerda. Sem isso, o limite de requisições conta todas as
+   pessoas como um só IP. Configure também o SMTP (abaixo).
+
+Os dados ficam no volume `mesa_dados`, que sobrevive aos deploys. Para o
+`scripts/backup-cifrado.sh` no cron da VPS, `MESA_DATA` é a pasta desse volume no host: ache o
+nome com `docker volume ls | grep mesa` (o Coolify põe um prefixo) e a pasta com
+`docker volume inspect NOME --format '{{ .Mountpoint }}'`.
+
 ### Cópias de segurança
 
 Contas e mesas ficam em `server/pb_data`. O PocketBase faz um `.zip` por dia às 3h e guarda os
