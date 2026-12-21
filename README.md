@@ -153,19 +153,26 @@ O `docker-compose.yml` da raiz sobe tudo num contêiner só; as URLs e as portas
 destacadas no começo do arquivo. O endereço é `estudos.pacekiller.com`; em outro servidor,
 troque pelo seu.
 
-1. **DNS:** crie um registro `A` de `estudos.pacekiller.com` para o IP da VPS. Libere na VPS as
-   portas 80 e 443; a 8090 fica fechada.
-   Na Cloudflare, deixe o registro como **DNS only** (nuvem cinza) e sem uma aplicação do
-   **Access** nesse endereço. Com o proxy (nuvem laranja), o certificado do Coolify pode falhar,
-   envios acima de 100 MB são recusados no plano gratuito (a Mesa aceita arquivos de até 200 MB),
-   o limite de requisições passa a ver o IP da Cloudflare e ela vira mais um operador de dados
-   (`docs/privacidade/operadores.md`). O Access põe um login na frente de tudo: o app instalado,
-   os links de confirmação de e-mail e as páginas `/privacidade/` e `/termos/` param de abrir.
+1. **Cloudflare Tunnel** (o servidor atual chega à internet por ele):
+   - **Rota do túnel** (Published application): `estudos.pacekiller.com`, tipo HTTP, URL
+     `http://localhost:80`, que é o proxy do Coolify. Isso vale para o `cloudflared` na rede do
+     host (o modelo do Coolify); em outro contêiner, `localhost` seria o próprio contêiner. O
+     túnel cria o registro de DNS.
+   - **Access:** o endereço precisa ser público. Um login do Access na frente bloqueia o app
+     instalado, os links de confirmação de e-mail e as páginas `/privacidade/` e `/termos/`.
+   - **Portas:** nenhuma fica aberta para a internet, nem 80 e 443. Feche no firewall do
+     provedor da VPS: o Docker passa por cima das regras do `ufw`. Antes, confira se nenhum
+     outro serviço da VPS depende delas sem o túnel.
+   - **Limite:** a Cloudflare recusa envios acima de 100 MB nos planos Free e Pro (a Mesa aceita
+     arquivos de até 200 MB). Ela também é operadora de dados: veja
+     `docs/privacidade/operadores.md`.
 2. **Coolify:** crie um recurso a partir deste repositório, com o build pack **Docker Compose**
    e o arquivo `/docker-compose.yml`.
 3. **Environment Variables:** `MESA_URL` = `https://estudos.pacekiller.com`.
 4. **Domains** do serviço `mesa`: `https://estudos.pacekiller.com:8090`. O `:8090` só indica a
-   porta do contêiner; o endereço público continua sem porta.
+   porta do contêiner; o endereço público continua sem porta. Em **Redirect HTTP to HTTPS**,
+   escolha **Disabled**: o túnel entrega HTTP ao proxy, e o redirecionamento viraria um ciclo
+   (o HTTPS de quem acessa é o da Cloudflare; ligue lá **Always Use HTTPS**).
 5. **Deploy.** Depois, no **Terminal** do contêiner, crie o superusuário do painel e o primeiro
    Administrador:
 
@@ -179,9 +186,14 @@ troque pelo seu.
    ```
 
 6. No painel `https://estudos.pacekiller.com/_/`, em **Settings > Application**: **Application
-   URL** = `https://estudos.pacekiller.com` e, em **User IP proxy headers**, `X-Forwarded-For`,
-   sem marcar a opção do IP mais à esquerda. Sem isso, o limite de requisições conta todas as
-   pessoas como um só IP. Configure também o SMTP (abaixo).
+   URL** = `https://estudos.pacekiller.com` e, em **User IP proxy headers**, `CF-Connecting-IP`.
+   Sem isso, o limite de requisições conta todas as pessoas como um só IP. Esse cabeçalho só é
+   confiável com as portas 80 e 443 fechadas; senão, quem acessa a VPS direto pode forjá-lo.
+   Configure também o SMTP (abaixo).
+
+**Sem o túnel** (DNS apontando direto para a VPS): crie um registro `A` para o IP da VPS (na
+Cloudflare, **DNS only**), abra as portas 80 e 443, deixe o **Redirect HTTP to HTTPS** ligado e
+use `X-Forwarded-For` no lugar de `CF-Connecting-IP`, sem marcar a opção do IP mais à esquerda.
 
 Os dados ficam no volume `mesa_dados`, que sobrevive aos deploys. Para o
 `scripts/backup-cifrado.sh` no cron da VPS, `MESA_DATA` é a pasta desse volume no host: ache o

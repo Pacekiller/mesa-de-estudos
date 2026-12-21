@@ -10,8 +10,10 @@
 # ║       (o :8090 só diz ao proxy a porta do contêiner; o endereço público não o tem)║
 # ║                                                                                   ║
 # ║  PORTAS                                                                           ║
-# ║    80 e 443     públicas, do proxy do Coolify (HTTPS automático); libere na VPS   ║
-# ║    8090         interna, do PocketBase (aplicação + API); NÃO abra na VPS         ║
+# ║    80           do proxy do Coolify; só o Cloudflare Tunnel a usa, dentro da VPS  ║
+# ║                 (rota do túnel: http://localhost:80)                              ║
+# ║    8090         interna, do PocketBase (aplicação + API)                          ║
+# ║    Nenhuma aberta para a internet: feche 80, 443 e 8090 no firewall da VPS.       ║
 # ║                                                                                   ║
 # ║  CAMINHOS       /  aplicação    /api/  API    /_/  painel do PocketBase           ║
 # ║                 /api/health  verificação de saúde                                 ║
