@@ -130,9 +130,12 @@ confirmação, troca de e-mail ou de senha a cada 10 min, 20 pedidos de amizade 
 10 min e 300 requisições a cada 10 s no geral. Ajuste em `/_/` > Settings > Rate limiting.
 Atrás de um proxy reverso, informe o cabeçalho do IP real em Settings > Application > User
 IP proxy headers (ex.: `X-Forwarded-For`), senão todo mundo conta como um só IP.
-Atrás do proxy da Cloudflare (nuvem laranja), use `CF-Connecting-IP`. Só confie nesse cabeçalho se
+Atrás da Cloudflare (Tunnel ou nuvem laranja), use `CF-Connecting-IP`. Só confie nesse cabeçalho se
 o servidor aceitar conexões apenas da Cloudflare (Cloudflare Tunnel, Authenticated Origin Pulls ou
-firewall): quem alcança o servidor direto pode forjar o IP e escapar do limite.
+firewall): quem alcança o servidor direto pode forjar o IP e escapar do limite. Com o Tunnel, os
+pedidos de fora só chegam pelo `cloudflared`, e o cabeçalho é confiável **desde que** a porta do
+PocketBase (e a do proxy do Coolify, se houver) não fique exposta na internet: não a publique no IP
+da VPS e feche-a no firewall.
 
 **Logs** (migração `1765400000`): o PocketBase guarda os registros de acesso por 14 dias e
 não grava o IP (Settings > Logs: "Max days retention" 14, "Enable IP logging" desligado). O
