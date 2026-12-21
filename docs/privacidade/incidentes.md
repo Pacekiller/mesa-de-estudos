@@ -16,7 +16,8 @@ inclusive por erro (um backup público, uma regra de acesso errada, um disco des
 | Responsável pela resposta | André Luiz Iurko (controlador) | admin-mesa@pacekiller.com |
 | Contato de privacidade (sem encarregado nomeado, Resolução CD/ANPD nº 2/2022) | André Luiz Iurko | privacidade@pacekiller.com |
 | Hospedagem (suporte/abuso) | [PROVEDOR] | [CANAL DE SUPORTE] |
-| Provedor de e-mail (SMTP) | [PROVEDOR] | [CANAL DE SUPORTE] |
+| Rede e proteção (proxy, DNS) | Cloudflare, Inc. | painel da Cloudflare > Support |
+| Servidor de e-mail (SMTP) | André Luiz Iurko (servidor próprio) | admin-mesa@pacekiller.com |
 | Assessoria jurídica | [NOME, SE HOUVER] | [CONTATO] |
 | ANPD | Comunicação de Incidente de Segurança (CIS) | https://www.gov.br/anpd/pt-br/assuntos/incidente-de-seguranca (dúvidas: incidentes@anpd.gov.br) |
 | Autoridade da UE (se houver titulares na UE) | [AUTORIDADE DE CADA PAÍS COM TITULARES AFETADOS] | [SITE] |
@@ -59,7 +60,7 @@ Checklist técnico do PocketBase e da Mesa (faça o que se aplica ao caso):
       Credenciais): crie uma nova restrita por referenciador e API, ponha em Conta >
       Administração > Google e apague a antiga. Se o cliente OAuth vazou, gere um novo segredo
       do cliente "App para computador" e, se preciso, um novo cliente.
-- [ ] **Trocar a senha do SMTP** no provedor de e-mail e em `/_/` > Settings > Mail settings.
+- [ ] **Trocar a senha do SMTP** no servidor de e-mail e em `/_/` > Settings > Mail settings.
 - [ ] **Trocar as chaves do S3** (se o backup para S3 estiver ligado) e a chave do cofre externo.
       Se a chave **privada** das cópias cifradas vazou, gere um par novo, troque
       `MESA_BACKUP_RECIPIENT` e apague as cópias cifradas com a chave antiga.

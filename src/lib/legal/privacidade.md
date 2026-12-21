@@ -4,8 +4,6 @@ Versão {{VERSAO}}, em vigor desde {{DATA}}.
 
 Esta política explica quais dados pessoais a Mesa de Estudos trata quando você usa este servidor, para quê, com quem eles são compartilhados e como você exerce os seus direitos. Ela segue a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) e, para quem está na União Europeia, o Regulamento Geral sobre a Proteção de Dados (GDPR, Regulamento (UE) 2016/679).
 
-Os trechos entre colchetes são preenchidos por quem opera este servidor.
-
 ## 1. Quem é o controlador
 
 O controlador dos dados tratados neste servidor é André Luiz Iurko, pessoa física, com contato pelo e-mail admin-mesa@pacekiller.com.
@@ -20,7 +18,7 @@ O controlador dos dados tratados neste servidor é André Luiz Iurko, pessoa fí
 
 **Dados sociais:** pedidos de amizade, amizades, mesas que você compartilha e o histórico desses compartilhamentos (com os nomes das duas pessoas).
 
-**Dados técnicos:** data e hora, navegador (user agent), endereço pedido e resultado, nos registros (logs) de acesso do servidor, usados para segurança e para investigar abusos. Quando uma conta é excluída, o identificador interno dela (sem nome nem e-mail) fica nos logs pelo mesmo prazo, para refazer a exclusão caso seja preciso restaurar uma cópia de segurança. O seu endereço IP é usado só no momento da requisição, em memória, para limitar tentativas repetidas (por exemplo, de senha); ele não é gravado nos logs.
+**Dados técnicos:** data e hora, navegador (user agent), endereço pedido e resultado, nos registros (logs) de acesso do servidor, usados para segurança e para investigar abusos. Quando uma conta é excluída, o identificador interno dela (sem nome nem e-mail) fica nos logs pelo mesmo prazo, para refazer a exclusão caso seja preciso restaurar uma cópia de segurança. O seu endereço IP é usado só no momento da requisição, em memória, para limitar tentativas repetidas (por exemplo, de senha); ele não é gravado nos nossos logs. A Cloudflare, por onde passa o tráfego, também trata o seu IP (seção 4).
 
 **No seu dispositivo:** uma cópia da sua mesa (para abrir sem rede), as imagens e PDFs já baixados, o token de sessão e preferências de tela ficam no armazenamento do navegador ou do app instalado. No app instalado, a autorização do Google fica no cofre de senhas do sistema.
 
@@ -45,7 +43,9 @@ Não usamos os seus dados para decisões automatizadas com efeitos sobre você, 
 ## 4. Com quem compartilhamos (operadores e terceiros)
 
 - **Hospedagem:** Contabo GmbH (Munique, Alemanha), num servidor em datacenter na União Europeia, guarda o servidor, o banco de dados, os arquivos e as cópias de segurança.
-- **Envio de e-mails:** [NOME DO PROVEDOR DE E-MAIL (SMTP)], [PAÍS], recebe o seu nome e e-mail para enviar os e-mails da conta.
+- **Rede e proteção:** Cloudflare, Inc. (EUA) fica entre o seu dispositivo e o servidor, para proteger o serviço contra ataques e entregar as páginas. O tráfego passa pela rede dela, que o decifra e volta a cifrar: ela trata, em nosso nome, o seu endereço IP, os dados técnicos da conexão e o conteúdo em trânsito (inclusive o que você envia ao entrar na conta).
+- **Tela de acesso da Cloudflare:** enquanto o site estiver protegido pela tela de login da Cloudflare (Cloudflare Access), que aparece antes da Mesa, a Cloudflare também trata, em nosso nome, o e-mail que você informa ali, o seu IP e o registro dos acessos, e grava um cookie para liberar a entrada. Sem essa tela, nada disso é coletado.
+- **Envio de e-mails:** os e-mails da conta saem de um servidor de e-mail próprio, operado pelo controlador, sem serviço de envio de terceiros. Ele usa o seu nome e e-mail só para isso.
 - **Google (Google LLC, EUA):** só se você conectar a sua conta Google. A Mesa recebe o e-mail da conta Google e um token de acesso, e envia ao seu Google Drive os PDFs que você escolher guardar lá. O Google trata esses dados segundo a política dele (policies.google.com/privacy). O servidor da Mesa não recebe a sua autorização do Google.
 - **Crossref (EUA):** quando você busca uma referência pelo DOI, o DOI digitado e o seu IP vão para api.crossref.org. Nenhum dado da conta é enviado.
 - **Vozes do sistema:** se você escolher uma voz do navegador ou do sistema que funciona pela internet (por exemplo, algumas vozes "Google" do Chrome ou as vozes online do Edge), o texto lido é enviado ao fornecedor dessa voz (Google ou Microsoft). Por padrão, a Mesa só oferece as vozes locais ("Só vozes locais" ligado); as vozes online aparecem marcadas como "online" depois que você desliga essa opção e confirma o aviso. A voz neural da Mesa e as vozes locais do sistema funcionam no seu dispositivo, sem enviar o texto.
@@ -56,7 +56,9 @@ Não vendemos nem alugamos dados pessoais.
 
 ## 5. Transferência internacional
 
-O servidor da Mesa fica na União Europeia. Para quem está no Brasil, guardar os dados ali é uma transferência internacional, feita para executar o contrato com você (LGPD art. 33, IX) com a proteção do GDPR, ao qual o provedor de hospedagem, uma empresa alemã, está sujeito. Nenhum dado da conta é enviado aos Estados Unidos pelo servidor. Só vão para lá, a partir do seu dispositivo e por escolha sua: os dados do Google, se você conectar o Google Drive; o DOI e o IP, se você buscar uma referência na Crossref; e o texto lido, se você liberar uma voz online do navegador ou do sistema (Google ou Microsoft). Essas transferências acontecem a seu pedido e se apoiam no seu consentimento e na execução do serviço que você pediu (LGPD art. 33, VIII e IX; GDPR art. 49(1)(a) e (b)), além dos mecanismos que esses fornecedores adotam, como o EU-US Data Privacy Framework. O uso desses três recursos é opcional.
+O servidor da Mesa fica na União Europeia. Para quem está no Brasil, guardar os dados ali é uma transferência internacional, feita para executar o contrato com você (LGPD art. 33, IX) com a proteção do GDPR, ao qual o provedor de hospedagem, uma empresa alemã, está sujeito. O tráfego entre o seu dispositivo e o servidor passa pela rede da Cloudflare, empresa dos Estados Unidos com servidores em vários países; por isso, os dados em trânsito e o seu IP podem ser tratados lá. Essa transferência é necessária para prestar o serviço com segurança (LGPD art. 33, IX) e, para quem está na União Europeia, apoia-se no EU-US Data Privacy Framework, ao qual a Cloudflare declara ter aderido, e nas cláusulas-padrão do contrato dela.
+
+Outros dados só vão para os Estados Unidos a partir do seu dispositivo e por escolha sua: os dados do Google, se você conectar o Google Drive; o DOI e o IP, se você buscar uma referência na Crossref; e o texto lido, se você liberar uma voz online do navegador ou do sistema (Google ou Microsoft). Essas transferências opcionais acontecem a seu pedido e se apoiam no seu consentimento e na execução do serviço que você pediu (LGPD art. 33, VIII e IX; GDPR art. 49(1)(a) e (b)), além dos mecanismos que esses fornecedores adotam, como o EU-US Data Privacy Framework. O uso desses três recursos é opcional.
 
 ## 6. Por quanto tempo guardamos
 

@@ -130,6 +130,9 @@ confirmação, troca de e-mail ou de senha a cada 10 min, 20 pedidos de amizade 
 10 min e 300 requisições a cada 10 s no geral. Ajuste em `/_/` > Settings > Rate limiting.
 Atrás de um proxy reverso, informe o cabeçalho do IP real em Settings > Application > User
 IP proxy headers (ex.: `X-Forwarded-For`), senão todo mundo conta como um só IP.
+Atrás do proxy da Cloudflare (nuvem laranja), use `CF-Connecting-IP`. Só confie nesse cabeçalho se
+o servidor aceitar conexões apenas da Cloudflare (Cloudflare Tunnel, Authenticated Origin Pulls ou
+firewall): quem alcança o servidor direto pode forjar o IP e escapar do limite.
 
 **Logs** (migração `1765400000`): o PocketBase guarda os registros de acesso por 14 dias e
 não grava o IP (Settings > Logs: "Max days retention" 14, "Enable IP logging" desligado). O
@@ -205,8 +208,7 @@ pelos endereços `https://seu-dominio/#privacidade` e `#termos`. O build também
 estáticas, sem JavaScript: `/sobre/` (página inicial pública: o que a Mesa faz e como usa a
 conta Google), `/privacidade/` e `/termos/`. Use essas três no Google Cloud Console (veja
 `docs/privacidade/google-verificacao.md`, o checklist para sair do modo Teste). Antes de publicar, **preencha os trechos entre
-colchetes** (`[NOME DO PROVEDOR DE E-MAIL (SMTP)]` e `[PAÍS]`), que aparecem
-destacados. Ao mudar um texto de forma relevante, troque `LEGAL_VERSION` em
+colchetes**, se houver (aparecem destacados). Ao mudar um texto de forma relevante, troque `LEGAL_VERSION` em
 `src/lib/legal/versao.ts` **e** em `server/pb_hooks/mesa.js`: cada conta aceita de novo no
 próximo login.
 
