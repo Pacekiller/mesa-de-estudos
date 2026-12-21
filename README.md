@@ -161,9 +161,10 @@ troque pelo seu.
 
 1. **Cloudflare Tunnel** (o servidor atual chega à internet por ele):
    - **Rota do túnel** (Published application): `estudos.pacekiller.com`, tipo HTTP, URL
-     `http://localhost:80`, que é o proxy do Coolify. Isso vale para o `cloudflared` na rede do
-     host (o modelo do Coolify); em outro contêiner, `localhost` seria o próprio contêiner. O
-     túnel cria o registro de DNS.
+     `http://localhost:8090`. O compose publica a 8090 só em `127.0.0.1` da VPS, e o túnel vai
+     direto à Mesa, sem passar pelo proxy do Coolify. Isso vale para o `cloudflared` instalado na
+     VPS ou na rede do host; num contêiner com rede própria, `localhost` seria o próprio
+     contêiner. O túnel cria o registro de DNS.
    - **Access:** o endereço precisa ser público. Um login do Access na frente bloqueia o app
      instalado, os links de confirmação de e-mail e as páginas `/privacidade/` e `/termos/`.
    - **Portas:** nenhuma fica aberta para a internet, nem 80 e 443. Feche no firewall do
@@ -176,10 +177,8 @@ troque pelo seu.
    e o arquivo `/docker-compose.yml`.
 3. **URL pública:** já está na `MESA_ORIGINS` do `docker-compose.yml`; não há variável para
    preencher no Coolify. Em outro servidor, troque ali o primeiro endereço.
-4. **Domains** do serviço `mesa`: `https://estudos.pacekiller.com:8090`. O `:8090` só indica a
-   porta do contêiner; o endereço público continua sem porta. Em **Redirect HTTP to HTTPS**,
-   escolha **Disabled**: o túnel entrega HTTP ao proxy, e o redirecionamento viraria um ciclo
-   (o HTTPS de quem acessa é o da Cloudflare; ligue lá **Always Use HTTPS**).
+4. **Domains** do serviço `mesa`: pode ficar vazio, porque o túnel não usa o proxy do Coolify.
+   Na Cloudflare, ligue **Always Use HTTPS**.
 5. **Deploy.** Depois, no **Terminal** do contêiner, crie o superusuário do painel e o primeiro
    Administrador:
 
@@ -198,9 +197,11 @@ troque pelo seu.
    confiável com as portas 80 e 443 fechadas; senão, quem acessa a VPS direto pode forjá-lo.
    Configure também o SMTP (abaixo).
 
-**Sem o túnel** (DNS apontando direto para a VPS): crie um registro `A` para o IP da VPS (na
-Cloudflare, **DNS only**), abra as portas 80 e 443, deixe o **Redirect HTTP to HTTPS** ligado e
-use `X-Forwarded-For` no lugar de `CF-Connecting-IP`, sem marcar a opção do IP mais à esquerda.
+**Sem o túnel** (DNS apontando direto para a VPS, pelo proxy do Coolify): crie um registro `A`
+para o IP da VPS (na Cloudflare, **DNS only**), abra as portas 80 e 443, use
+`https://estudos.pacekiller.com:8090` em **Domains** (o `:8090` só indica a porta do contêiner),
+deixe o **Redirect HTTP to HTTPS** ligado e use `X-Forwarded-For` no lugar de
+`CF-Connecting-IP`, sem marcar a opção do IP mais à esquerda.
 
 Os dados ficam no volume `mesa_dados`, que sobrevive aos deploys. Para o
 `scripts/backup-cifrado.sh` no cron da VPS, `MESA_DATA` é a pasta desse volume no host: ache o
