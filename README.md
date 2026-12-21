@@ -174,7 +174,8 @@ troque pelo seu.
      `docs/privacidade/operadores.md`.
 2. **Coolify:** crie um recurso a partir deste repositório, com o build pack **Docker Compose**
    e o arquivo `/docker-compose.yml`.
-3. **Environment Variables:** `MESA_URL` = `https://estudos.pacekiller.com`.
+3. **URL pública:** já está na `MESA_ORIGINS` do `docker-compose.yml`; não há variável para
+   preencher no Coolify. Em outro servidor, troque ali o primeiro endereço.
 4. **Domains** do serviço `mesa`: `https://estudos.pacekiller.com:8090`. O `:8090` só indica a
    porta do contêiner; o endereço público continua sem porta. Em **Redirect HTTP to HTTPS**,
    escolha **Disabled**: o túnel entrega HTTP ao proxy, e o redirecionamento viraria um ciclo
