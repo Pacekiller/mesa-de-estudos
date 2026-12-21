@@ -150,14 +150,15 @@ Com um domínio como argumento, o PocketBase emite o certificado HTTPS sozinho.
 ### Publicar com o Coolify (Docker Compose)
 
 O `docker-compose.yml` da raiz sobe tudo num contêiner só; as URLs e as portas estão
-destacadas no começo do arquivo. Nos exemplos, troque `mesa.SEU-DOMINIO.org` pelo seu domínio.
+destacadas no começo do arquivo. O endereço é `estudos.pacekiller.com`; em outro servidor,
+troque pelo seu.
 
-1. **DNS:** crie um registro `A` de `mesa.SEU-DOMINIO.org` para o IP da VPS. Libere na VPS as
+1. **DNS:** crie um registro `A` de `estudos.pacekiller.com` para o IP da VPS. Libere na VPS as
    portas 80 e 443; a 8090 fica fechada.
 2. **Coolify:** crie um recurso a partir deste repositório, com o build pack **Docker Compose**
    e o arquivo `/docker-compose.yml`.
-3. **Environment Variables:** `MESA_URL` = `https://mesa.SEU-DOMINIO.org`.
-4. **Domains** do serviço `mesa`: `https://mesa.SEU-DOMINIO.org:8090`. O `:8090` só indica a
+3. **Environment Variables:** `MESA_URL` = `https://estudos.pacekiller.com`.
+4. **Domains** do serviço `mesa`: `https://estudos.pacekiller.com:8090`. O `:8090` só indica a
    porta do contêiner; o endereço público continua sem porta.
 5. **Deploy.** Depois, no **Terminal** do contêiner, crie o superusuário do painel e o primeiro
    Administrador:
@@ -171,8 +172,8 @@ destacadas no começo do arquivo. Nos exemplos, troque `mesa.SEU-DOMINIO.org` pe
    unset SENHA MESA_ADMIN_SENHA
    ```
 
-6. No painel `https://mesa.SEU-DOMINIO.org/_/`, em **Settings > Application**: **Application
-   URL** = `https://mesa.SEU-DOMINIO.org` e, em **User IP proxy headers**, `X-Forwarded-For`,
+6. No painel `https://estudos.pacekiller.com/_/`, em **Settings > Application**: **Application
+   URL** = `https://estudos.pacekiller.com` e, em **User IP proxy headers**, `X-Forwarded-For`,
    sem marcar a opção do IP mais à esquerda. Sem isso, o limite de requisições conta todas as
    pessoas como um só IP. Configure também o SMTP (abaixo).
 

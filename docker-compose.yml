@@ -2,11 +2,11 @@
 #
 # ╔══════════════════════════ URLs E PORTAS: O QUE CONFERIR ══════════════════════════╗
 # ║                                                                                   ║
-# ║  URL PÚBLICA    https://mesa.SEU-DOMINIO.org          <<< TROQUE pelo seu domínio ║
+# ║  URL PÚBLICA    https://estudos.pacekiller.com                                    ║
 # ║    no Coolify, em dois lugares:                                                   ║
-# ║    1. Environment Variables: MESA_URL = https://mesa.SEU-DOMINIO.org              ║
+# ║    1. Environment Variables: MESA_URL = https://estudos.pacekiller.com            ║
 # ║       (com https://, sem porta e sem barra no fim)                                ║
-# ║    2. Domains do serviço "mesa":       https://mesa.SEU-DOMINIO.org:8090          ║
+# ║    2. Domains do serviço "mesa":       https://estudos.pacekiller.com:8090        ║
 # ║       (o :8090 só diz ao proxy a porta do contêiner; o endereço público não o tem)║
 # ║                                                                                   ║
 # ║  PORTAS                                                                           ║
