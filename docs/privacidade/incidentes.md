@@ -130,7 +130,7 @@ risco for elevado (arts. 33 e 34). Na dúvida, comunique.
 > Olá, [NOME].
 >
 > Em [DATA], soubemos de um incidente de segurança no servidor da Mesa de Estudos
-> (pacekiller.com) que envolveu dados da sua conta.
+> (estudos.pacekiller.com) que envolveu dados da sua conta.
 >
 > **O que aconteceu:** [DESCRIÇÃO CURTA E HONESTA, SEM JARGÃO].
 >
